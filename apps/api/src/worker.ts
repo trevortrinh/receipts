@@ -145,6 +145,7 @@ export async function processExtract(
 					status,
 					output: result.output,
 					grounding: result.grounding,
+					itemGrounding: result.itemGrounding,
 					failedChecks: result.failedChecks,
 					inputTokens: result.usage.inputTokens,
 					outputTokens: result.usage.outputTokens,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Grounding, OcrResult } from "./ocr";
+import type { Grounding, ItemGrounding, OcrResult } from "./ocr";
 import type { Receipt } from "./receipt";
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -34,6 +34,7 @@ export type CheckName =
 export type ExtractResult = {
 	output: Receipt;
 	grounding: Grounding;
+	itemGrounding: ItemGrounding;
 	failedChecks: CheckName[];
 	usage: { inputTokens: number; outputTokens: number };
 };

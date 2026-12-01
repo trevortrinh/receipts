@@ -45,6 +45,7 @@ export function createFakeExtractor(
 			return {
 				output: fakeReceipt,
 				grounding,
+				itemGrounding: [box],
 				failedChecks: [],
 				usage: { inputTokens: 1200, outputTokens: 300 },
 			};
