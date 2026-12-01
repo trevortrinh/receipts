@@ -18,7 +18,14 @@ export const fakeReceipt: Receipt = {
 	total: "108.25",
 	payment_last4: "4242",
 	category: "supplies",
-	line_items: [{ description: "Lumber", quantity: 2, amount: "100.00" }],
+	line_items: [
+		{
+			description: "Lumber",
+			quantity: 2,
+			amount: "100.00",
+			kind: "tools_materials",
+		},
+	],
 };
 
 export function createFakeExtractor(

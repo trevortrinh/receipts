@@ -1,0 +1,253 @@
+{
+	"merchant": "Green Valley Market",
+	"purchased_on": "2026-08-23",
+	"currency": "USD",
+	"subtotal": "206.60",
+	"tax": null,
+	"tip": null,
+	"total": "206.60",
+	"payment_last4": "5521",
+	"category": "supplies",
+	"line_items": [
+		{
+			"description": "BANANAS ORG",
+			"quantity": null,
+			"amount": "2.14",
+			"kind": "produce"
+		},
+		{
+			"description": "AVOCADO HASS",
+			"quantity": null,
+			"amount": "1.79",
+			"kind": "produce"
+		},
+		{
+			"description": "ROMA TOMATOES",
+			"quantity": null,
+			"amount": "3.42",
+			"kind": "produce"
+		},
+		{
+			"description": "YELLOW ONIONS 3LB",
+			"quantity": null,
+			"amount": "3.99",
+			"kind": "produce"
+		},
+		{
+			"description": "BABY SPINACH",
+			"quantity": null,
+			"amount": "4.49",
+			"kind": "produce"
+		},
+		{
+			"description": "LIMES",
+			"quantity": null,
+			"amount": "1.50",
+			"kind": "produce"
+		},
+		{
+			"description": "GARLIC HEAD",
+			"quantity": null,
+			"amount": "0.89",
+			"kind": "produce"
+		},
+		{
+			"description": "GALA APPLES",
+			"quantity": null,
+			"amount": "5.27",
+			"kind": "produce"
+		},
+		{
+			"description": "CHICKEN THIGH BONELESS",
+			"quantity": null,
+			"amount": "9.84",
+			"kind": "meat_seafood"
+		},
+		{
+			"description": "GROUND BEEF 85/15",
+			"quantity": null,
+			"amount": "7.63",
+			"kind": "meat_seafood"
+		},
+		{
+			"description": "ATLANTIC SALMON FILLET",
+			"quantity": null,
+			"amount": "13.20",
+			"kind": "meat_seafood"
+		},
+		{
+			"description": "DELI TURKEY SLICED",
+			"quantity": null,
+			"amount": "6.75",
+			"kind": "meat_seafood"
+		},
+		{
+			"description": "WHOLE MILK GAL",
+			"quantity": null,
+			"amount": "4.19",
+			"kind": "dairy_eggs"
+		},
+		{
+			"description": "EGGS LARGE 12CT",
+			"quantity": null,
+			"amount": "3.89",
+			"kind": "dairy_eggs"
+		},
+		{
+			"description": "CHEDDAR SHARP BLOCK",
+			"quantity": null,
+			"amount": "4.50",
+			"kind": "dairy_eggs"
+		},
+		{
+			"description": "GREEK YOGURT PLAIN",
+			"quantity": null,
+			"amount": "5.29",
+			"kind": "dairy_eggs"
+		},
+		{
+			"description": "BUTTER UNSALTED",
+			"quantity": null,
+			"amount": "4.99",
+			"kind": "dairy_eggs"
+		},
+		{
+			"description": "SPAGHETTI 16OZ",
+			"quantity": null,
+			"amount": "1.69",
+			"kind": "pantry"
+		},
+		{
+			"description": "MARINARA SAUCE",
+			"quantity": null,
+			"amount": "3.29",
+			"kind": "pantry"
+		},
+		{
+			"description": "OLIVE OIL EV 1L",
+			"quantity": null,
+			"amount": "11.49",
+			"kind": "pantry"
+		},
+		{
+			"description": "BLACK BEANS CAN",
+			"quantity": null,
+			"amount": "1.19",
+			"kind": "pantry"
+		},
+		{
+			"description": "BASMATI RICE 5LB",
+			"quantity": null,
+			"amount": "8.99",
+			"kind": "pantry"
+		},
+		{
+			"description": "PEANUT BUTTER",
+			"quantity": null,
+			"amount": "3.79",
+			"kind": "pantry"
+		},
+		{
+			"description": "SOURDOUGH LOAF",
+			"quantity": null,
+			"amount": "4.25",
+			"kind": "pantry"
+		},
+		{
+			"description": "FROZEN PEAS",
+			"quantity": null,
+			"amount": "2.19",
+			"kind": "pantry"
+		},
+		{
+			"description": "KETTLE CHIPS SEA SALT",
+			"quantity": null,
+			"amount": "3.49",
+			"kind": "snack"
+		},
+		{
+			"description": "GRANOLA BARS 6CT",
+			"quantity": null,
+			"amount": "4.79",
+			"kind": "snack"
+		},
+		{
+			"description": "DARK CHOCOLATE 70%",
+			"quantity": null,
+			"amount": "3.29",
+			"kind": "snack"
+		},
+		{
+			"description": "TRAIL MIX",
+			"quantity": null,
+			"amount": "6.49",
+			"kind": "snack"
+		},
+		{
+			"description": "COLD BREW COFFEE",
+			"quantity": null,
+			"amount": "4.99",
+			"kind": "coffee_tea"
+		},
+		{
+			"description": "GREEN TEA BAGS 20CT",
+			"quantity": null,
+			"amount": "3.59",
+			"kind": "coffee_tea"
+		},
+		{
+			"description": "SPARKLING WATER 12PK",
+			"quantity": null,
+			"amount": "5.99",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "ORANGE JUICE 52OZ",
+			"quantity": null,
+			"amount": "4.29",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "COLA 12PK",
+			"quantity": null,
+			"amount": "7.49",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "IPA SIX PACK",
+			"quantity": null,
+			"amount": "10.99",
+			"kind": "alcohol"
+		},
+		{
+			"description": "PAPER TOWELS 6RL",
+			"quantity": null,
+			"amount": "9.99",
+			"kind": "household"
+		},
+		{
+			"description": "DISH SOAP",
+			"quantity": null,
+			"amount": "3.79",
+			"kind": "household"
+		},
+		{
+			"description": "TRASH BAGS 30CT",
+			"quantity": null,
+			"amount": "6.49",
+			"kind": "household"
+		},
+		{
+			"description": "TOOTHPASTE",
+			"quantity": null,
+			"amount": "4.29",
+			"kind": "personal_care"
+		},
+		{
+			"description": "DEODORANT",
+			"quantity": null,
+			"amount": "5.99",
+			"kind": "personal_care"
+		}
+	]
+}

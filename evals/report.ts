@@ -1,5 +1,5 @@
 import type { CheckName, ExtractConfig, Receipt } from "@receipts/schemas";
-import { SCORED_FIELDS, type ScoredField } from "./compare";
+import { type KindScore, SCORED_FIELDS, type ScoredField } from "./compare";
 import type { FieldResult } from "./score";
 
 export type CaseResult = {
@@ -7,6 +7,7 @@ export type CaseResult = {
 	error: string | null;
 	passed: boolean;
 	fields: Record<ScoredField, FieldResult> | null;
+	kindItems: KindScore | null;
 	latencyMs: number;
 	extractCostUsd: number | null;
 	judgeCostUsd: number | null;
@@ -19,6 +20,7 @@ export type ConfigResult = { config: ExtractConfig; cases: CaseResult[] };
 
 export type Summary = {
 	fieldAccuracy: Record<ScoredField, number>;
+	kindItemAccuracy: number;
 	casesPassed: number;
 	totalCases: number;
 	totalCostUsd: number;
@@ -33,8 +35,17 @@ export function summarize(cases: CaseResult[]): Summary {
 			total === 0 ? 0 : cases.filter((c) => c.fields?.[f].match).length / total,
 		]),
 	) as Record<ScoredField, number>;
+	const kindTotals = cases.reduce(
+		(sum, c) => ({
+			matched: sum.matched + (c.kindItems?.matched ?? 0),
+			total: sum.total + (c.kindItems?.total ?? 0),
+		}),
+		{ matched: 0, total: 0 },
+	);
 	return {
 		fieldAccuracy,
+		kindItemAccuracy:
+			kindTotals.total === 0 ? 0 : kindTotals.matched / kindTotals.total,
 		casesPassed: cases.filter((c) => c.passed).length,
 		totalCases: total,
 		totalCostUsd: cases.reduce(
@@ -57,6 +68,7 @@ export function formatTable(result: ConfigResult): string {
 		`${model} effort=${effort} prompt=${promptVersion}`,
 		"  field          acc",
 		...rows,
+		`  kind (items)  ${(s.kindItemAccuracy * 100).toFixed(0).padStart(4)}%`,
 		`  cases passed  ${s.casesPassed}/${s.totalCases}`,
 		`  total cost    $${s.totalCostUsd.toFixed(5)} (extraction + judge)`,
 		`  mean latency  ${(s.meanLatencyMs / 1000).toFixed(2)}s`,

@@ -8,11 +8,16 @@ export const EXACT_FIELDS = [
 ] as const;
 export const AMOUNT_FIELDS = ["subtotal", "tax", "tip", "total"] as const;
 export const JUDGED_FIELDS = ["merchant", "category", "line_items"] as const;
+export const KIND_FIELD = "kind" as const;
 
 export type ExactField = (typeof EXACT_FIELDS)[number];
 export type AmountField = (typeof AMOUNT_FIELDS)[number];
 export type JudgedField = (typeof JUDGED_FIELDS)[number];
-export type ScoredField = ExactField | AmountField | JudgedField;
+export type ScoredField =
+	| ExactField
+	| AmountField
+	| JudgedField
+	| typeof KIND_FIELD;
 
 export const SCORED_FIELDS: readonly ScoredField[] = [
 	"merchant",
@@ -25,6 +30,7 @@ export const SCORED_FIELDS: readonly ScoredField[] = [
 	"payment_last4",
 	"category",
 	"line_items",
+	KIND_FIELD,
 ];
 
 export function amountsEqual(a: string | null, b: string | null): boolean {
@@ -62,4 +68,14 @@ export function lineItemShapeMatches(
 			amountsEqual(item.amount, other.amount)
 		);
 	});
+}
+
+export type KindScore = { matched: number; total: number };
+
+/** Exact enum comparison per expected item, aligned by printed order. */
+export function compareKinds(expected: Receipt, actual: Receipt): KindScore {
+	const matched = expected.line_items.filter(
+		(item, i) => item.kind === actual.line_items[i]?.kind,
+	).length;
+	return { matched, total: expected.line_items.length };
 }

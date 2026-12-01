@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { Receipt } from "@receipts/schemas";
-import { compareDeterministic, lineItemShapeMatches } from "../compare";
+import type { ItemKind, Receipt } from "@receipts/schemas";
+import {
+	compareDeterministic,
+	compareKinds,
+	lineItemShapeMatches,
+} from "../compare";
 
 const base: Receipt = {
 	merchant: "Blue Door Cafe",
@@ -13,8 +17,8 @@ const base: Receipt = {
 	payment_last4: "4242",
 	category: "meals",
 	line_items: [
-		{ description: "Latte", quantity: 2, amount: "9.00" },
-		{ description: "Bagel", quantity: null, amount: "4.00" },
+		{ description: "Latte", quantity: 2, amount: "9.00", kind: null },
+		{ description: "Bagel", quantity: null, amount: "4.00", kind: null },
 	],
 };
 
@@ -88,5 +92,40 @@ describe("lineItemShapeMatches", () => {
 				line_items: [first, { ...second, amount: "4.01" }],
 			}),
 		).toBe(false);
+	});
+});
+
+describe("compareKinds", () => {
+	const withKinds = (kinds: (ItemKind | null)[]): Receipt => ({
+		...base,
+		line_items: kinds.map((kind, i) => ({
+			description: `item ${i}`,
+			quantity: null,
+			amount: "1.00",
+			kind,
+		})),
+	});
+
+	test("counts exact kind matches in printed order", () => {
+		const expected = withKinds(["coffee_tea", "breakfast", "dessert_bakery"]);
+		expect(compareKinds(expected, expected)).toEqual({ matched: 3, total: 3 });
+		expect(
+			compareKinds(
+				expected,
+				withKinds(["coffee_tea", "main_dish", "dessert_bakery"]),
+			),
+		).toEqual({ matched: 2, total: 3 });
+	});
+
+	test("a missing item or a null kind is a miss", () => {
+		const expected = withKinds(["fuel", "other"]);
+		expect(compareKinds(expected, withKinds(["fuel"]))).toEqual({
+			matched: 1,
+			total: 2,
+		});
+		expect(compareKinds(expected, withKinds(["fuel", null]))).toEqual({
+			matched: 1,
+			total: 2,
+		});
 	});
 });

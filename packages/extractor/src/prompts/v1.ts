@@ -18,7 +18,9 @@ Rules:
 
 When OCR text lines accompany the image they are a reading aid. The image is the source of truth where they disagree.`;
 
-function buildUserContent(input: ExtractInput): Anthropic.ContentBlockParam[] {
+export function buildUserContent(
+	input: ExtractInput,
+): Anthropic.ContentBlockParam[] {
 	const blocks: Anthropic.ContentBlockParam[] = [
 		{
 			type: "image",

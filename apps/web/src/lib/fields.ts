@@ -3,6 +3,7 @@ import type {
 	Category,
 	GroundedField,
 	Grounding,
+	ItemKind,
 	LineItem,
 	ReceiptDto,
 	ReceiptPatch,
@@ -24,6 +25,7 @@ export type FormValues = {
 		description: string;
 		quantity: string;
 		amount: string;
+		kind: ItemKind | null;
 	}[];
 };
 
@@ -124,6 +126,7 @@ export function toFormValues(r: ReceiptDto | null): FormValues {
 			description: li.description,
 			quantity: li.quantity === null ? "" : String(li.quantity),
 			amount: str(li.amount),
+			kind: li.kind ?? null,
 		})),
 	};
 }
@@ -133,6 +136,7 @@ export function toPatch(v: FormValues, approve: boolean): ReceiptPatch {
 		description: li.description,
 		quantity: li.quantity.trim() === "" ? null : Number(li.quantity),
 		amount: orNull(li.amount),
+		kind: li.kind,
 	}));
 	const pct = orNull(v.deductiblePct);
 	return {

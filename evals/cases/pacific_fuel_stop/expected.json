@@ -12,7 +12,8 @@
 		{
 			"description": "Regular Unleaded 14.2 gal",
 			"quantity": 14.2,
-			"amount": "52.30"
+			"amount": "52.30",
+			"kind": "fuel"
 		}
 	]
 }
