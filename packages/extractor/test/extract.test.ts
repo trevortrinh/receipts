@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { OcrResult, type Receipt } from "@receipts/schemas";
 import { ExtractionError, extractReceipt } from "../src";
 import fixture from "./fixtures/cafe.ocr.json";
@@ -111,6 +111,47 @@ describe("extractReceipt", () => {
 		const err = await extractReceipt(input, config, client).catch((e) => e);
 		expect(err.reason).toBe("invalid_output");
 	});
+
+	function failingClient(status: number) {
+		return {
+			messages: {
+				create: async () => {
+					throw Anthropic.APIError.generate(
+						status,
+						{ error: { type: "error", message: `status ${status}` } },
+						undefined,
+						new Headers(),
+					);
+				},
+			},
+		} as unknown as Anthropic;
+	}
+
+	test.each([400, 401, 403, 404, 413, 422])(
+		"a %i response is a rejection that will not change on retry",
+		async (status) => {
+			const err = await extractReceipt(
+				input,
+				config,
+				failingClient(status),
+			).catch((e) => e);
+			expect(err).toBeInstanceOf(ExtractionError);
+			expect(err.reason).toBe("rejected");
+		},
+	);
+
+	test.each([408, 409, 429, 500, 529])(
+		"a %i response stays a transient API error",
+		async (status) => {
+			const err = await extractReceipt(
+				input,
+				config,
+				failingClient(status),
+			).catch((e) => e);
+			expect(err).toBeInstanceOf(Anthropic.APIError);
+			expect(err).not.toBeInstanceOf(ExtractionError);
+		},
+	);
 
 	test("unknown prompt version fails before any API call", async () => {
 		const { client, calls } = stubClient({});
