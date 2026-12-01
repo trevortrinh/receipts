@@ -1,4 +1,5 @@
 import io
+import os
 import threading
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -15,8 +16,17 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 # iPhone photos with an HDR gain map decode as MPO, a multi-picture JPEG.
 ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP"}
 
-engine = RapidOCR()
-engine_lock = threading.Lock()
+# onnxruntime defaults to a thread per core it can see, which in a container is
+# every host core rather than the CPU limit. Each step waits for its slowest
+# thread, so any other load on the host stalls it: on a busy 16 vCPU host that
+# default read photos 2 to 3 times slower than 4 threads did.
+OCR_THREADS = int(os.environ.get("OCR_THREADS", "4"))
+# One process with a semaphore, not uvicorn workers: the kernel hands each
+# keep-alive connection to one worker, so some workers queue while others idle.
+OCR_CONCURRENCY = int(os.environ.get("OCR_CONCURRENCY", "2"))
+
+engine = RapidOCR(intra_op_num_threads=OCR_THREADS)
+engine_slots = threading.BoundedSemaphore(OCR_CONCURRENCY)
 
 
 class BadInput(Exception):
@@ -87,7 +97,7 @@ def reading_order(quads: list[np.ndarray]) -> list[int]:
 
 def run_ocr(img: Image.Image) -> list[dict]:
     w, h = img.size
-    with engine_lock:
+    with engine_slots:
         result, _ = engine(np.asarray(img)[:, :, ::-1])
     if not result:
         return []

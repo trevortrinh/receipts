@@ -19,6 +19,7 @@ const ConfigSchema = z.object({
 	HOST: z.string().default("127.0.0.1"),
 	PORT: z.coerce.number().int().positive().default(3000),
 	WEB_ORIGIN: z.string().default("http://localhost:5173"),
+	WORKER_CONCURRENCY: z.coerce.number().int().positive().default(4),
 	FAKE_EXTRACTOR: z.stringbool().default(false),
 });
 

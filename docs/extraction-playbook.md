@@ -63,9 +63,65 @@ Build and test on the cheapest model, then compare stronger ones on the eval set
 
 - About $0.001 per receipt.
 - About 6,300 input tokens per photo. The API scales large images down, so the input cost stays flat as photo resolution grows.
-- 1.5 to 3.5 seconds per extraction. OCR adds about 1.5 seconds per photo on Apple silicon.
+- 1.5 to 3.5 seconds per extraction. OCR adds about 0.7 seconds per photo on Apple silicon with 4 onnxruntime threads.
 
 Model, effort, and prompt version are config values, and each is part of a run's identity.
+
+## Scaling
+
+Scale with configuration, not code. The README lists the settings: `OCR_CONCURRENCY` and `OCR_THREADS` for the OCR service, `OCR_REPLICAS` for Docker Compose, and `WORKER_CONCURRENCY` plus the number of `ROLE=worker` processes for the queue. Measure with `scripts/bench-ocr.ts` and `scripts/bench-pipeline.ts` on photos from `scripts/bench_images.py`.
+
+### What was measured
+
+On an M4 Max with OrbStack giving its Linux VM 16 vCPUs. The host was shared with other work, including one unrelated process at 100% of a core. Each row is the median of 3 or 4 runs, interleaved with the other rows, with the range in brackets. The OCR runs send twice as many requests at once as the service reads, so p50 includes queueing. Client CPU stayed at 0 to 1%, every request returned 200 with text lines, and concurrent runs returned the same lines as serial runs for the same photo.
+
+The synthetic photos are 12 MP with about 30 OCR lines each. Nine real iPhone photos average 44 lines and read 1.5 to 1.7 times slower, so expect real throughput near 60% of these numbers.
+
+| OCR layout, synthetic photos                       | Photos/s          | p50    | CPU   | Memory | What limits it                                                                        |
+| -------------------------------------------------- | ----------------- | ------ | ----- | ------ | ------------------------------------------------------------------------------------- |
+| Old: 1 at a time, onnxruntime default (16 threads) | 0.99 [0.84, 1.05] | 0.8 s  | 1170% | 660 MB | 16 threads on 16 shared vCPUs wait on the slowest at every step                       |
+| 1 at a time, 4 threads                             | 1.75 [1.74, 1.79] | 0.48 s | 355%  | 310 MB | One photo at a time                                                                   |
+| 1 at a time, 8 threads                             | 2.45 [2.38, 2.52] | 0.35 s | 600%  | 610 MB | Threads past 4 add little                                                             |
+| 2 uvicorn workers × 4 threads                      | 3.51 [1.94, 3.62] | 0.97 s | 640%  | 1.1 GB | Kernel pins each keep-alive connection to one worker, so one run in four fell to half |
+| 4 uvicorn workers × 4 threads                      | 3.38 [3.11, 4.07] | 2.2 s  | 820%  | 1.7 GB | Same pinning                                                                          |
+| 4 uvicorn workers × default threads                | 0.71 [0.67, 0.75] | 8.6 s  | 1450% | 2.1 GB | 64 threads on 16 vCPUs                                                                |
+| **2 at once × 4 threads (new default)**            | 3.22 [2.93, 3.25] | 1.2 s  | 540%  | 940 MB | Two slots                                                                             |
+| 4 at once × 4 threads                              | 4.12 [4.08, 4.29] | 1.6 s  | 770%  | 2.0 GB | The machine, see below                                                                |
+| 8 at once × 1 thread                               | 4.33 [4.33, 4.33] | 2.8 s  | 580%  | 4.0 GB | Likely Python's GIL, not profiled: 8 slots keep only about 6 cores busy               |
+| 16 at once × 1 thread                              | 3.76 [3.49, 3.94] | 5.8 s  | 1100% | 8.8 GB | The machine                                                                           |
+| 1 replica (2 × 4) behind Caddy                     | 3.13 [3.02, 3.16] | 1.2 s  | 560%  | 1.1 GB | Same as one container: the proxy costs nothing measurable                             |
+| 2 replicas (2 × 4) behind Caddy                    | 4.13 [3.69, 4.49] | 1.6 s  | 940%  | 2.8 GB | The machine                                                                           |
+| 4 replicas (2 × 4) behind Caddy                    | 3.74 [3.36, 3.98] | 3.8 s  | 1340% | 5.0 GB | The machine, with 32 threads on 16 vCPUs                                              |
+| 8 vCPU limit, old default                          | 0.63 [0.61, 0.65] | 2.5 s  | 790%  | 860 MB | 16 threads throttled to 8 vCPUs by the cgroup quota                                   |
+| **8 vCPU limit, 2 × 4 (new default)**              | 3.17 [3.13, 3.25] | 1.2 s  | 530%  | 950 MB | Two slots                                                                             |
+| 8 vCPU limit, 8 × 1                                | 4.21 [4.11, 4.22] | 2.9 s  | 580%  | 2.9 GB | Likely the GIL                                                                        |
+
+On real photos the old default read 0.58 photos/s [0.50, 0.66] at four requests at once, and the new default read 1.84 [1.81, 1.90].
+
+Every layout on this laptop levels off near 4 photos/s while using 8 to 13 of the 16 vCPUs. Splitting the same work across more slots, threads, processes, or containers moved CPU use, not throughput, and CPU per photo rose from 1.5 core-seconds alone to 2.9 at 16 at once. The likely cause is contention between parallel inferences for shared hardware on one host, made worse by the host's other load. This was not profiled further. Replicas on one laptop share that hardware, so the replica rows say nothing about replicas on separate hosts.
+
+### End-to-end pipeline
+
+`FAKE_EXTRACTOR=1`, one API process, 40 uploads, OCR at the new default unless noted. Three runs each. Every run finished 40 of 40 with OCR text. The spread across runs was under 5%.
+
+| Workers × `WORKER_CONCURRENCY` | 40 photos | Photos/s | What limits it                                     |
+| ------------------------------ | --------- | -------- | -------------------------------------------------- |
+| 1 × 1                          | 79.4 s    | 0.50     | pg-boss polls every 2 s, so one job per 2 s        |
+| 2 × 1                          | 40.2 s    | 1.00     | Same, two job slots                                |
+| 1 × 4                          | 20.7 s    | 1.94     | Same, four job slots                               |
+| 1 × 8                          | 14.1 s    | 2.84     | OCR, at 2 photos at once                           |
+| 2 × 4                          | 14.0 s    | 2.86     | OCR                                                |
+| 2 × 8                          | 14.2 s    | 2.82     | OCR                                                |
+| 1 × 8, 2 OCR replicas          | 11.2 s    | 3.57     | The machine, as above. Two runs                    |
+| 1 × 4, 2 OCR replicas          | 20.3 s    | 1.97     | Polling again, so more OCR does not help. Two runs |
+
+A job slot runs one job, then waits until 2 seconds have passed since it fetched that job before it fetches again. A slot therefore finishes at most one job per `max(job time, 2 s)`. Real jobs take 2 to 5 seconds because Claude takes 1.5 to 3.5, so in production the poll only delays pickup of an idle queue, and the cap per worker process is about `WORKER_CONCURRENCY` divided by the job time. To keep OCR busy, run about as many job slots across all workers as OCR photos per second times job seconds. The default OCR reads about 1.8 real photos per second, so 4-second jobs need about 8 slots, such as 2 workers at the default of 4. Claude's rate limits for your API key may bind first.
+
+### Deploying replicas
+
+- Give each OCR container `OCR_CONCURRENCY × OCR_THREADS` at most equal to its vCPUs, and about 500 MB of memory per slot on top of a 300 MB base. Set `OCR_THREADS` explicitly in any container: onnxruntime reads the host's core count, not the container's CPU limit.
+- Use 4 threads for low latency on one photo, about 0.5 s on synthetic photos. Use 1 thread and one slot per vCPU for about 30% more throughput per container, at about 3 times the latency and 3 times the memory.
+- Put a proxy in front of OCR replicas, or keep one OCR container and scale it up. A Bun client does not spread requests across the addresses one DNS name returns.
 
 ## Evals
 
@@ -103,6 +159,9 @@ Each entry is something that broke during this build, with its cause and fix.
 - **`opencv-python` pulls in 200 MB of GUI libraries.** Install `opencv-python-headless` with `--no-deps`.
 - **Phone photos store rotation in EXIF.** Apply `ImageOps.exif_transpose` before OCR, or every box is in the wrong frame.
 - **A plain top-to-bottom sort interleaves rows on a tilted photo.** Deskew by the median text angle before grouping lines into rows.
+- **onnxruntime's default thread count is the host's core count.** In a container it ignores the CPU limit. Under an 8 vCPU quota the default started 16 threads per session and read 0.6 photos/s, against 3.2 for two photos of 4 threads. Each parallel step waits on its slowest thread, so the default is also the layout most hurt by other load on the host. Set `intra_op_num_threads` explicitly.
+- **uvicorn workers balance badly behind keep-alive clients.** The kernel hands each connection to one worker for its life, and a client that reuses 4 connections can land 3 on one worker. Throughput with 2 workers swung from 1.8 to 3.6 photos/s between identical runs. Four workers read 3.4 photos/s at the median where one process with 4 slots read 4.1. Run one process and bound concurrent inferences with a semaphore. RapidOCR returned identical lines for the same photo whether run alone or 8 at a time.
+- **Python's GIL caps single-threaded slots in one process.** Eight OCR slots of one thread each kept about 6 cores busy, not 8.
 - **OCR splits one printed row into several lines,** one per column gap. "TOTAL" and its amount arrive as separate lines. Grounding must pair them by row, not expect one line per row.
 
 ### Grounding
@@ -142,6 +201,9 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 
 - **pg-boss works on Bun.** Verified with pg-boss 12.40.1 on Bun 1.4.5. It brings its own `pg` driver.
 - **Retries that mark the run failed become no-ops.** If a worker sets `failed` on every error, the next pg-boss retry finds a terminal run and skips it. Keep the run `running` until the final attempt.
+- **Bun's fetch sends every request to the first address a DNS name returns.** Against 4 Docker replicas of one service, 200 sequential and 320 concurrent requests all reached one replica. Local Compose puts a Caddy proxy with `dynamic a` upstreams in front of OCR for this reason.
+- **The extract handler reads only the first job of a batch.** Raising `batchSize` would complete the other jobs without running them. Scale a worker with `localConcurrency`.
+- **A load test with the fake extractor skipped OCR.** `FAKE_EXTRACTOR=1` used to fake OCR too, which hid the slowest stage. It now fakes only the Claude call.
 - **Model output can hold values the column types reject,** such as an impossible date. Clean values before they reach `numeric` and `date` columns, and store null instead.
 - **A failed enqueue left uploads stuck in Queued.** The upload saved the document and the run, then sent the pg-boss job as a separate step. When the send failed, the client got a 500, and its retry matched the saved document by hash and returned 200 with no job. Insert the document, the run, and the job in one transaction: pass `db: fromDrizzle(tx, sql)` to `boss.send`. Send with `singletonKey` set to the run id on a queue with the `short` policy, so a retry, a rerun, or a requeue adds no second job while the first one waits in `created`. The policy does not dedupe against a job that is `active` or in `retry`, so a rerun or a requeue at that point gives the run two live jobs, and both can extract it. Issue #11 tracks a per-run generation number that makes the stale job a no-op. On a `standard` queue pg-boss ignores the key unless you also set `singletonSeconds`. A worker re-enqueues every run in `queued` on start, which recovers runs stranded before the fix.
 - **pg-boss cannot change a queue's policy after creation,** and `createQueue` on an existing queue keeps the old policy without an error. Give the queue a new name to change its policy, and check the policy with `getQueue` at startup. Keep a worker on the old queue until it is empty: a job that was active or in retry at the rename belongs to a run marked running, which the startup requeue skips until the run goes stale.

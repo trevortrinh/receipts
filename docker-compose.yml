@@ -28,9 +28,37 @@ services:
     ports: ["127.0.0.1:6006:6006", "127.0.0.1:4317:4317"]
     volumes: [phoenix:/root/.phoenix]
 
+  # Scale with OCR_REPLICAS. Replicas publish no port: ocr-lb owns 8866 and
+  # spreads requests, because Bun's fetch sends every request to the first
+  # address a service name resolves to.
   ocr:
     build: ./apps/ocr
+    environment:
+      OCR_CONCURRENCY: ${OCR_CONCURRENCY:-2}
+      OCR_THREADS: ${OCR_THREADS:-4}
+    deploy:
+      replicas: ${OCR_REPLICAS:-1}
+
+  ocr-lb:
+    image: caddy:2.10.2-alpine
     ports: ["127.0.0.1:8866:8866"]
+    configs:
+      - source: ocr-lb
+        target: /etc/caddy/Caddyfile
+    depends_on: [ocr]
+
+configs:
+  ocr-lb:
+    content: |
+      :8866 {
+        reverse_proxy {
+          dynamic a ocr 8866 {
+            refresh 5s
+          }
+          lb_policy round_robin
+          lb_try_duration 30s
+        }
+      }
 
 volumes:
   postgres:

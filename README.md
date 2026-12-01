@@ -50,25 +50,49 @@ Run `just` to list every command. The common ones:
 
 Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it.
 
-| Variable                                    | Default                                                | Purpose                                                  |
-| ------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`                         | none                                                   | Claude API key                                           |
-| `EXTRACT_MODEL`                             | `claude-haiku-5-5`                                     | Model for extraction                                     |
-| `EXTRACT_EFFORT`                            | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max` |
-| `PROMPT_VERSION`                            | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`              |
-| `DATABASE_URL`                              | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                 |
-| `S3_ENDPOINT`                               | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                   |
-| `S3_BUCKET`                                 | `receipts`                                             | Bucket for uploaded photos, created on startup           |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | `receipts` / `receipts-secret`                         | Storage credentials                                      |
-| `S3_REGION`                                 | `us-east-1`                                            | Storage region                                           |
-| `OCR_URL`                                   | `http://localhost:8866`                                | OCR service                                              |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`               | `http://localhost:6006`                                | Phoenix, for traces                                      |
-| `ROLE`                                      | `all`                                                  | `api`, `worker`, or `all` in one process                 |
-| `HOST`                                      | `127.0.0.1`                                            | API bind address; set `0.0.0.0` when deploying (Railway) |
-| `PORT`                                      | `3000`                                                 | API port                                                 |
-| `WEB_ORIGIN`                                | `http://localhost:5173`                                | Another origin allowed to send writes to the API         |
+| Variable                                    | Default                                                | Purpose                                                                     |
+| ------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                         | none                                                   | Claude API key                                                              |
+| `EXTRACT_MODEL`                             | `claude-haiku-5-5`                                     | Model for extraction                                                        |
+| `EXTRACT_EFFORT`                            | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                    |
+| `PROMPT_VERSION`                            | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`                                 |
+| `DATABASE_URL`                              | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                    |
+| `S3_ENDPOINT`                               | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                      |
+| `S3_BUCKET`                                 | `receipts`                                             | Bucket for uploaded photos, created on startup                              |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | `receipts` / `receipts-secret`                         | Storage credentials                                                         |
+| `S3_REGION`                                 | `us-east-1`                                            | Storage region                                                              |
+| `OCR_URL`                                   | `http://localhost:8866`                                | OCR service                                                                 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`               | `http://localhost:6006`                                | Phoenix, for traces                                                         |
+| `ROLE`                                      | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
+| `HOST`                                      | `127.0.0.1`                                            | API bind address; set `0.0.0.0` when deploying (Railway)                    |
+| `PORT`                                      | `3000`                                                 | API port                                                                    |
+| `WEB_ORIGIN`                                | `http://localhost:5173`                                | Another origin allowed to send writes to the API                            |
+| `WORKER_CONCURRENCY`                        | `4`                                                    | Jobs one worker process runs at once                                        |
+| `FAKE_EXTRACTOR`                            | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests |
+| `OCR_CONCURRENCY`                           | `2`                                                    | OCR service: photos read at once, about 500 MB each                         |
+| `OCR_THREADS`                               | `4`                                                    | OCR service: onnxruntime threads per photo                                  |
+| `OCR_REPLICAS`                              | `1`                                                    | Docker Compose only: OCR containers behind `ocr-lb`                         |
 
 To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each model, effort, and prompt combination is stored as its own run, so you can compare them.
+
+## Scaling
+
+Throughput is set by configuration, not code. Every knob is in the table above.
+
+- **OCR in one container.** It reads `OCR_CONCURRENCY` photos at once, each with `OCR_THREADS` onnxruntime threads. Keep their product at or below the container's vCPUs, and allow about 500 MB of memory per photo. The defaults, 2 photos of 4 threads, fit an 8 vCPU container.
+- **More OCR containers.** Set `OCR_REPLICAS` in `.env` and run `just infra`. The replicas publish no port. The `ocr-lb` proxy owns port 8866, finds the replicas by service name, and spreads requests across them, so `OCR_URL` does not change.
+- **Workers.** Each worker process runs `WORKER_CONCURRENCY` jobs at once. Run more processes with `ROLE=worker`. A job mostly waits on OCR and Claude, so concurrency is cheap. To keep OCR busy, run about as many job slots across all processes as OCR photos per second times job seconds, about 8 for the default OCR. Each of those jobs waits up to 2 seconds for pg-boss to poll after the previous one, so a job slot finishes at most one job every 2 seconds.
+
+To measure a change, make test photos and run the load tools:
+
+```bash
+uv run --python 3.12 --with pillow==13.0.0 --with numpy==2.5.5 scripts/bench_images.py
+bun scripts/bench-ocr.ts --concurrency 4 --requests 32 --docker receipts-ocr-1
+FAKE_EXTRACTOR=1 just api   # in another shell, against an empty database
+bun scripts/bench-pipeline.ts
+```
+
+`bench-ocr.ts` reports images per second, p50 and p95 latency, errors, and the CPU and memory of the containers you name. `bench-pipeline.ts` uploads every photo and times the queue until every run finishes. The [extraction playbook](docs/extraction-playbook.md#scaling) has the measured numbers.
 
 ## How it fits together
 

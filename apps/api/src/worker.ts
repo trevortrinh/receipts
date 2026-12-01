@@ -278,9 +278,15 @@ export async function startWorker(boss: PgBoss, deps: Deps) {
 				}),
 		);
 	};
-	await boss.work(EXTRACT_QUEUE, { batchSize: 1 }, handle);
+	// The handler reads only the first job of a batch, so scale with
+	// localConcurrency and keep batchSize at 1.
+	const options = {
+		batchSize: 1,
+		localConcurrency: deps.config.WORKER_CONCURRENCY,
+	};
+	await boss.work(EXTRACT_QUEUE, options, handle);
 	// A database created after the rename never had the old queue, and working
 	// a missing queue raises an error on every poll.
 	if (await boss.getQueue(LEGACY_EXTRACT_QUEUE))
-		await boss.work(LEGACY_EXTRACT_QUEUE, { batchSize: 1 }, handle);
+		await boss.work(LEGACY_EXTRACT_QUEUE, options, handle);
 }
