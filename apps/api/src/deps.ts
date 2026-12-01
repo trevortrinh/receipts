@@ -6,7 +6,7 @@ import type {
 	OcrResult,
 } from "@receipts/schemas";
 import type { Config } from "./config";
-import type { Db } from "./db/client";
+import type { Db, Tx } from "./db/client";
 import type { Storage } from "./storage";
 
 export type Extractor = {
@@ -24,7 +24,7 @@ export type Deps = {
 	db: Db;
 	storage: Storage;
 	extractor: Extractor;
-	enqueueExtract(runId: string): Promise<void>;
+	enqueueExtract(tx: Tx, runId: string): Promise<void>;
 };
 
 export function extractConfigOf(config: Config): ExtractConfig {

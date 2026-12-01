@@ -119,6 +119,8 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 - **pg-boss works on Bun.** Verified with pg-boss 12.40.1 on Bun 1.4.5. It brings its own `pg` driver.
 - **Retries that mark the run failed become no-ops.** If a worker sets `failed` on every error, the next pg-boss retry finds a terminal run and skips it. Keep the run `running` until the final attempt.
 - **Model output can hold values the column types reject,** such as an impossible date. Clean values before they reach `numeric` and `date` columns, and store null instead.
+- **A failed enqueue left uploads stuck in Queued.** The upload saved the document and the run, then sent the pg-boss job as a separate step. When the send failed, the client got a 500, and its retry matched the saved document by hash and returned 200 with no job. Insert the document, the run, and the job in one transaction: pass `db: fromDrizzle(tx, sql)` to `boss.send`. Send with `singletonKey` set to the run id on a queue with the `short` policy, so a retry, a rerun, or a requeue converges on one pending job per run. On a `standard` queue pg-boss ignores the key unless you also set `singletonSeconds`. A worker re-enqueues every run in `queued` on start, which recovers runs stranded before the fix.
+- **pg-boss cannot change a queue's policy after creation,** and `createQueue` on an existing queue keeps the old policy without an error. Give the queue a new name to change its policy, and check the policy with `getQueue` at startup.
 
 ### Web
 

@@ -6,7 +6,11 @@ import { createDb, runMigrations } from "../src/db/client";
 import type { Deps, Extractor } from "../src/deps";
 import { createFakeExtractor } from "../src/fake-extractor";
 import type { Storage } from "../src/storage";
-import { EXTRACT_QUEUE, RETRY_LIMIT } from "../src/worker";
+import {
+	createExtractQueue,
+	EXTRACT_QUEUE,
+	sendExtractJob,
+} from "../src/worker";
 
 const TEST_DATABASE_URL =
 	process.env.TEST_DATABASE_URL ??
@@ -31,12 +35,13 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 
 	const boss = new PgBoss({
 		connectionString: TEST_DATABASE_URL,
+		max: 2,
 		supervise: false,
 		schedule: false,
 	});
 	boss.on("error", (err) => console.error("pg-boss error:", err));
 	await boss.start();
-	await boss.createQueue(EXTRACT_QUEUE);
+	await createExtractQueue(boss);
 	await boss.deleteAllJobs(EXTRACT_QUEUE);
 
 	let enqueueFault: Error | undefined;
@@ -45,11 +50,11 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 		db,
 		storage,
 		extractor: createFakeExtractor(extractor),
-		async enqueueExtract(runId) {
+		async enqueueExtract(tx, runId) {
 			const fault = enqueueFault;
 			enqueueFault = undefined;
 			if (fault) throw fault;
-			await boss.send(EXTRACT_QUEUE, { runId }, { retryLimit: RETRY_LIMIT });
+			await sendExtractJob(boss, tx, runId);
 		},
 	};
 	const app = createApp(deps, {} satisfies AppOptions);

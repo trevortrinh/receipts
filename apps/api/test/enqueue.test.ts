@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 import type { UploadResponse } from "@receipts/schemas";
-import { extractionRuns } from "../src/db/schema";
-import { EXTRACT_QUEUE } from "../src/worker";
+import { eq } from "drizzle-orm";
+import { documents, extractionRuns } from "../src/db/schema";
+import { extractConfigOf } from "../src/deps";
+import { EXTRACT_QUEUE, requeueQueuedRuns } from "../src/worker";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
 const open: Harness[] = [];
@@ -13,7 +15,7 @@ beforeEach(async () => {
 	open.push(h);
 });
 
-test.failing("an upload retried after a failed enqueue still schedules extraction", async () => {
+test("an upload retried after a failed enqueue still schedules extraction", async () => {
 	h.failNextEnqueue();
 	const first = await upload(h, pngBlob("enqueue-fails"));
 	expect(first.status).toBe(500);
@@ -28,7 +30,7 @@ test.failing("an upload retried after a failed enqueue still schedules extractio
 	expect(await h.queuedRunIds()).toEqual([runs[0]?.id as string]);
 });
 
-test.failing("reruns converge on one queued job per run", async () => {
+test("reruns converge on one queued job per run", async () => {
 	const res = await upload(h, pngBlob("rerun"));
 	const { document } = (await res.json()) as UploadResponse;
 	const [taken] = await h.boss.fetch(EXTRACT_QUEUE);
@@ -44,5 +46,38 @@ test.failing("reruns converge on one queued job per run", async () => {
 	expect(second.id).toBe(first.id);
 	expect((await h.queuedRunIds()).sort()).toEqual(
 		[first.id, otherRunId as string].sort(),
+	);
+});
+
+test("worker start re-enqueues queued runs that have no job", async () => {
+	const res = await upload(h, pngBlob("has-job"));
+	const { document } = (await res.json()) as UploadResponse;
+	const [withJob] = await h.db
+		.select()
+		.from(extractionRuns)
+		.where(eq(extractionRuns.documentId, document.id));
+
+	const [orphanDoc] = await h.db
+		.insert(documents)
+		.values({
+			sha256: "stranded",
+			filename: "r.png",
+			mimeType: "image/png",
+			sizeBytes: 1,
+		})
+		.returning();
+	const [stranded] = await h.db
+		.insert(extractionRuns)
+		.values({
+			documentId: (orphanDoc as { id: string }).id,
+			...extractConfigOf(h.deps.config),
+		})
+		.returning();
+
+	await requeueQueuedRuns(h.deps);
+	await requeueQueuedRuns(h.deps);
+
+	expect((await h.queuedRunIds()).sort()).toEqual(
+		[withJob?.id as string, stranded?.id as string].sort(),
 	);
 });

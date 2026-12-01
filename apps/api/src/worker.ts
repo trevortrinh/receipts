@@ -7,14 +7,48 @@ import {
 	type RunStatus,
 	SUPPORTED_MIME_TYPES,
 } from "@receipts/schemas";
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { PgBoss } from "pg-boss";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { fromDrizzle, type PgBoss } from "pg-boss";
+import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
 import type { Deps } from "./deps";
 import { currentTraceId, OI_SPAN_KIND, withSpan } from "./telemetry";
 
-export const EXTRACT_QUEUE = "extract";
+// The first queue, "extract", has the standard policy, and pg-boss cannot
+// change a queue's policy after creation. Runs left queued on it are picked up
+// by requeueQueuedRuns when a worker starts.
+export const EXTRACT_QUEUE = "extract-run";
+const EXTRACT_QUEUE_POLICY = "short";
 export const RETRY_LIMIT = 2;
+
+export async function createExtractQueue(boss: PgBoss) {
+	await boss.createQueue(EXTRACT_QUEUE, { policy: EXTRACT_QUEUE_POLICY });
+	const queue = await boss.getQueue(EXTRACT_QUEUE);
+	if (queue?.policy !== EXTRACT_QUEUE_POLICY)
+		throw new Error(
+			`queue ${EXTRACT_QUEUE} has policy ${queue?.policy}, expected ${EXTRACT_QUEUE_POLICY}`,
+		);
+}
+
+// The short policy keeps at most one created job per singletonKey, so every
+// path that queues a run converges on one pending job for it.
+export async function sendExtractJob(boss: PgBoss, tx: Tx, runId: string) {
+	await boss.send(
+		EXTRACT_QUEUE,
+		{ runId },
+		{ retryLimit: RETRY_LIMIT, singletonKey: runId, db: fromDrizzle(tx, sql) },
+	);
+}
+
+export async function requeueQueuedRuns(deps: Deps) {
+	await deps.db.transaction(async (tx) => {
+		const queued = await tx
+			.select({ id: extractionRuns.id })
+			.from(extractionRuns)
+			.where(eq(extractionRuns.status, "queued"));
+		for (const run of queued) await deps.enqueueExtract(tx, run.id);
+	});
+}
 
 const AMOUNT = /^-?\d+(\.\d+)?$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -181,6 +215,7 @@ export async function processExtract(
 }
 
 export async function startWorker(boss: PgBoss, deps: Deps) {
+	await requeueQueuedRuns(deps);
 	await boss.work<{ runId: string }>(
 		EXTRACT_QUEUE,
 		{ batchSize: 1 },

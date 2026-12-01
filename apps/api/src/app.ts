@@ -15,7 +15,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { documents, extractionRuns, receipts } from "./db/schema";
-import { type Deps, extractConfigOf } from "./deps";
+import type { Deps } from "./deps";
 import { toReceiptDto, toRunDto, toSummaryDto } from "./dto";
 import { buildReport } from "./report";
 import { queueRun } from "./runs";
@@ -60,7 +60,7 @@ const isSupportedMime = (mime: string): mime is ImageMimeType =>
 export type AppOptions = { webDist?: string };
 
 export function createApp(deps: Deps, opts: AppOptions = {}) {
-	const { db, storage, extractor, config } = deps;
+	const { db, storage, extractor } = deps;
 	const app = new Hono();
 	const api = new Hono();
 
@@ -140,18 +140,22 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (existing[0]) return duplicate(c, existing[0]);
 
 		await storage.put(sha256, bytes, file.type);
-		const [inserted] = await db
-			.insert(documents)
-			.values({
-				sha256,
-				filename: file.name || "receipt",
-				mimeType: file.type,
-				sizeBytes: bytes.byteLength,
-			})
-			.onConflictDoNothing({ target: documents.sha256 })
-			.returning();
+		const created = await db.transaction(async (tx) => {
+			const [inserted] = await tx
+				.insert(documents)
+				.values({
+					sha256,
+					filename: file.name || "receipt",
+					mimeType: file.type,
+					sizeBytes: bytes.byteLength,
+				})
+				.onConflictDoNothing({ target: documents.sha256 })
+				.returning();
+			if (!inserted) return undefined;
+			return { inserted, run: await queueRun(tx, deps, inserted.id) };
+		});
 
-		if (!inserted) {
+		if (!created) {
 			const [winner] = await db
 				.select()
 				.from(documents)
@@ -159,10 +163,8 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 			return duplicate(c, winner as NonNullable<typeof winner>);
 		}
 
-		const run = await queueRun(db, inserted.id, extractConfigOf(config));
-		await deps.enqueueExtract(run.id);
 		const body: UploadResponse = {
-			document: toSummaryDto(inserted, run, undefined),
+			document: toSummaryDto(created.inserted, created.run, undefined),
 			created: true,
 		};
 		return c.json(body, 201);
@@ -222,8 +224,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
 		const [doc] = await db.select().from(documents).where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
-		const run = await queueRun(db, doc.id, extractConfigOf(config));
-		await deps.enqueueExtract(run.id);
+		const run = await db.transaction((tx) => queueRun(tx, deps, doc.id));
 		return c.json(toRunDto(run, extractor.estimateCostUsd));
 	});
 
