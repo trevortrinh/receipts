@@ -286,6 +286,19 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		return c.json(toRunDto(run, extractor.estimateCostUsd));
 	});
 
+	api.delete("/documents/:id", async (c) => {
+		const id = c.req.param("id");
+		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
+		// Runs and the receipt go with the document through ON DELETE CASCADE.
+		const [doc] = await db
+			.delete(documents)
+			.where(eq(documents.id, id))
+			.returning({ sha256: documents.sha256 });
+		if (!doc) return fail(c, 404, "not found");
+		await storage.delete(doc.sha256);
+		return c.body(null, 204);
+	});
+
 	api.patch("/documents/:id/receipt", async (c) => {
 		const id = c.req.param("id");
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");

@@ -1,5 +1,6 @@
 import {
 	CreateBucketCommand,
+	DeleteObjectCommand,
 	GetObjectCommand,
 	HeadBucketCommand,
 	PutObjectCommand,
@@ -10,6 +11,7 @@ import type { Config } from "./config";
 export type Storage = {
 	put(sha256: string, bytes: Uint8Array, mimeType: string): Promise<void>;
 	get(sha256: string): Promise<Uint8Array>;
+	delete(sha256: string): Promise<void>;
 };
 
 export async function createS3Storage(config: Config): Promise<Storage> {
@@ -53,6 +55,9 @@ export async function createS3Storage(config: Config): Promise<Storage> {
 			);
 			if (!res.Body) throw new Error(`empty object ${sha256}`);
 			return res.Body.transformToByteArray();
+		},
+		async delete(sha256) {
+			await client.send(new DeleteObjectCommand({ Bucket, Key: sha256 }));
 		},
 	};
 }
