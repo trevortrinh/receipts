@@ -1,4 +1,4 @@
-import type { Category, RunStatus } from "@receipts/schemas";
+import type { Category, ItemKind, RunStatus } from "@receipts/schemas";
 
 export const CATEGORY_LABELS: Record<Category, string> = {
 	meals: "Meals",
@@ -22,13 +22,64 @@ export const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABELS) as [
 export const categoryLabel = (c: Category | "uncategorized" | null) =>
 	c === null || c === "uncategorized" ? "Uncategorized" : CATEGORY_LABELS[c];
 
-export const STATUS_LABELS: Record<RunStatus, string> = {
-	queued: "Queued",
-	running: "Running",
-	succeeded: "Extracted",
+export type DisplayStatus =
+	| "processing"
+	| "needs_review"
+	| "ready"
+	| "approved"
+	| "failed";
+
+export const DISPLAY_STATUS_LABELS: Record<DisplayStatus, string> = {
+	processing: "Processing",
 	needs_review: "Needs review",
+	ready: "Ready",
+	approved: "Approved",
 	failed: "Failed",
 };
+
+/** Folds the run status and approval into the one status people see. */
+export function displayStatus(
+	status: RunStatus,
+	approved: boolean,
+): DisplayStatus {
+	if (status === "queued" || status === "running") return "processing";
+	if (approved) return "approved";
+	if (status === "failed") return "failed";
+	if (status === "needs_review") return "needs_review";
+	return "ready";
+}
+
+export const ITEM_KIND_LABELS: Record<ItemKind | "unclassified", string> = {
+	coffee_tea: "Coffee and tea",
+	alcohol: "Alcohol",
+	soft_drinks: "Soft drinks",
+	breakfast: "Breakfast",
+	main_dish: "Main dishes",
+	side_appetizer: "Sides and appetizers",
+	dessert_bakery: "Dessert and bakery",
+	snack: "Snacks",
+	produce: "Produce",
+	meat_seafood: "Meat and seafood",
+	dairy_eggs: "Dairy and eggs",
+	pantry: "Pantry",
+	household: "Household",
+	personal_care: "Personal care",
+	clothing: "Clothing",
+	electronics: "Electronics",
+	tools_materials: "Tools and materials",
+	fuel: "Fuel",
+	travel_transport: "Travel and transport",
+	lodging: "Lodging",
+	software_service: "Software and services",
+	service_fee: "Service fees",
+	tax_tip_discount: "Tax, tip and discounts",
+	other: "Other",
+	unclassified: "Not classified",
+};
+
+/** Uploads are stored under their content hash, which says nothing to a person. */
+export const isHashLike = (filename: string) =>
+	/^[0-9a-f]{16,}(\.\w+)?$/i.test(filename);
 
 export const isActive = (s: RunStatus | null | undefined) =>
 	s === "queued" || s === "running";

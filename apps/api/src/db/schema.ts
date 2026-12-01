@@ -2,6 +2,7 @@ import type {
 	CheckName,
 	Effort,
 	Grounding,
+	ItemGrounding,
 	LineItem,
 	OcrResult,
 	Receipt,
@@ -50,6 +51,7 @@ export const extractionRuns = pgTable(
 		status: runStatus().notNull().default("queued").$type<RunStatus>(),
 		output: jsonb().$type<Receipt>(),
 		grounding: jsonb().$type<Grounding>(),
+		itemGrounding: jsonb().$type<ItemGrounding>(),
 		failedChecks: jsonb()
 			.$type<CheckName[]>()
 			.notNull()

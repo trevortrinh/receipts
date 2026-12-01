@@ -35,7 +35,7 @@ function centerX(line: OcrLine): number {
 	return (line.box[0] + line.box[2]) / 2;
 }
 
-function sameRow(a: OcrLine, b: OcrLine, tilt: number): boolean {
+export function sameRow(a: OcrLine, b: OcrLine, tilt: number): boolean {
 	const halfHeight = Math.max(a.box[3] - a.box[1], b.box[3] - b.box[1]) / 2;
 	const drift = tilt * (centerX(b) - centerX(a));
 	return Math.abs(centerY(b) - centerY(a) - drift) <= halfHeight;
@@ -44,7 +44,7 @@ function sameRow(a: OcrLine, b: OcrLine, tilt: number): boolean {
 const MAX_TILT = 0.1;
 const TILT_STEP = 0.005;
 
-function estimateTilt(lines: OcrLine[]): number {
+export function estimateTilt(lines: OcrLine[]): number {
 	const labels = lines.filter(
 		(l) =>
 			Object.values(AMOUNT_LABELS).some((re) => re.test(l.text)) &&
@@ -159,7 +159,7 @@ function editDistanceAtMostOne(a: string, b: string): boolean {
 		: a.slice(i) === b.slice(i + 1);
 }
 
-function tokenMatches(token: string, lineTokens: string[]): boolean {
+export function tokenMatches(token: string, lineTokens: string[]): boolean {
 	return lineTokens.some(
 		(t) =>
 			t === token || (token.length >= 5 && editDistanceAtMostOne(t, token)),

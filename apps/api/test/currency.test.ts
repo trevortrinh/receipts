@@ -91,7 +91,7 @@ test("the currency migration normalizes stored codes and is idempotent", async (
 	}
 
 	const migration = await Bun.file(
-		new URL("../drizzle/0001_normalize_currency.sql", import.meta.url),
+		new URL("../drizzle/0002_normalize_currency.sql", import.meta.url),
 	).text();
 	await h.db.execute(sql.raw(migration));
 	await h.db.execute(sql.raw(migration));

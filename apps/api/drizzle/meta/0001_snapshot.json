@@ -1,5 +1,5 @@
 {
-	"id": "24491d35-acd9-4e2b-acb9-bf5474e420a0",
+	"id": "2f97ddc0-93e6-4a79-8cc1-cbfcf7095786",
 	"prevId": "ce74842e-a496-424c-95ee-112251c97c9a",
 	"version": "7",
 	"dialect": "postgresql",
@@ -66,8 +66,8 @@
 			"uniqueConstraints": {
 				"documents_sha256_unique": {
 					"name": "documents_sha256_unique",
-					"columns": ["sha256"],
-					"nullsNotDistinct": false
+					"nullsNotDistinct": false,
+					"columns": ["sha256"]
 				}
 			},
 			"policies": {},
@@ -126,6 +126,12 @@
 				},
 				"grounding": {
 					"name": "grounding",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"itemGrounding": {
+					"name": "itemGrounding",
 					"type": "jsonb",
 					"primaryKey": false,
 					"notNull": false
@@ -205,20 +211,20 @@
 						}
 					],
 					"isUnique": true,
-					"with": {},
+					"concurrently": false,
 					"method": "btree",
-					"concurrently": false
+					"with": {}
 				}
 			},
 			"foreignKeys": {
 				"extraction_runs_documentId_documents_id_fk": {
 					"name": "extraction_runs_documentId_documents_id_fk",
 					"tableFrom": "extraction_runs",
-					"columnsFrom": ["documentId"],
 					"tableTo": "documents",
+					"columnsFrom": ["documentId"],
 					"columnsTo": ["id"],
-					"onUpdate": "no action",
-					"onDelete": "cascade"
+					"onDelete": "cascade",
+					"onUpdate": "no action"
 				}
 			},
 			"compositePrimaryKeys": {},
@@ -331,19 +337,19 @@
 				"receipts_documentId_documents_id_fk": {
 					"name": "receipts_documentId_documents_id_fk",
 					"tableFrom": "receipts",
-					"columnsFrom": ["documentId"],
 					"tableTo": "documents",
+					"columnsFrom": ["documentId"],
 					"columnsTo": ["id"],
-					"onUpdate": "no action",
-					"onDelete": "cascade"
+					"onDelete": "cascade",
+					"onUpdate": "no action"
 				}
 			},
 			"compositePrimaryKeys": {},
 			"uniqueConstraints": {
 				"receipts_documentId_unique": {
 					"name": "receipts_documentId_unique",
-					"columns": ["documentId"],
-					"nullsNotDistinct": false
+					"nullsNotDistinct": false,
+					"columns": ["documentId"]
 				}
 			},
 			"policies": {},
@@ -381,10 +387,10 @@
 		}
 	},
 	"schemas": {},
-	"views": {},
 	"sequences": {},
 	"roles": {},
 	"policies": {},
+	"views": {},
 	"_meta": {
 		"columns": {},
 		"schemas": {},
