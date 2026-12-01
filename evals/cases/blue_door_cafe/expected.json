@@ -12,17 +12,20 @@
 		{
 			"description": "Latte",
 			"quantity": 2,
-			"amount": "9.00"
+			"amount": "9.00",
+			"kind": "coffee_tea"
 		},
 		{
 			"description": "Croissant",
 			"quantity": null,
-			"amount": "4.00"
+			"amount": "4.00",
+			"kind": "dessert_bakery"
 		},
 		{
 			"description": "Egg Sandwich",
 			"quantity": null,
-			"amount": "8.75"
+			"amount": "8.75",
+			"kind": "breakfast"
 		}
 	]
 }

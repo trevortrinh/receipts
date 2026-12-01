@@ -10,7 +10,8 @@ import { runChecks } from "./checks";
 import { groundReceipt } from "./ground";
 import { getPrompt } from "./prompts";
 
-const MAX_TOKENS = 4096;
+// A long grocery receipt with a kind per line item outgrows 4096 tokens.
+const MAX_TOKENS = 16000;
 
 export class ExtractionError extends Error {
 	constructor(

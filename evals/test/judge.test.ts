@@ -78,7 +78,9 @@ describe("scoreCase", () => {
 		total: "4.00",
 		payment_last4: null,
 		category: "meals",
-		line_items: [{ description: "Bagel", quantity: null, amount: "4.00" }],
+		line_items: [
+			{ description: "Bagel", quantity: null, amount: "4.00", kind: null },
+		],
 	};
 
 	test("a perfect extraction passes without judge cost", async () => {
@@ -100,13 +102,37 @@ describe("scoreCase", () => {
 		expect(score.fields.subtotal.match).toBe(true);
 	});
 
+	test("a wrong kind fails kind and nothing else", async () => {
+		const { client } = stub({ match: true, reason: "ok" });
+		const score = await scoreCase(
+			receipt,
+			{
+				...receipt,
+				line_items: [
+					{
+						description: "Bagel",
+						quantity: null,
+						amount: "4.00",
+						kind: "snack",
+					},
+				],
+			},
+			client,
+		);
+		expect(score.fields.kind.match).toBe(false);
+		expect(score.fields.line_items.match).toBe(true);
+		expect(score.kindItems).toEqual({ matched: 0, total: 1 });
+	});
+
 	test("wrong line item amounts fail line_items even if descriptions match", async () => {
 		const { client } = stub({ match: true, reason: "ok" });
 		const score = await scoreCase(
 			receipt,
 			{
 				...receipt,
-				line_items: [{ description: "Bagel", quantity: null, amount: "3.00" }],
+				line_items: [
+					{ description: "Bagel", quantity: null, amount: "3.00", kind: null },
+				],
 			},
 			client,
 		);

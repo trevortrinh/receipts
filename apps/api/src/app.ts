@@ -17,6 +17,7 @@ import { z } from "zod";
 import { documents, extractionRuns, receipts } from "./db/schema";
 import type { Deps } from "./deps";
 import { toReceiptDto, toRunDto, toSummaryDto } from "./dto";
+import { buildInsights } from "./insights";
 import { buildReport } from "./report";
 import { queueRun } from "./runs";
 import { OI_SPAN_KIND, withSpan } from "./telemetry";
@@ -262,6 +263,14 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		);
 		if (!year.success) return fail(c, 400, "invalid year");
 		return c.json(await buildReport(db, year.data));
+	});
+
+	api.get("/insights", async (c) => {
+		const year = YearSchema.safeParse(
+			c.req.query("year") ?? new Date().getFullYear(),
+		);
+		if (!year.success) return fail(c, 400, "invalid year");
+		return c.json(await buildInsights(db, year.data));
 	});
 
 	api.all("*", (c) => fail(c, 404, "not found"));

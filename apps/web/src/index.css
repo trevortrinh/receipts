@@ -78,6 +78,18 @@
 	* {
 		@apply border-border outline-ring/50;
 	}
+	/* Preflight resets buttons to the default cursor. */
+	:where(button, [role="button"], [role="combobox"], a[href], summary):not(
+		:disabled
+	) {
+		cursor: pointer;
+	}
+	/* Controls without their own ring (links, SVG photo boxes) get the evergreen one. */
+	:where(a[href], [role="button"]:not(button)):focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+		border-radius: var(--radius-sm);
+	}
 	html {
 		font-size: 15px;
 	}

@@ -558,6 +558,7 @@ function LineItems({ form }: { form: ReviewForm }) {
 									description: "",
 									quantity: "",
 									amount: "",
+									kind: null,
 								})
 							}
 						>
