@@ -8,7 +8,7 @@ import {
 	SUPPORTED_MIME_TYPES,
 } from "@receipts/schemas";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { fromDrizzle, type PgBoss } from "pg-boss";
+import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
 import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
 import type { Deps } from "./deps";
@@ -18,6 +18,10 @@ import { currentTraceId, OI_SPAN_KIND, withSpan } from "./telemetry";
 // change a queue's policy after creation. Runs left queued on it are picked up
 // by requeueQueuedRuns when a worker starts.
 export const EXTRACT_QUEUE = "extract-run";
+// Jobs that were active or in retry on the old queue at the rename belong to
+// runs marked running, which requeueQueuedRuns skips, so a worker still drains
+// it. Remove this once the old queue holds no jobs.
+export const LEGACY_EXTRACT_QUEUE = "extract";
 const EXTRACT_QUEUE_POLICY = "short";
 export const RETRY_LIMIT = 2;
 
@@ -45,7 +49,8 @@ export async function requeueQueuedRuns(deps: Deps) {
 		const queued = await tx
 			.select({ id: extractionRuns.id })
 			.from(extractionRuns)
-			.where(eq(extractionRuns.status, "queued"));
+			.where(eq(extractionRuns.status, "queued"))
+			.orderBy(extractionRuns.id);
 		for (const run of queued) await deps.enqueueExtract(tx, run.id);
 	});
 }
@@ -216,23 +221,24 @@ export async function processExtract(
 
 export async function startWorker(boss: PgBoss, deps: Deps) {
 	await requeueQueuedRuns(deps);
-	await boss.work<{ runId: string }>(
-		EXTRACT_QUEUE,
-		{ batchSize: 1 },
-		async ([job]) => {
-			if (!job) return;
-			await withSpan(
-				"job extract",
-				{
-					[OI_SPAN_KIND]: "CHAIN",
-					"job.id": job.id,
-					"run.id": job.data.runId,
-				},
-				() =>
-					processExtract(deps, job.data.runId, {
-						finalAttempt: job.retryCount >= RETRY_LIMIT,
-					}),
-			);
-		},
-	);
+	const handle = async ([job]: Job<{ runId: string }>[]) => {
+		if (!job) return;
+		await withSpan(
+			"job extract",
+			{
+				[OI_SPAN_KIND]: "CHAIN",
+				"job.id": job.id,
+				"run.id": job.data.runId,
+			},
+			() =>
+				processExtract(deps, job.data.runId, {
+					finalAttempt: job.retryCount >= RETRY_LIMIT,
+				}),
+		);
+	};
+	await boss.work(EXTRACT_QUEUE, { batchSize: 1 }, handle);
+	// A database created after the rename never had the old queue, and working
+	// a missing queue raises an error on every poll.
+	if (await boss.getQueue(LEGACY_EXTRACT_QUEUE))
+		await boss.work(LEGACY_EXTRACT_QUEUE, { batchSize: 1 }, handle);
 }

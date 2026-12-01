@@ -5,6 +5,7 @@ import { documents, extractionRuns } from "../src/db/schema";
 import { extractConfigOf } from "../src/deps";
 import {
 	EXTRACT_QUEUE,
+	LEGACY_EXTRACT_QUEUE,
 	requeueQueuedRuns,
 	sendExtractJob,
 	startWorker,
@@ -116,6 +117,19 @@ test("requeueing queued runs sends one job for each run that has none", async ()
 
 test("worker start extracts a queued run that has no job", async () => {
 	const stranded = await strandedRun("stranded-at-start");
+	try {
+		await startWorker(h.boss, h.deps);
+		expect(await settledStatus(stranded)).toBe("succeeded");
+	} finally {
+		await h.close();
+	}
+});
+
+test("worker start extracts a running run whose job is on the old queue", async () => {
+	await h.boss.createQueue(LEGACY_EXTRACT_QUEUE);
+	await h.boss.deleteAllJobs(LEGACY_EXTRACT_QUEUE);
+	const stranded = await strandedRun("stranded-on-old-queue", "running");
+	await h.boss.send(LEGACY_EXTRACT_QUEUE, { runId: stranded });
 	try {
 		await startWorker(h.boss, h.deps);
 		expect(await settledStatus(stranded)).toBe("succeeded");
