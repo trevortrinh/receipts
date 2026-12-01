@@ -1,0 +1,36 @@
+import type {
+	ExtractConfig,
+	ExtractInput,
+	ExtractResult,
+	ImageMimeType,
+	OcrResult,
+} from "@receipts/schemas";
+import type { Config } from "./config";
+import type { Db } from "./db/client";
+import type { Storage } from "./storage";
+
+export type Extractor = {
+	extract(input: ExtractInput, config: ExtractConfig): Promise<ExtractResult>;
+	ocr(
+		image: Uint8Array,
+		mimeType: ImageMimeType,
+		ocrUrl: string,
+	): Promise<OcrResult>;
+	estimateCostUsd(model: string, usage: ExtractResult["usage"]): number | null;
+};
+
+export type Deps = {
+	config: Config;
+	db: Db;
+	storage: Storage;
+	extractor: Extractor;
+	enqueueExtract(runId: string): Promise<void>;
+};
+
+export function extractConfigOf(config: Config): ExtractConfig {
+	return {
+		model: config.EXTRACT_MODEL,
+		effort: config.EXTRACT_EFFORT,
+		promptVersion: config.PROMPT_VERSION,
+	};
+}
