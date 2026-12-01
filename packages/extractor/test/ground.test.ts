@@ -126,6 +126,30 @@ describe("groundReceipt", () => {
 		expect(g.merchant).toBeNull();
 	});
 
+	test("grounds a card number the model wrote with its mask or a label", () => {
+		for (const payment_last4 of ["****4242", "Visa ending 4242", "4242"]) {
+			const g = groundReceipt({ ...receipt, payment_last4 }, ocr);
+			expect(g.payment_last4?.matched_text).toBe("VISA ****4242");
+		}
+	});
+
+	test("a card value with no four digits grounds nothing", () => {
+		for (const payment_last4 of ["****", "(42", "[unreadable]"]) {
+			const g = groundReceipt({ ...receipt, payment_last4 }, ocr);
+			expect(g.payment_last4).toBeNull();
+		}
+	});
+
+	test("subtotal, tax and tip need a labelled line", () => {
+		const g = groundReceipt(
+			{ ...receipt, subtotal: "4.00", tax: "9.00", tip: "4.00" },
+			ocr,
+		);
+		expect(g.subtotal).toBeNull();
+		expect(g.tax).toBeNull();
+		expect(g.tip).toBeNull();
+	});
+
 	test("a bare year-like number is not a card number", () => {
 		const g = groundReceipt({ ...receipt, payment_last4: "2026" }, ocr);
 		expect(g.payment_last4).toBeNull();

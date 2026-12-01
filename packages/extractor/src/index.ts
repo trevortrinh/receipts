@@ -1,4 +1,4 @@
 export { estimateCostUsd } from "./cost";
 export { ExtractionError, extractReceipt } from "./extract";
-export { parseCents } from "./normalize";
+export { cardLast4, parseCents } from "./normalize";
 export { runOcr } from "./ocr";
