@@ -18,6 +18,7 @@ const ConfigSchema = z.object({
 	ROLE: z.enum(["all", "api", "worker"]).default("all"),
 	HOST: z.string().default("127.0.0.1"),
 	PORT: z.coerce.number().int().positive().default(3000),
+	WEB_ORIGIN: z.string().default("http://localhost:5173"),
 	FAKE_EXTRACTOR: z.stringbool().default(false),
 });
 

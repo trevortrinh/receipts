@@ -1,3 +1,4 @@
+import { parseCents } from "@receipts/extractor";
 import type {
 	InsightItemDto,
 	InsightKindRowDto,
@@ -20,7 +21,7 @@ export type InsightReceipt = {
 };
 
 const cents = (value: string | null) =>
-	value === null ? 0 : Math.round(Number(value) * 100);
+	value === null ? 0 : (parseCents(value) ?? 0);
 const money = (c: number) => (c / 100).toFixed(2);
 
 export function normalizeName(text: string): string {

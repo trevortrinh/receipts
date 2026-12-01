@@ -38,6 +38,7 @@ export function ReportPage() {
 		data?.currencies
 			.flatMap((c) => c.rows)
 			.reduce((n, r) => n + r.undecidedCount, 0) ?? 0;
+	const undated = data?.undatedCount ?? 0;
 
 	return (
 		<div className="max-w-3xl space-y-8">
@@ -68,6 +69,14 @@ export function ReportPage() {
 				<p className="text-sm text-warn">
 					{undecided} {undecided === 1 ? "receipt has" : "receipts have"} no
 					deductible percent yet.
+				</p>
+			)}
+			{undated > 0 && (
+				<p className="text-sm text-warn">
+					<Link to="/" className="underline underline-offset-2">
+						{undated} {undated === 1 ? "receipt has" : "receipts have"} no date
+					</Link>{" "}
+					and {undated === 1 ? "isn't" : "aren't"} counted.
 				</p>
 			)}
 			{data?.currencies.length === 0 && (

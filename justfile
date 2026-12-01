@@ -56,9 +56,9 @@ upload file:
 upload-samples:
     for f in samples/receipts/*; do just upload "$f"; done
 
-# Queue a rerun for every document with the API's current model and prompt (the API must be running)
+# Queue a rerun with the API's current model and prompt for every document whose receipt nobody has edited or approved (the API must be running)
 rerun-all:
-    curl -sf localhost:${PORT:-3000}/api/documents | jq -r '.[].id' | while read -r id; do \
+    curl -sf localhost:${PORT:-3000}/api/documents | jq -r '.[] | select(.receipt.editedAt == null and .receipt.reviewedAt == null) | .id' | while read -r id; do \
         printf '%s ' "$id"; \
         curl -sf -X POST localhost:${PORT:-3000}/api/documents/$id/rerun | jq -r '.status'; \
     done

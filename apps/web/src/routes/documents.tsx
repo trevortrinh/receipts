@@ -98,9 +98,15 @@ const columns = helper.columns([
 	helper.accessor((d) => d.receipt?.total ?? null, {
 		id: "total",
 		header: "Amount",
-		cell: (c) => (
-			<span className="font-medium">{formatMoney(c.getValue()) || dash}</span>
-		),
+		cell: (c) => {
+			const total = c.getValue();
+			const currency = c.row.original.receipt?.currency ?? null;
+			const shown =
+				total === null || currency !== null
+					? formatMoney(total, currency ?? undefined)
+					: Number(total).toFixed(2);
+			return <span className="font-medium">{shown || dash}</span>;
+		},
 	}),
 	helper.accessor("status", {
 		header: "Status",

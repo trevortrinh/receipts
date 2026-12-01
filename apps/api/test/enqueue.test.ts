@@ -6,7 +6,7 @@ import { extractConfigOf } from "../src/deps";
 import {
 	EXTRACT_QUEUE,
 	LEGACY_EXTRACT_QUEUE,
-	requeueQueuedRuns,
+	requeueStrandedRuns,
 	sendExtractJob,
 	startWorker,
 } from "../src/worker";
@@ -107,8 +107,8 @@ test("requeueing queued runs sends one job for each run that has none", async ()
 		.where(eq(extractionRuns.documentId, document.id));
 	const stranded = await strandedRun("stranded");
 
-	await requeueQueuedRuns(h.deps);
-	await requeueQueuedRuns(h.deps);
+	await requeueStrandedRuns(h.deps);
+	await requeueStrandedRuns(h.deps);
 
 	expect((await h.queuedRunIds()).sort()).toEqual(
 		[withJob?.id as string, stranded].sort(),

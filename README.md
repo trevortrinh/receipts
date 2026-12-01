@@ -66,6 +66,7 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `ROLE`                                      | `all`                                                  | `api`, `worker`, or `all` in one process                 |
 | `HOST`                                      | `127.0.0.1`                                            | API bind address; set `0.0.0.0` when deploying (Railway) |
 | `PORT`                                      | `3000`                                                 | API port                                                 |
+| `WEB_ORIGIN`                                | `http://localhost:5173`                                | Another origin allowed to send writes to the API         |
 
 To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each model, effort, and prompt combination is stored as its own run, so you can compare them.
 
@@ -78,7 +79,7 @@ An upload goes through these steps:
 3. The worker sends the photo to the OCR service, which returns text lines with bounding boxes. The result is saved on the document, so a rerun skips OCR.
 4. The worker sends the photo and the OCR text to Claude with the `Receipt` schema from `packages/schemas`. The response comes back as structured JSON.
 5. The extractor matches each value to the OCR line it came from (`grounding`) and runs arithmetic checks. A failed check, or a value with no matching line, marks the run **Needs review**.
-6. The worker writes the values into `receipts`. A receipt you have approved is never overwritten by a rerun.
+6. The worker writes the values into `receipts`. A receipt you have edited or approved is never overwritten by a background rerun. Rerunning one unapproved receipt from its review page replaces your edits with the new read.
 
 Three tables hold the data. `documents` is the photo and its OCR. `extraction_runs` is every attempt at reading it, with the raw model output and token counts. `receipts` is the current answer per document, in typed columns that the write-off report sums.
 

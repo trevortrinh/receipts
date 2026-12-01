@@ -61,6 +61,10 @@ export const extractionRuns = pgTable(
 		outputTokens: integer(),
 		traceId: text(),
 		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+		/** When the run was last queued. A rerun of the same config moves it, so the latest run orders by it. */
+		queuedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+		/** When the latest attempt began. */
+		startedAt: timestamp({ withTimezone: true }),
 		finishedAt: timestamp({ withTimezone: true }),
 	},
 	(t) => [
@@ -90,6 +94,8 @@ export const receipts = pgTable("receipts", {
 	category: category(),
 	lineItems: jsonb().$type<LineItem[]>().notNull().default(sql`'[]'::jsonb`),
 	deductiblePct: integer(),
+	/** Set when a person saves a change; extraction never overwrites the row after that. */
+	editedAt: timestamp({ withTimezone: true }),
 	reviewedAt: timestamp({ withTimezone: true }),
 	updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
