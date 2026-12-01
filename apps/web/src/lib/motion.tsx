@@ -27,12 +27,19 @@ function readTokens() {
 	};
 }
 
+// The tokens never change after load, so every caller shares one read.
+let cached: ReturnType<typeof readTokens> | undefined;
+const tokens = () => {
+	cached ??= readTokens();
+	return cached;
+};
+
 // Durations and the curve come from index.css. Reduced motion zeroes the
 // durations because reducedMotion="user" alone only strips transforms.
 export function useMotionTokens() {
 	const reduce = useReducedMotion();
 	return useMemo(() => {
-		const t = readTokens();
+		const t = tokens();
 		if (!reduce) return t;
 		return { ...t, fast: 0, base: 0, number: 0 };
 	}, [reduce]);

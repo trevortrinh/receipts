@@ -6,8 +6,9 @@ const DOUBLE_CLICK_SCALE = 2;
 const BUTTON_STEP = 1.5;
 const DRAG_SLOP_PX = 4;
 const EDGE_MARGIN_PX = 24;
-const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
-const DURATION_MS = 220;
+// Long enough to outlast a zoom transition (--duration-base), so the layer
+// hint drops once the stage is still and the browser repaints it sharp.
+const LAYER_IDLE_MS = 300;
 const SNAP_EPSILON = 1.001;
 
 type View = { s: number; x: number; y: number };
@@ -29,6 +30,7 @@ export function useZoomPan() {
 	const view = useRef<View>({ s: 1, x: 0, y: 0 });
 	const [atMin, setAtMin] = useState(true);
 	const [atMax, setAtMax] = useState(false);
+	const layerTimer = useRef(0);
 
 	const commit = useCallback((target: View, animate: boolean) => {
 		const viewport = viewportRef.current;
@@ -47,8 +49,16 @@ export function useZoomPan() {
 			"(prefers-reduced-motion: reduce)",
 		).matches;
 		stage.style.transition =
-			animate && !reduce ? `transform ${DURATION_MS}ms ${EASE}` : "none";
+			animate && !reduce
+				? "transform var(--duration-base) var(--ease-out)"
+				: "none";
+		stage.style.willChange = "transform";
+		window.clearTimeout(layerTimer.current);
+		layerTimer.current = window.setTimeout(() => {
+			stage.style.willChange = "";
+		}, LAYER_IDLE_MS);
 		stage.style.transform = `translate3d(${next.x}px, ${next.y}px, 0) scale(${next.s})`;
+		stage.style.setProperty("--zoom", String(s));
 		setAtMin(s < SNAP_EPSILON);
 		setAtMax(s > MAX_SCALE - 0.001);
 	}, []);
@@ -263,6 +273,7 @@ export function useZoomPan() {
 		viewport.addEventListener("dblclick", onDoubleClick);
 		return () => {
 			observer.disconnect();
+			window.clearTimeout(layerTimer.current);
 			viewport.removeEventListener("wheel", onWheel);
 			viewport.removeEventListener("pointerdown", onDown);
 			viewport.removeEventListener("pointermove", onMove);
