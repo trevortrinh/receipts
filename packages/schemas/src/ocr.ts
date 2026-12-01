@@ -39,3 +39,6 @@ export const Grounding = z.record(
 	FieldGrounding.nullable(),
 );
 export type Grounding = z.infer<typeof Grounding>;
+
+export const ItemGrounding = z.array(FieldGrounding.nullable());
+export type ItemGrounding = z.infer<typeof ItemGrounding>;

@@ -116,6 +116,11 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 - **OCR drops spaces between words,** as in `BLUE DOORCAFE`. Let a word of four or more letters match inside the line with spaces removed.
 - **Accents break word matching.** Strip them with Unicode NFD normalization, so Café compares as cafe.
 - **A cropped photo has no merchant name to find.** That is a capture problem, not a grounding bug. Leave the field ungrounded.
+- **A line item is a printed row, not one OCR line.** The description and its amount arrive as separate segments. Match the description by token overlap, then add the segment on the same row that carries the item's amount, and box their union. Reuse `sameRow` and the page tilt from `ground.ts`, or amounts pair with the wrong row on a tilted photo.
+- **Repeated items fight over one OCR line.** Two "Sparkling Water" items match the same text. Prefer the candidate whose row carries the item's amount, mark every matched segment as used, and break ties in reading order. Items with equal amounts are interchangeable, so a test should not pin which row each gets.
+- **A long description wraps onto the next row.** A single line can cover 60 percent of the item's words and still be the wrong box. Score a two-row candidate alongside the single-line ones, and let coverage and the amount decide.
+- **Item grounding aligns to the run's `line_items` by index, and a human edit breaks the alignment.** The review form names a saved row `saved-<index>`. Trust a row's box only while the saved receipt and the run output agree on that index's description. Rows the user adds have no box.
+- **Runs saved before item grounding existed have a null `itemGrounding`.** They show no item boxes until the document is rerun, and a reviewed receipt keeps its saved items. The column is nullable for that reason, so read it with `?? null`.
 
 ### Extraction schema and prompts
 
@@ -138,6 +143,9 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 
 - **Exiting rows never unmount with Motion's `usePresence`.** It requires you to call `safeToRemove` yourself. Use `useIsPresent` for exit-aware rendering instead.
 - **Tailwind v4 gives buttons the default cursor.** Its preflight no longer sets `cursor: pointer`, so set it once in the base layer for every clickable element.
+- **A zoomed photo needs the boxes inside the transformed element.** Put the image and the SVG in one stage and transform the stage, so the boxes stay aligned at every scale. `vector-effect: non-scaling-stroke` keeps their strokes thin under a CSS scale. Write the transform straight to the element during a drag, because a React state update per pointer move drops frames.
+- **`focus()` fires no focus events while the browser pane lacks OS focus.** A test that calls `input.focus()` from script sees no `focusin`, so focus-driven behavior looks broken. Click the field with a real input action instead.
+- **A scripted pan reads the old transform while a CSS transition runs in a hidden pane.** Read `style.transform`, which holds the target, or wait for the pane to render.
 
 ### Privacy
 

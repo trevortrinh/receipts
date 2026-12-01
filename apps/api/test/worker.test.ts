@@ -69,6 +69,7 @@ describe("extract job", () => {
 			extract: async () => ({
 				output: fakeReceipt,
 				grounding: allGrounded(),
+				itemGrounding: [],
 				failedChecks: ["subtotal_tax_tip_match_total"],
 				usage: { inputTokens: 1, outputTokens: 1 },
 			}),
@@ -84,6 +85,7 @@ describe("extract job", () => {
 			extract: async () => ({
 				output: fakeReceipt,
 				grounding: { ...allGrounded(), total: null },
+				itemGrounding: [],
 				failedChecks: [],
 				usage: { inputTokens: 1, outputTokens: 1 },
 			}),
