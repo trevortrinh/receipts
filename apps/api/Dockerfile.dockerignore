@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+.git
+.claude
+.audit
+.env
+apps/ocr
+evals/results
+evals/.cache

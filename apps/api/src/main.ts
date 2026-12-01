@@ -1,0 +1,67 @@
+import { estimateCostUsd, extractReceipt, runOcr } from "@receipts/extractor";
+import { PgBoss } from "pg-boss";
+import { createApp } from "./app";
+import { loadConfig } from "./config";
+import { createDb, runMigrations } from "./db/client";
+import type { Deps, Extractor } from "./deps";
+import { createFakeExtractor } from "./fake-extractor";
+import { createS3Storage } from "./storage";
+import { initTelemetry } from "./telemetry";
+import { EXTRACT_QUEUE, RETRY_LIMIT, startWorker } from "./worker";
+
+const config = loadConfig();
+const telemetry = initTelemetry(config.OTEL_EXPORTER_OTLP_ENDPOINT);
+
+const { db, close: closeDb } = createDb(config.DATABASE_URL);
+await runMigrations(db);
+const storage = await createS3Storage(config);
+
+const boss = new PgBoss(config.DATABASE_URL);
+boss.on("error", (err) => console.error("pg-boss error:", err));
+await boss.start();
+await boss.createQueue(EXTRACT_QUEUE);
+
+const extractor: Extractor = config.FAKE_EXTRACTOR
+	? createFakeExtractor()
+	: {
+			extract: (input, cfg) => extractReceipt(input, cfg),
+			ocr: runOcr,
+			estimateCostUsd,
+		};
+
+const deps: Deps = {
+	config,
+	db,
+	storage,
+	extractor,
+	async enqueueExtract(runId) {
+		await boss.send(EXTRACT_QUEUE, { runId }, { retryLimit: RETRY_LIMIT });
+	},
+};
+
+if (config.ROLE !== "api") await startWorker(boss, deps);
+
+let server: ReturnType<typeof Bun.serve> | undefined;
+if (config.ROLE !== "worker") {
+	const webDist = new URL("../../web/dist", import.meta.url).pathname;
+	server = Bun.serve({
+		port: config.PORT,
+		fetch: createApp(deps, { webDist }).fetch,
+	});
+	console.log(`api listening on :${server.port} (role=${config.ROLE})`);
+} else {
+	console.log("worker started");
+}
+
+let stopping = false;
+async function shutdown() {
+	if (stopping) return;
+	stopping = true;
+	await server?.stop();
+	await boss.stop({ graceful: true });
+	await telemetry.shutdown();
+	await closeDb();
+	process.exit(0);
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
