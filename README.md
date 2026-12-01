@@ -29,7 +29,7 @@ You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbSta
 
 4. Open <http://localhost:5173> and drop in a receipt photo. It reaches **Needs review** or **Extracted** in a few seconds.
 
-To upload from the command line instead, run `just upload path/to/photo.jpg`. Photos you keep in `samples/receipts/` stay out of git, and `just upload-samples` uploads all of them.
+To upload from the command line instead, run `just upload path/to/photo.jpg`. To fill the app with sample data, run `just upload-samples`. It uploads the openly licensed receipt photos committed under `evals/cases/`. To upload your own photos, keep them in `samples/receipts/` and run `just upload-samples samples/receipts`. Git ignores `samples/`, so private photos stay out of the repository.
 
 ## Commands
 
@@ -86,7 +86,7 @@ Traces for every request, job, and Claude call go to Phoenix at <http://localhos
 
 ## Evals
 
-`evals/cases/` holds synthetic receipts, each an `image.png` with an `expected.json`. `just eval` runs every case through the models listed in `evals/eval.config.ts` and prints per-field accuracy, cost, and latency. Amounts, dates, and card digits are compared exactly. An LLM judge compares merchant names, categories, and line-item descriptions.
+`evals/cases/` holds two kinds of case, each with a hand-labeled `expected.json`. A synthetic case has an `image.png` that `evals/scripts/make_fixtures.py` draws. A real-photo case has an `image.jpg` from Wikimedia Commons and a `source.json` with its author, license, and labeling notes. [`evals/cases/ATTRIBUTION.md`](evals/cases/ATTRIBUTION.md) lists the photos and their licenses. `just eval` runs every case through the models listed in `evals/eval.config.ts` and prints per-field accuracy, cost, and latency. Amounts, dates, and card digits are compared exactly. An LLM judge compares merchant names, categories, and line-item descriptions.
 
 ```bash
 just eval                       # all cases, with OCR

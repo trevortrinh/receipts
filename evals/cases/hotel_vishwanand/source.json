@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Bill Vishwanand 2026-01-28.jpg",
+	"author": "Sakurakat",
+	"license": "CC0 1.0",
+	"license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+	"source_url": "https://commons.wikimedia.org/wiki/File:Bill_Vishwanand_2026-01-28.jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Hand-held restaurant tax invoice from India in INR. The merchant is called 'Hotel' but is a restaurant (category meals, not lodging). Day-first date 28/01/26, a Qty/Rate/Amount table, and GST split into SGST and CGST.",
+	"label_notes": "tax is the sum of the SGST and CGST lines (12.50 + 12.50); no single tax line is printed. The '200' amount is labeled 200.00."
+}

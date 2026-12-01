@@ -1,0 +1,43 @@
+{
+	"merchant": "Hotel Vishwanand",
+	"purchased_on": "2026-01-28",
+	"currency": "INR",
+	"subtotal": "500.00",
+	"tax": "25.00",
+	"tip": null,
+	"total": "525.00",
+	"payment_last4": null,
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "VEG BIRYANI",
+			"quantity": 1,
+			"amount": "152.38",
+			"kind": "main_dish"
+		},
+		{
+			"description": "TRIPLE SEZ FRIED RICE",
+			"quantity": 1,
+			"amount": "200.00",
+			"kind": "main_dish"
+		},
+		{
+			"description": "MISAL PAV",
+			"quantity": 1,
+			"amount": "76.19",
+			"kind": "main_dish"
+		},
+		{
+			"description": "COLD DRINKS 200ML",
+			"quantity": 1,
+			"amount": "23.81",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "COLD DRINKS 500ML",
+			"quantity": 1,
+			"amount": "47.62",
+			"kind": "soft_drinks"
+		}
+	]
+}

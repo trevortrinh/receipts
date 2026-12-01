@@ -1,0 +1,49 @@
+{
+	"merchant": "The Bailey Bar Cafe",
+	"purchased_on": "2015-07-21",
+	"currency": "EUR",
+	"subtotal": null,
+	"tax": null,
+	"tip": null,
+	"total": "41.90",
+	"payment_last4": null,
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Goats Cheese",
+			"quantity": 1,
+			"amount": "9.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Fish Cake",
+			"quantity": 1,
+			"amount": "9.50",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Bravas",
+			"quantity": 1,
+			"amount": "5.50",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "3 Chicken Croq",
+			"quantity": 1,
+			"amount": "3.50",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Chips",
+			"quantity": 1,
+			"amount": "4.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Pt Guinness",
+			"quantity": 2,
+			"amount": "10.40",
+			"kind": "alcohol"
+		}
+	]
+}

@@ -1,0 +1,199 @@
+{
+	"merchant": "Omni Superstore",
+	"purchased_on": "1997-09-04",
+	"currency": "USD",
+	"subtotal": null,
+	"tax": "0.13",
+	"tip": null,
+	"total": "27.98",
+	"payment_last4": null,
+	"category": "supplies",
+	"line_items": [
+		{
+			"description": "LT FRT CKTL",
+			"quantity": null,
+			"amount": "1.49",
+			"kind": "pantry"
+		},
+		{
+			"description": "LT FRT CKTL",
+			"quantity": null,
+			"amount": "1.49",
+			"kind": "pantry"
+		},
+		{
+			"description": "CC SLAW",
+			"quantity": null,
+			"amount": "0.88",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "MAYO/POTATO",
+			"quantity": null,
+			"amount": "0.60",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "CAMP FAM SZE",
+			"quantity": null,
+			"amount": "1.45",
+			"kind": "pantry"
+		},
+		{
+			"description": "PARKAY TRIAL",
+			"quantity": 1,
+			"amount": "0.44",
+			"kind": "dairy_eggs"
+		},
+		{
+			"description": "TMBSTNE MSH",
+			"quantity": 1,
+			"amount": "2.50",
+			"kind": "pantry"
+		},
+		{
+			"description": "TOMB22PZA SA",
+			"quantity": 1,
+			"amount": "2.50",
+			"kind": "pantry"
+		},
+		{
+			"description": "BLK GARLIC",
+			"quantity": 1,
+			"amount": "0.50",
+			"kind": "produce"
+		},
+		{
+			"description": "MEGA VAN IC",
+			"quantity": 1,
+			"amount": "1.50",
+			"kind": "dessert_bakery"
+		},
+		{
+			"description": "CAMP FAM SZE",
+			"quantity": null,
+			"amount": "1.45",
+			"kind": "pantry"
+		},
+		{
+			"description": "GREEN CABBGE",
+			"quantity": 2.1,
+			"amount": "0.53",
+			"kind": "produce"
+		},
+		{
+			"description": "SP/BS/ORIG",
+			"quantity": null,
+			"amount": "0.99",
+			"kind": "pantry"
+		},
+		{
+			"description": "CINNAMON GRA",
+			"quantity": null,
+			"amount": "1.99",
+			"kind": "pantry"
+		},
+		{
+			"description": "TOMATO LARGE",
+			"quantity": 1.95,
+			"amount": "1.35",
+			"kind": "produce"
+		},
+		{
+			"description": "BANANAS",
+			"quantity": 3.36,
+			"amount": "0.91",
+			"kind": "produce"
+		},
+		{
+			"description": "HRSHY MINIS",
+			"quantity": 0.54,
+			"amount": "1.61",
+			"kind": "snack"
+		},
+		{
+			"description": "KR FF MAYO",
+			"quantity": null,
+			"amount": "1.99",
+			"kind": "pantry"
+		},
+		{
+			"description": "STRBRST CHEW",
+			"quantity": 1,
+			"amount": "0.45",
+			"kind": "snack"
+		},
+		{
+			"description": "NSTLE CRUNCH",
+			"quantity": 1,
+			"amount": "0.44",
+			"kind": "snack"
+		},
+		{
+			"description": "SM BRST QTR",
+			"quantity": null,
+			"amount": "3.11",
+			"kind": "meat_seafood"
+		},
+		{
+			"description": "BROCCOLI",
+			"quantity": 1.17,
+			"amount": "0.69",
+			"kind": "produce"
+		},
+		{
+			"description": "BOILED HAM",
+			"quantity": null,
+			"amount": "2.03",
+			"kind": "meat_seafood"
+		},
+		{
+			"description": "L/F SALAMI",
+			"quantity": null,
+			"amount": "1.50",
+			"kind": "meat_seafood"
+		},
+		{
+			"description": "MFR COUPON",
+			"quantity": null,
+			"amount": "-0.30",
+			"kind": "tax_tip_discount"
+		},
+		{
+			"description": "MFR COUPON",
+			"quantity": null,
+			"amount": "-0.45",
+			"kind": "tax_tip_discount"
+		},
+		{
+			"description": "MFR COUPON",
+			"quantity": null,
+			"amount": "-0.44",
+			"kind": "tax_tip_discount"
+		},
+		{
+			"description": "MFR COUPON",
+			"quantity": null,
+			"amount": "-0.35",
+			"kind": "tax_tip_discount"
+		},
+		{
+			"description": "MFR COUPON",
+			"quantity": null,
+			"amount": "-1.00",
+			"kind": "tax_tip_discount"
+		},
+		{
+			"description": "MFR COUPON",
+			"quantity": null,
+			"amount": "-1.00",
+			"kind": "tax_tip_discount"
+		},
+		{
+			"description": "MFR COUPON",
+			"quantity": null,
+			"amount": "-1.00",
+			"kind": "tax_tip_discount"
+		}
+	]
+}

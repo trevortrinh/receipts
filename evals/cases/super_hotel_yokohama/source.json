@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Super hotel01.JPG",
+	"author": "221.20 (Wikimedia Commons user)",
+	"license": "Public domain",
+	"license_url": null,
+	"source_url": "https://commons.wikimedia.org/wiki/File:Super_hotel01.JPG",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Japanese hotel receipt (non-English) in JPY with no decimal amounts: one night's room charge offset by a loyalty-points credit, paid in cash. Room number and door code are blurred by the uploader.",
+	"label_notes": "Dates print as 13/12/08 (year/month/day) and 2013/12/08. The points credit (充当Pt) is a discount line item. The red stamp reads 'mihon' (sample)."
+}

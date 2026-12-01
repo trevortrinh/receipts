@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Restaurant Bill 1 2013-07-08.jpg",
+	"author": "Fastily",
+	"license": "CC BY-SA 3.0",
+	"license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+	"source_url": "https://commons.wikimedia.org/wiki/File:Restaurant_Bill_1_2013-07-08.jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Angled phone photo on a tray next to banknotes. 13 lines with repeated items, a printed Gratuity line, two Total lines, and a footer tax table that disagrees with the Tax line by one cent.",
+	"label_notes": "The left edge is cut off, so the last item reads 'prite'; it is labeled Sprite. tax is the labeled Tax line (10.75), not the footer table (10.74). Paid in cash, so payment_last4 is null."
+}

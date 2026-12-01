@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Circle K 5705 receipt (2005-07-22).jpg",
+	"author": "Amin Eshaiker",
+	"license": "Public domain",
+	"license_url": null,
+	"source_url": "https://commons.wikimedia.org/wiki/File:Circle_K_5705_receipt_(2005-07-22).jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Badly crumpled, faded, torn fuel receipt scan. Volume and price per gallon sit on their own lines; the card number is blacked out.",
+	"label_notes": "The first digit of the date is faint and reads like 3; the file description confirms 2005-07-22. The uploader redacted the card digits, so payment_last4 is null. No subtotal or tax line is printed. The item takes its volume (10.655 GAL) from the line below it as quantity."
+}

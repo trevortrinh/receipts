@@ -1,0 +1,25 @@
+{
+	"merchant": "スーパーホテル新横浜",
+	"purchased_on": "2013-12-08",
+	"currency": "JPY",
+	"subtotal": null,
+	"tax": null,
+	"tip": null,
+	"total": "80",
+	"payment_last4": null,
+	"category": "lodging",
+	"line_items": [
+		{
+			"description": "室料(1泊分)",
+			"quantity": 1,
+			"amount": "4480",
+			"kind": "lodging"
+		},
+		{
+			"description": "充当Pt",
+			"quantity": null,
+			"amount": "-4400",
+			"kind": "tax_tip_discount"
+		}
+	]
+}

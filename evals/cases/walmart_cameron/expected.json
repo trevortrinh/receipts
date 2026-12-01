@@ -1,0 +1,55 @@
+{
+	"merchant": "Walmart",
+	"purchased_on": "2021-09-08",
+	"currency": "USD",
+	"subtotal": "27.13",
+	"tax": "1.89",
+	"tip": null,
+	"total": "29.02",
+	"payment_last4": "1694",
+	"category": "supplies",
+	"line_items": [
+		{
+			"description": "HUMMUS W/RO",
+			"quantity": null,
+			"amount": "4.72",
+			"kind": "pantry"
+		},
+		{
+			"description": "BANANAS",
+			"quantity": 2.21,
+			"amount": "1.02",
+			"kind": "produce"
+		},
+		{
+			"description": "DEVILED EGG",
+			"quantity": null,
+			"amount": "4.94",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "CASHEW R/S",
+			"quantity": null,
+			"amount": "4.96",
+			"kind": "snack"
+		},
+		{
+			"description": "GV BANANA CH",
+			"quantity": null,
+			"amount": "4.98",
+			"kind": "snack"
+		},
+		{
+			"description": "GRN GOODNESS",
+			"quantity": null,
+			"amount": "4.98",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "PRG CHED SC",
+			"quantity": null,
+			"amount": "1.53",
+			"kind": "snack"
+		}
+	]
+}

@@ -1,0 +1,19 @@
+{
+	"merchant": "Circle K",
+	"purchased_on": "2005-07-22",
+	"currency": "USD",
+	"subtotal": null,
+	"tax": null,
+	"tip": null,
+	"total": "25.99",
+	"payment_last4": null,
+	"category": "vehicle",
+	"line_items": [
+		{
+			"description": "UNL-REG",
+			"quantity": 10.655,
+			"amount": "25.99",
+			"kind": "fuel"
+		}
+	]
+}

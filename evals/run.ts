@@ -7,6 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { estimateCostUsd, extractReceipt, runOcr } from "@receipts/extractor";
 import {
 	type ExtractConfig,
+	type ImageMimeType,
 	type OcrResult,
 	OcrResult as OcrResultSchema,
 	Receipt,
@@ -22,8 +23,23 @@ const OCR_URL = process.env.OCR_URL ?? "http://localhost:8866";
 
 type OcrMode = "cached" | "live" | "unavailable" | "disabled";
 
+const IMAGE_FILES: { file: string; mimeType: ImageMimeType }[] = [
+	{ file: "image.png", mimeType: "image/png" },
+	{ file: "image.jpg", mimeType: "image/jpeg" },
+];
+
+async function readCaseImage(
+	dir: string,
+): Promise<{ image: Uint8Array; mimeType: ImageMimeType }> {
+	const found = IMAGE_FILES.find(({ file }) => existsSync(join(dir, file)));
+	if (!found) throw new Error(`${dir} has no image.png or image.jpg`);
+	const image = new Uint8Array(await readFile(join(dir, found.file)));
+	return { image, mimeType: found.mimeType };
+}
+
 async function getOcr(
 	image: Uint8Array,
+	mimeType: ImageMimeType,
 	skip: boolean,
 ): Promise<{ ocr: OcrResult | null; mode: OcrMode }> {
 	if (skip) return { ocr: null, mode: "disabled" };
@@ -36,7 +52,7 @@ async function getOcr(
 		return { ocr: cached, mode: "cached" };
 	}
 	try {
-		const ocr = await runOcr(image, "image/png", OCR_URL);
+		const ocr = await runOcr(image, mimeType, OCR_URL);
 		await mkdir(OCR_CACHE_DIR, { recursive: true });
 		await writeFile(cachePath, JSON.stringify(ocr));
 		return { ocr, mode: "live" };
@@ -52,11 +68,11 @@ async function runCase(
 	skipOcr: boolean,
 ): Promise<{ result: CaseResult; ocrMode: OcrMode }> {
 	const dir = join(CASES_DIR, name);
-	const image = new Uint8Array(await readFile(join(dir, "image.png")));
+	const { image, mimeType } = await readCaseImage(dir);
 	const expected = Receipt.parse(
 		JSON.parse(await readFile(join(dir, "expected.json"), "utf8")),
 	);
-	const { ocr, mode } = await getOcr(image, skipOcr);
+	const { ocr, mode } = await getOcr(image, mimeType, skipOcr);
 
 	const base: CaseResult = {
 		name,
@@ -74,7 +90,7 @@ async function runCase(
 	const started = performance.now();
 	try {
 		const extracted = await extractReceipt(
-			{ image, mimeType: "image/png", ocr },
+			{ image, mimeType, ocr },
 			config,
 			client,
 		);

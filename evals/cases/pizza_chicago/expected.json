@@ -1,0 +1,91 @@
+{
+	"merchant": "Pizza Chicago",
+	"purchased_on": "2013-07-08",
+	"currency": "USD",
+	"subtotal": "122.75",
+	"tax": "10.75",
+	"tip": "18.41",
+	"total": "151.91",
+	"payment_last4": null,
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Sampler Platter",
+			"quantity": null,
+			"amount": "11.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Sampler Platter",
+			"quantity": null,
+			"amount": "11.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Large Deep Fridge",
+			"quantity": null,
+			"amount": "26.25",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Large Deep Black",
+			"quantity": null,
+			"amount": "26.25",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Large Deep Touch",
+			"quantity": null,
+			"amount": "26.25",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Coke",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "Lemonade",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "Mr Pibb",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "Mr Pibb",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "Mr Pibb",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "Iced tea",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "coffee_tea"
+		},
+		{
+			"description": "Iced tea",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "coffee_tea"
+		},
+		{
+			"description": "Sprite",
+			"quantity": null,
+			"amount": "2.75",
+			"kind": "soft_drinks"
+		}
+	]
+}
