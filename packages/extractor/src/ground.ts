@@ -31,47 +31,115 @@ function centerY(line: OcrLine): number {
 	return (line.box[1] + line.box[3]) / 2;
 }
 
-function sameRow(a: OcrLine, b: OcrLine): boolean {
+function centerX(line: OcrLine): number {
+	return (line.box[0] + line.box[2]) / 2;
+}
+
+// Rows of a tilted photo drift vertically across the page. "tilt" is dy per unit dx.
+function sameRow(a: OcrLine, b: OcrLine, tilt: number): boolean {
 	const halfHeight = Math.max(a.box[3] - a.box[1], b.box[3] - b.box[1]) / 2;
-	return Math.abs(centerY(a) - centerY(b)) <= halfHeight;
+	const drift = tilt * (centerX(b) - centerX(a));
+	return Math.abs(centerY(b) - centerY(a) - drift) <= halfHeight;
+}
+
+const MAX_TILT = 0.1;
+const TILT_STEP = 0.005;
+
+// Picks the tilt that lets the most amount-less labels find an amount on their row.
+// Ties go to the smaller tilt, so an upright photo keeps tilt 0.
+function estimateTilt(lines: OcrLine[]): number {
+	const labels = lines.filter(
+		(l) =>
+			Object.values(AMOUNT_LABELS).some((re) => re.test(l.text)) &&
+			amountsInText(l.text).length === 0,
+	);
+	const amounts = lines.filter((l) => amountsInText(l.text).length > 0);
+	const score = (tilt: number) =>
+		labels.filter((label) =>
+			amounts.some((amount) => {
+				const dx = centerX(amount) - centerX(label);
+				const height = label.box[3] - label.box[1];
+				return (
+					dx > 0 &&
+					Math.abs(centerY(amount) - centerY(label) - tilt * dx) <=
+						height * 0.25
+				);
+			}),
+		).length;
+	let best = { tilt: 0, score: score(0) };
+	for (let step = 1; step <= MAX_TILT / TILT_STEP; step++) {
+		for (const tilt of [step * TILT_STEP, -step * TILT_STEP]) {
+			const s = score(tilt);
+			if (s > best.score) best = { tilt, score: s };
+		}
+	}
+	return best.tilt;
+}
+
+function tiltByPage(lines: Located[]): Map<number, number> {
+	const pages = new Set(lines.map((l) => l.page));
+	return new Map(
+		[...pages].map((page) => [
+			page,
+			estimateTilt(lines.filter((l) => l.page === page).map((l) => l.line)),
+		]),
+	);
 }
 
 function hasLabel(
-	field: keyof typeof AMOUNT_LABELS,
+	isLabel: (text: string) => boolean,
 	target: Located,
 	lines: Located[],
+	tilts: Map<number, number>,
 ): boolean {
-	const labelled = (text: string) => {
-		if (!AMOUNT_LABELS[field].test(text)) return false;
-		// "total" must not claim a SUBTOTAL line.
-		return field !== "total" || !AMOUNT_LABELS.subtotal.test(text);
-	};
-	if (labelled(target.line.text)) return true;
+	if (isLabel(target.line.text)) return true;
 	// OCR often splits "TOTAL" and "$17.11" into separate boxes on one row.
 	return lines.some(
 		(other) =>
 			other !== target &&
 			other.page === target.page &&
-			sameRow(other.line, target.line) &&
-			labelled(other.line.text),
+			sameRow(other.line, target.line, tilts.get(target.page) ?? 0) &&
+			isLabel(other.line.text),
 	);
 }
 
+// "Amount" alone labels the charge on terminal slips that print no "Total".
+// A tip, tax or tendered "amount" is a different number.
+const WEAK_TOTAL_LABEL = /\bamount\b/i;
+const NOT_THE_TOTAL =
+	/\b(tip|gratuity|tax|vat|gst|hst|tender(ed)?|cash|change)\b|sub\s*-?\s*total/i;
+
 function amountMatcher(field: keyof typeof AMOUNT_LABELS): Matcher {
+	const isLabel = (text: string) => {
+		if (!AMOUNT_LABELS[field].test(text)) return false;
+		// "total" must not claim a SUBTOTAL line.
+		return field !== "total" || !AMOUNT_LABELS.subtotal.test(text);
+	};
+	const isWeakLabel = (text: string) =>
+		WEAK_TOTAL_LABEL.test(text) && !NOT_THE_TOTAL.test(text);
 	return (value, lines) => {
 		const cents = parseCents(value);
 		if (cents === null) return null;
 		const candidates = lines.filter((l) =>
 			amountsInText(l.line.text).includes(cents),
 		);
-		const labelled = candidates.filter((l) => hasLabel(field, l, lines));
+		const tilts = tiltByPage(lines);
+		const labelled = candidates.filter((l) =>
+			hasLabel(isLabel, l, lines, tilts),
+		);
 		if (labelled.length > 0) {
 			// The final TOTAL is the last one printed; other labels appear once.
 			return field === "total"
 				? (labelled[labelled.length - 1] ?? null)
 				: (labelled[0] ?? null);
 		}
-		return field === "total" ? null : (candidates[0] ?? null);
+		if (field !== "total") return candidates[0] ?? null;
+		const [only] = candidates;
+		return candidates.length === 1 &&
+			only &&
+			hasLabel(isWeakLabel, only, lines, tilts)
+			? only
+			: null;
 	};
 }
 

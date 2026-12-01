@@ -1,4 +1,5 @@
-const AMOUNT_RE = /-?\$?\s*\d[\d,]*\.\d{1,2}(?!\d)/g;
+// OCR sometimes reads the decimal point as a middle dot.
+const AMOUNT_RE = /-?\$?\s*\d[\d,]*[.\u00B7]\d{1,2}(?!\d)/g;
 
 export function parseCents(value: string): number | null {
 	const cleaned = value.replace(/[$,\s]/g, "");
@@ -9,7 +10,7 @@ export function parseCents(value: string): number | null {
 export function amountsInText(text: string): number[] {
 	const cents: number[] = [];
 	for (const match of text.matchAll(AMOUNT_RE)) {
-		const parsed = parseCents(match[0]);
+		const parsed = parseCents(match[0].replace("·", "."));
 		if (parsed !== null) cents.push(parsed);
 	}
 	return cents;
@@ -31,6 +32,9 @@ const MONTHS = [
 ];
 const MONTH_PATTERN = MONTHS.join("|");
 
+// A printed time often abuts the year with no space ("10-15-202610:34").
+const YEAR_END = "(?=\\d{1,2}:\\d{2}|(?!\\d))";
+
 function iso(year: number, month: number, day: number): string | null {
 	if (month < 1 || month > 12 || day < 1 || day > 31) return null;
 	const y = year < 100 ? 2000 + year : year;
@@ -49,7 +53,10 @@ export function datesInText(text: string): string[] {
 		push(iso(Number(m[1]), Number(m[2]), Number(m[3])));
 	}
 	for (const m of text.matchAll(
-		/(?<![\d.])(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?!\d)/g,
+		new RegExp(
+			`(?<![\\d.])(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4}|\\d{2})${YEAR_END}`,
+			"g",
+		),
 	)) {
 		const a = Number(m[1]);
 		const b = Number(m[2]);
@@ -65,14 +72,16 @@ export function datesInText(text: string): string[] {
 		const month = MONTHS.indexOf((m[1] ?? "").toLowerCase()) + 1;
 		push(iso(Number(m[3]), month, Number(m[2])));
 	}
+	// OCR reads the O of "Oct" as a zero; a zero cannot start any other month name.
 	for (const m of text.matchAll(
 		new RegExp(
-			`\\b(\\d{1,2})\\s+(${MONTH_PATTERN})[a-z]*\\.?,?\\s+(\\d{4})\\b`,
+			`(?<!\\d)(\\d{1,2})[\\s-]+([a-z0]{3,9})\\.?,?[\\s-]+(\\d{4})${YEAR_END}`,
 			"gi",
 		),
 	)) {
-		const month = MONTHS.indexOf((m[2] ?? "").toLowerCase()) + 1;
-		push(iso(Number(m[3]), month, Number(m[1])));
+		const word = (m[2] ?? "").toLowerCase().replaceAll("0", "o");
+		const month = MONTHS.findIndex((name) => word.startsWith(name)) + 1;
+		if (month > 0) push(iso(Number(m[3]), month, Number(m[1])));
 	}
 	return found;
 }
