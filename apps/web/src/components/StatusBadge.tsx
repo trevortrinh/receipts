@@ -1,6 +1,6 @@
 import type { RunStatus } from "@receipts/schemas";
 import { Badge } from "@/components/ui/badge";
-import { STATUS_LABELS } from "@/lib/format";
+import { isActive, STATUS_LABELS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<RunStatus | "approved", string> = {
@@ -19,16 +19,18 @@ export function StatusBadge({
 	status: RunStatus;
 	approved?: boolean;
 }) {
-	const tone = approved ? "approved" : status;
+	// A rerun in flight matters more than the earlier approval.
+	const done = approved && !isActive(status);
+	const tone = done ? "approved" : status;
 	return (
 		<Badge className={cn("font-medium", TONE[tone])}>
 			<span
 				className={cn(
 					"size-1.5 rounded-full bg-current",
-					status === "running" && !approved && "animate-pulse",
+					status === "running" && "animate-pulse",
 				)}
 			/>
-			{approved ? "Approved" : STATUS_LABELS[status]}
+			{done ? "Approved" : STATUS_LABELS[status]}
 		</Badge>
 	);
 }

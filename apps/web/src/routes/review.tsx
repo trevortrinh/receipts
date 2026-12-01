@@ -235,7 +235,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 										<div className="flex items-center gap-2">
 											<Input
 												id="deductiblePct"
-												className="w-24 text-right"
+												className="w-24 bg-background text-right"
 												inputMode="decimal"
 												value={f.state.value}
 												onChange={(e) => f.handleChange(e.target.value)}
@@ -248,35 +248,6 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 							</form.Field>
 						</div>
 					</div>
-
-					<Disclosure
-						label="More fields"
-						open={moreOpen}
-						onOpenChange={setMoreOpen}
-					>
-						<div className="space-y-1 pt-2">
-							{secondary.map(row)}
-							<div className="grid grid-cols-[7rem_1fr] items-center gap-3 px-2 py-1">
-								<Label htmlFor="currency" className="text-muted-foreground">
-									Currency
-								</Label>
-								<form.Field name="currency">
-									{(f) => (
-										<Input
-											id="currency"
-											className="w-24 uppercase"
-											maxLength={3}
-											value={f.state.value}
-											onChange={(e) => f.handleChange(e.target.value)}
-											onBlur={f.handleBlur}
-										/>
-									)}
-								</form.Field>
-							</div>
-						</div>
-					</Disclosure>
-
-					<LineItems form={form} />
 
 					<div className="flex flex-wrap items-center gap-2">
 						<Button
@@ -312,6 +283,35 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 							</span>
 						)}
 					</div>
+
+					<Disclosure
+						label="More fields"
+						open={moreOpen}
+						onOpenChange={setMoreOpen}
+					>
+						<div className="space-y-1 pt-2">
+							{secondary.map(row)}
+							<div className="grid grid-cols-[7rem_1fr] items-center gap-3 px-2 py-1">
+								<Label htmlFor="currency" className="text-muted-foreground">
+									Currency
+								</Label>
+								<form.Field name="currency">
+									{(f) => (
+										<Input
+											id="currency"
+											className="w-24 uppercase"
+											maxLength={3}
+											value={f.state.value}
+											onChange={(e) => f.handleChange(e.target.value)}
+											onBlur={f.handleBlur}
+										/>
+									)}
+								</form.Field>
+							</div>
+						</div>
+					</Disclosure>
+
+					<LineItems form={form} />
 
 					<RunDetails run={run} />
 				</form>
