@@ -1,0 +1,16 @@
+{
+	"name": "@receipts/evals",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"eval": "bun run run.ts",
+		"test": "bun test",
+		"typecheck": "tsc -p ."
+	},
+	"dependencies": {
+		"@anthropic-ai/sdk": "^1.16.0",
+		"@receipts/extractor": "workspace:*",
+		"@receipts/schemas": "workspace:*",
+		"zod": "^4.6.7"
+	}
+}

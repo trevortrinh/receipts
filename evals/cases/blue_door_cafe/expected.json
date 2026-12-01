@@ -1,0 +1,28 @@
+{
+	"merchant": "Blue Door Cafe",
+	"purchased_on": "2026-03-14",
+	"currency": "USD",
+	"subtotal": "21.75",
+	"tax": "1.85",
+	"tip": "3.00",
+	"total": "26.60",
+	"payment_last4": "4242",
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Latte",
+			"quantity": 2,
+			"amount": "9.00"
+		},
+		{
+			"description": "Croissant",
+			"quantity": null,
+			"amount": "4.00"
+		},
+		{
+			"description": "Egg Sandwich",
+			"quantity": null,
+			"amount": "8.75"
+		}
+	]
+}

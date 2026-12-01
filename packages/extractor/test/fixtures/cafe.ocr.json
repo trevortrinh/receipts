@@ -1,0 +1,58 @@
+{
+	"engine": "fixture",
+	"engine_version": "0",
+	"pages": [
+		{
+			"width": 600,
+			"height": 900,
+			"lines": [
+				{
+					"text": "BLUE DOOR CAFE",
+					"box": [0.2, 0.05, 0.8, 0.09],
+					"confidence": 0.99
+				},
+				{
+					"text": "Date: 03/14/2026",
+					"box": [0.1, 0.12, 0.6, 0.15],
+					"confidence": 0.97
+				},
+				{
+					"text": "Latte x2",
+					"box": [0.1, 0.25, 0.4, 0.28],
+					"confidence": 0.98
+				},
+				{ "text": "9.00", "box": [0.7, 0.25, 0.9, 0.28], "confidence": 0.98 },
+				{
+					"text": "Croissant",
+					"box": [0.1, 0.3, 0.4, 0.33],
+					"confidence": 0.98
+				},
+				{ "text": "$4.00", "box": [0.7, 0.3, 0.9, 0.33], "confidence": 0.96 },
+				{
+					"text": "SUBTOTAL",
+					"box": [0.1, 0.4, 0.4, 0.43],
+					"confidence": 0.99
+				},
+				{ "text": "$13.00", "box": [0.7, 0.4, 0.9, 0.43], "confidence": 0.99 },
+				{
+					"text": "TAX 8.5%",
+					"box": [0.1, 0.45, 0.4, 0.48],
+					"confidence": 0.95
+				},
+				{ "text": "1.11", "box": [0.7, 0.45, 0.9, 0.48], "confidence": 0.95 },
+				{ "text": "TOTAL", "box": [0.1, 0.5, 0.4, 0.53], "confidence": 0.99 },
+				{ "text": "$14.11", "box": [0.7, 0.5, 0.9, 0.53], "confidence": 0.99 },
+				{
+					"text": "VISA ****4242",
+					"box": [0.1, 0.6, 0.6, 0.63],
+					"confidence": 0.93
+				},
+				{
+					"text": "Items: 13.00",
+					"box": [0.1, 0.7, 0.5, 0.73],
+					"confidence": 0.9
+				}
+			]
+		}
+	]
+}

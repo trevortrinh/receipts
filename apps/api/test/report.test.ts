@@ -1,0 +1,110 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import type { ReportDto } from "@receipts/schemas";
+import { documents, receipts } from "../src/db/schema";
+import { createTestHarness, type Harness } from "./helpers";
+
+let h: Harness;
+beforeAll(async () => {
+	h = await createTestHarness();
+});
+afterAll(() => h.close());
+
+async function addReceipt(
+	n: number,
+	values: Omit<typeof receipts.$inferInsert, "documentId">,
+) {
+	const [doc] = await h.db
+		.insert(documents)
+		.values({
+			sha256: `sha-${n}`,
+			filename: "r.png",
+			mimeType: "image/png",
+			sizeBytes: 1,
+		})
+		.returning();
+	await h.db
+		.insert(receipts)
+		.values({ documentId: (doc as { id: string }).id, ...values });
+}
+
+test("report groups by category with write-off math", async () => {
+	await addReceipt(1, {
+		category: "meals",
+		purchasedOn: "2026-02-01",
+		total: "100.00",
+		deductiblePct: 50,
+	});
+	await addReceipt(2, {
+		category: "meals",
+		purchasedOn: "2026-05-01",
+		total: "33.33",
+		deductiblePct: 100,
+	});
+	await addReceipt(3, {
+		category: "meals",
+		purchasedOn: "2026-06-01",
+		total: "20.00",
+		deductiblePct: null,
+	});
+	await addReceipt(4, {
+		category: "software",
+		purchasedOn: "2026-07-01",
+		total: "10.10",
+		deductiblePct: 33,
+	});
+	await addReceipt(5, {
+		category: null,
+		purchasedOn: "2026-08-01",
+		total: "5.00",
+		deductiblePct: null,
+	});
+	await addReceipt(6, {
+		category: "meals",
+		purchasedOn: "2025-12-31",
+		total: "999.00",
+		deductiblePct: 100,
+	});
+
+	const res = await h.app.request("/api/report?year=2026");
+	expect(res.status).toBe(200);
+	const report = (await res.json()) as ReportDto;
+	expect(report.year).toBe(2026);
+	expect(report.rows).toEqual([
+		{
+			category: "meals",
+			count: 3,
+			total: "153.33",
+			writeOff: "83.33",
+			undecidedCount: 1,
+		},
+		{
+			category: "software",
+			count: 1,
+			total: "10.10",
+			writeOff: "3.33",
+			undecidedCount: 0,
+		},
+		{
+			category: "uncategorized",
+			count: 1,
+			total: "5.00",
+			writeOff: "0.00",
+			undecidedCount: 1,
+		},
+	]);
+	expect(report.totalWriteOff).toBe("86.66");
+
+	expect((await h.app.request("/api/report?year=abc")).status).toBe(400);
+});
+
+test("patch validation rejects bad input", async () => {
+	const res = await h.app.request(
+		`/api/documents/${crypto.randomUUID()}/receipt`,
+		{
+			method: "PATCH",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ deductiblePct: 150 }),
+		},
+	);
+	expect(res.status).toBe(400);
+});

@@ -1,0 +1,18 @@
+{
+	"merchant": "Pacific Fuel Stop",
+	"purchased_on": "2026-11-03",
+	"currency": "USD",
+	"subtotal": "52.30",
+	"tax": null,
+	"tip": null,
+	"total": "52.30",
+	"payment_last4": "1881",
+	"category": "vehicle",
+	"line_items": [
+		{
+			"description": "Regular Unleaded 14.2 gal",
+			"quantity": 14.2,
+			"amount": "52.30"
+		}
+	]
+}

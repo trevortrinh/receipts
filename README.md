@@ -1,1 +1,115 @@
-# reciepts
+# receipts
+
+Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off. OCR reads each photo, Claude extracts the fields, and the review screen shows where on the photo each value came from.
+
+## Run it locally
+
+You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbStack works).
+
+1. Create `.env` at the repo root with your Anthropic API key:
+
+   ```bash
+   ANTHROPIC_API_KEY=your-key-here
+   ```
+
+2. Install dependencies and start Postgres, object storage, Phoenix, and the OCR service:
+
+   ```bash
+   just install
+   just infra
+   ```
+
+   The first `just infra` builds the OCR image, which takes a few minutes.
+
+3. Start the API, worker, and web app:
+
+   ```bash
+   just dev
+   ```
+
+4. Open <http://localhost:5173> and drop in a receipt photo. It reaches **Needs review** or **Extracted** in a few seconds.
+
+To upload from the command line instead, run `just upload path/to/photo.jpg`. Photos you keep in `samples/receipts/` stay out of git, and `just upload-samples` uploads all of them.
+
+## Commands
+
+Run `just` to list every command. The common ones:
+
+| Command                          | What it does                                                    |
+| -------------------------------- | --------------------------------------------------------------- |
+| `just dev`                       | API, worker, and web dev server with reload                     |
+| `just infra` / `just infra-down` | Start or stop the Docker services. Data volumes are kept.       |
+| `just test`                      | All test suites. Creates the `receipts_test` database first.    |
+| `just check`                     | Biome lint and format check, then typecheck every package       |
+| `just fmt`                       | Fix lint and formatting                                         |
+| `just eval`                      | Run the eval set against the configured model                   |
+| `just psql`                      | Open `psql` on the app database                                 |
+| `just db-generate`               | Generate a migration after you edit `apps/api/src/db/schema.ts` |
+
+## Configuration
+
+Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it.
+
+| Variable                                    | Default                                                | Purpose                                                  |
+| ------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                         | none                                                   | Claude API key                                           |
+| `EXTRACT_MODEL`                             | `claude-haiku-5-5`                                     | Model for extraction                                     |
+| `EXTRACT_EFFORT`                            | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max` |
+| `PROMPT_VERSION`                            | `v1`                                                   | Prompt in `packages/extractor/src/prompts/`              |
+| `DATABASE_URL`                              | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                 |
+| `S3_ENDPOINT`                               | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                   |
+| `S3_BUCKET`                                 | `receipts`                                             | Bucket for uploaded photos, created on startup           |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | `receipts` / `receipts-secret`                         | Storage credentials                                      |
+| `S3_REGION`                                 | `us-east-1`                                            | Storage region                                           |
+| `OCR_URL`                                   | `http://localhost:8866`                                | OCR service                                              |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`               | `http://localhost:6006`                                | Phoenix, for traces                                      |
+| `ROLE`                                      | `all`                                                  | `api`, `worker`, or `all` in one process                 |
+| `PORT`                                      | `3000`                                                 | API port                                                 |
+
+To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each model, effort, and prompt combination is stored as its own run, so you can compare them.
+
+## How it fits together
+
+An upload goes through these steps:
+
+1. The API hashes the photo, stores it in the bucket under its SHA-256, and records a row in `documents`. Uploading the same photo twice returns the existing document.
+2. The API creates an `extraction_runs` row and queues a job with pg-boss, a job queue that lives in Postgres.
+3. The worker sends the photo to the OCR service, which returns text lines with bounding boxes. The result is saved on the document, so a rerun skips OCR.
+4. The worker sends the photo and the OCR text to Claude with the `Receipt` schema from `packages/schemas`. The response comes back as structured JSON.
+5. The extractor matches each value to the OCR line it came from (`grounding`) and runs arithmetic checks. A failed check, or a value with no matching line, marks the run **Needs review**.
+6. The worker writes the values into `receipts`. A receipt you have approved is never overwritten by a rerun.
+
+Three tables hold the data. `documents` is the photo and its OCR. `extraction_runs` is every attempt at reading it, with the raw model output and token counts. `receipts` is the current answer per document, in typed columns that the write-off report sums.
+
+Traces for every request, job, and Claude call go to Phoenix at <http://localhost:6006>.
+
+## Evals
+
+`evals/cases/` holds synthetic receipts, each an `image.png` with an `expected.json`. `just eval` runs every case through the models listed in `evals/eval.config.ts` and prints per-field accuracy, cost, and latency. Amounts, dates, and card digits are compared exactly. An LLM judge compares merchant names, categories, and line-item descriptions.
+
+```bash
+just eval                       # all cases, with OCR
+just eval --no-ocr              # skip the OCR service
+just eval blue_door_cafe        # one case
+```
+
+Results go to `evals/results/`, which git ignores.
+
+## Repository layout
+
+| Path                 | Contents                                                                    |
+| -------------------- | --------------------------------------------------------------------------- |
+| `apps/api`           | Hono API and pg-boss worker. One image runs either role.                    |
+| `apps/web`           | Vite, React, and TanStack web app                                           |
+| `apps/ocr`           | OCR service in Python, RapidOCR with PaddleOCR models                       |
+| `packages/schemas`   | Zod schemas and API types shared by every package                           |
+| `packages/extractor` | Claude extraction, grounding, and checks. Used by the worker and the evals. |
+| `evals`              | Eval cases and harness                                                      |
+
+## Build another extractor
+
+[docs/extraction-playbook.md](docs/extraction-playbook.md) records the stack, the build order, and every pitfall hit while building this repo. Use it to build the same pipeline for another document type, and add to it when a fix teaches something new.
+
+## Contributing
+
+`main` only accepts pull requests, merged by squash. CI runs the `verify` job on every pull request, but a failing run does not block the merge.

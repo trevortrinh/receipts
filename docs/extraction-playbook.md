@@ -1,0 +1,137 @@
+# How to build a document extraction engine
+
+Use this playbook to build an app that turns photos or scans of one document type into reviewed, structured data. Every value links back to the place on the page it came from. It records how this repo was built for receipts and every pitfall hit along the way. Point an agent at it to build the same thing for invoices, W-2s, bank statements, or another type.
+
+Keep it current. When a build or fix teaches something new, add it to [Pitfalls](#pitfalls) in the same commit.
+
+## Pipeline
+
+Each document goes through these stages:
+
+1. **Upload.** Hash the file with SHA-256, store it in S3 under the hash, and record it. The same file uploaded twice is one document.
+2. **OCR.** A small Python service returns text lines, each with a box and a confidence. Store the result on the document, so a rerun skips this stage.
+3. **Extract.** Send the image and the OCR text to Claude with a JSON schema for the document type. Use structured outputs, so the response is schema-valid JSON.
+4. **Ground.** Match each extracted value to the OCR line it came from. Pure code, no model.
+5. **Check.** Run arithmetic and presence checks in integer cents. Pure code.
+6. **Review.** A failed check, or a value with no matching line, sends the document to a human. The review screen shows the photo with a box per field, and hovering a field highlights its box.
+
+Claude reads the image directly, so OCR is not needed for extraction itself. OCR exists for the boxes. Claude's API returns no bounding boxes, and its citations feature cannot be combined with structured outputs.
+
+## Stack
+
+| Layer                       | Choice                                                                       | Why                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Runtime and package manager | Bun workspaces                                                               | One language from the API to the evals                                      |
+| Lint and format             | Biome                                                                        | One tool, fast                                                              |
+| Shared types                | Zod in `packages/schemas`                                                    | One schema is the API type, the DB JSON shape, and the Claude output schema |
+| API                         | Hono on `Bun.serve`                                                          | Small, and tests call `app.request` with no server                          |
+| Database                    | Postgres with Drizzle (`drizzle-orm/bun-sql`)                                | Migrations from the schema file                                             |
+| Queue                       | pg-boss                                                                      | Jobs live in Postgres, so there is no Redis to run                          |
+| Object storage              | S3 API. RustFS locally, Railway Buckets in production                        | Same code in both places                                                    |
+| OCR                         | RapidOCR (PaddleOCR models on onnxruntime) in FastAPI                        | Good line boxes at a third of PaddleOCR's image size                        |
+| Extraction                  | `@anthropic-ai/sdk` with `zodOutputFormat`                                   | Schema-valid output with no parsing code                                    |
+| Tracing                     | OpenTelemetry to Phoenix with OpenInference attributes                       | Phoenix renders LLM spans with tokens and model                             |
+| Web                         | Vite, React, TanStack Router, Query, Table, and Form, Tailwind v4, shadcn/ui |                                                                             |
+| Tasks                       | `just`                                                                       | `just` lists every command                                                  |
+
+## Data model
+
+Three tables. Keep them this small until a feature needs more.
+
+- `documents`. The file: hash, filename, MIME type, and the OCR result as JSON.
+- `extraction_runs`. Every attempt to read a document: model, effort, prompt version, status, raw model output, grounding, failed checks, and tokens. A run is unique on document, model, effort, and prompt version, so a retry updates its row and comparing two models gives two rows.
+- One typed table per document type, such as `receipts`. The current answer, one row per document, in real columns that reports can sum. A human edit sets `reviewed_at`, and the worker never overwrites a reviewed row.
+
+Run status is a state machine: `queued`, `running`, then `succeeded`, `needs_review`, or `failed`.
+
+## Build order
+
+1. **Write the contracts first,** by hand, before any parallel work: the Zod schema for the document type, the OCR result type, the extractor function signatures, the API DTOs with a route list, and the Drizzle schema. Every later piece builds against these files. Commit them on a build branch.
+2. **Start the infrastructure once** with Docker Compose: Postgres, RustFS, and Phoenix. Parallel workers share it. Two workers that each run `docker compose` from different checkouts collide on ports.
+3. **Build four pieces in parallel,** each in its own git worktree, each writing only its own folder:
+   - the extractor package with the eval harness,
+   - the OCR service,
+   - the API and worker, with the extractor and OCR injected so tests use fakes,
+   - the web app, against a small mock API until the real one exists.
+4. **Merge and integrate.** Regenerate `bun.lock` once after all merges, since workers must not commit it. Then run the whole stack on real documents. Synthetic test images pass long after real photos fail.
+5. **Fix what real documents expose,** each with a regression test written to fail first.
+6. **Add CI and protect `main`** before opening the first pull request.
+
+## Model and cost
+
+Build and test on the cheapest model, then compare stronger ones on the eval set. Measured on nine real 12 MP iPhone receipt photos with `claude-haiku-5-5` at effort `low`:
+
+- About $0.001 per receipt.
+- About 6,300 input tokens per photo. The API scales large images down, so the input cost stays flat as photo resolution grows.
+- 1.5 to 3.5 seconds per extraction. OCR adds about 1.5 seconds per photo on Apple silicon.
+
+Model, effort, and prompt version are config values, and each is part of a run's identity.
+
+## Evals
+
+- Keep cases in the repo as `evals/cases/<name>/image.png` plus `expected.json`. Real customer documents never go in git. Use synthetic images, or real ones with consent and with location data stripped.
+- Compare numbers, dates, and IDs exactly in code. Use an LLM judge only for fuzzy text such as merchant names.
+- Synthetic cases saturate fast: 5 of 5 on the first run. The eval set only separates models and prompts once it includes real photos with tilt, glare, handwriting, and creases.
+
+## Pitfalls
+
+Each entry is something that broke during this build, with its cause and fix.
+
+### Environment and tooling
+
+- **The agent cannot write `.env`.** A Claude Code deny rule on `.env*` blocks it. Put a default for every non-secret setting in code, matching Docker Compose, so only the API key goes in `.env`. Document the variables in the README.
+- **MinIO publishes no free images since late 2025.** Use RustFS (`rustfs/rustfs`) for local S3.
+- **Phoenix rejects trace exports with 401.** Recent Phoenix images turn auth on. Set `PHOENIX_ENABLE_AUTH: "false"` for local development. The exporter fails silently otherwise.
+- **`git worktree add` can be blocked by a hook.** Spawn workers with the Agent tool's worktree isolation instead. Those worktrees branch from the remote default branch, so each worker first runs `git merge --ff-only <build-branch>`.
+- **The preview tool reads `launch.json` from the folder the session started in,** not from the repo. Run dev servers another way when the session started in a parent folder.
+- **Bun runs workspace scripts from the package folder,** so the root `.env` does not load. `set dotenv-load` in the justfile loads it for every recipe.
+- **Biome cannot parse Tailwind v4 CSS by default.** Set `css.parser.tailwindDirectives: true` in the root `biome.json`.
+- **Biome formats Markdown.** It rewrites indented code blocks inside lists. Run `just fmt` before committing docs, and check the result.
+- **The shadcn CLI installed an npm package named `cn`** and imported from it. Delete it and point imports at `@/lib/utils`.
+
+### OCR
+
+- **iPhone photos were rejected as unsupported.** Photos with an HDR gain map decode in Pillow as `MPO`, a multi-picture JPEG. Accept `MPO` wherever you accept `JPEG`. The worker continued without OCR, so the only symptom was every document landing in review.
+- **Full PaddleOCR is too heavy for a container.** Its Python packages are 1.3 GB before model weights, and `paddleocr` 3.0.3 crashed on a paddlex version mismatch. RapidOCR runs the same models in 642 MB with the weights inside the wheel.
+- **`rapidocr-onnxruntime` 1.4.4 needs Python below 3.13.** Pin the image to 3.12.
+- **`opencv-python` pulls in 200 MB of GUI libraries.** Install `opencv-python-headless` with `--no-deps`.
+- **Phone photos store rotation in EXIF.** Apply `ImageOps.exif_transpose` before OCR, or every box is in the wrong frame.
+- **A plain top-to-bottom sort interleaves rows on a tilted photo.** Deskew by the median text angle before grouping lines into rows.
+- **OCR splits one printed row into several lines,** one per column gap. "TOTAL" and its amount arrive as separate lines. Grounding must pair them by row, not expect one line per row.
+
+### Grounding
+
+All found on real receipt photos. Each has a regression test in `packages/extractor/test/`.
+
+- **"TOTAL" matched the SUBTOTAL line.** Match labels as whole words, and prefer the last TOTAL printed.
+- **A card's last four digits matched the year.** Require a card-context word on the line, such as VISA or a run of asterisks.
+- **Times printed against the year,** as in `10-15-202610:34`. Allow a time right after the year in date patterns.
+- **OCR reads the O in "Oct" as a zero.** Map `0` to `o` inside month words.
+- **A middle dot used as the decimal point,** as in `$30·68`.
+- **Terminal slips label the total "Amount".** Accept it only when the value appears on exactly one line and the label is not tip, tax, or tendered.
+- **On a tilted photo the amount sits closer to the wrong label.** Estimate the tilt per page from how many labels find an amount on their row, then compare rows after removing the tilt.
+- **OCR drops spaces between words,** as in `BLUE DOORCAFE`. Let a word of four or more letters match inside the line with spaces removed.
+- **Accents break word matching.** Strip them with Unicode NFD normalization, so Café compares as cafe.
+- **A cropped photo has no merchant name to find.** That is a capture problem, not a grounding bug. Leave the field ungrounded.
+
+### API and worker
+
+- **pg-boss works on Bun.** Verified with pg-boss 12.40.1 on Bun 1.4.5. It brings its own `pg` driver.
+- **Retries that mark the run failed become no-ops.** If a worker sets `failed` on every error, the next pg-boss retry finds a terminal run and skips it. Keep the run `running` until the final attempt.
+- **Model output can hold values the column types reject,** such as an impossible date. Clean values before they reach `numeric` and `date` columns, and store null instead.
+
+### Web
+
+- **Random ids in form defaults cause an infinite render loop.** TanStack Form treats new `defaultValues` as a change, so `crypto.randomUUID()` inside the function that builds them re-renders forever. Derive ids for saved rows from their position, and use random ids only for rows the user adds.
+- **A worker told to use another port changed `vite.config.ts`.** Tell workers to pass ports on the command line, and check config diffs when merging.
+
+### Privacy
+
+- **Phone photos carry GPS coordinates** of where they were taken. Keep real samples in a gitignored folder, and strip EXIF before committing any.
+- **Test fixtures copied from real documents leak real data.** Write fixtures with invented values that reproduce the same failure.
+
+## Repository hygiene
+
+- Squash-merge only, with the PR title as the commit title. Branches are deleted on merge.
+- A ruleset on `main` requires a pull request and blocks force-pushes and deletion. Nothing else is required, so a pull request can merge before CI finishes.
+- CI runs a frozen install, Biome, typecheck, tests against a Postgres service container, and the web build. Evals stay out of CI because they cost money.

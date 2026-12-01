@@ -1,0 +1,17 @@
+{
+	"name": "@receipts/extractor",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc -p .",
+		"test": "bun test"
+	},
+	"dependencies": {
+		"@anthropic-ai/sdk": "^1.16.0",
+		"@receipts/schemas": "workspace:*",
+		"zod": "^4.6.7"
+	}
+}
