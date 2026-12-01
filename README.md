@@ -106,6 +106,10 @@ Results go to `evals/results/`, which git ignores.
 | `packages/extractor` | Claude extraction, grounding, and checks. Used by the worker and the evals. |
 | `evals`              | Eval cases and harness                                                      |
 
+## Build another extractor
+
+[docs/extraction-playbook.md](docs/extraction-playbook.md) records the stack, the build order, and every pitfall hit while building this repo. Use it to build the same pipeline for another document type, and add to it when a fix teaches something new.
+
 ## Contributing
 
 `main` is protected. Open a pull request, and it merges by squash once the `verify` CI job passes.
