@@ -137,20 +137,20 @@ describe("photographed at a slight angle", () => {
 	const tilted = (totalAmountRow: number): OcrResult =>
 		ocrOf([
 			["Subtotal", [0.3, 0.642, 0.38, 0.663]],
-			["$104.00", [0.59, 0.63, 0.66, 0.65]],
+			["$80.50", [0.59, 0.63, 0.66, 0.65]],
 			["Tax", [0.3, 0.665, 0.34, 0.681]],
-			["$9.24", [0.61, 0.648, 0.66, 0.668]],
+			["$7.15", [0.61, 0.648, 0.66, 0.668]],
 			["Total", [0.3, 0.68, 0.35, 0.701]],
-			["$113.24", [0.6, totalAmountRow, 0.66, totalAmountRow + 0.022]],
+			["$87.65", [0.6, totalAmountRow, 0.66, totalAmountRow + 0.022]],
 		]);
 
 	test("pairs each label with the amount that rides above it", () => {
 		const g = groundReceipt(
-			{ ...base, subtotal: "104.00", tax: "9.24", total: "113.24" },
+			{ ...base, subtotal: "80.50", tax: "7.15", total: "87.65" },
 			tilted(0.666),
 		);
-		expect(g.total?.matched_text).toBe("$113.24");
-		expect(g.subtotal?.matched_text).toBe("$104.00");
+		expect(g.total?.matched_text).toBe("$87.65");
+		expect(g.subtotal?.matched_text).toBe("$80.50");
 	});
 
 	test("an amount between rows of unrelated labels stays ungrounded", () => {
@@ -158,9 +158,9 @@ describe("photographed at a slight angle", () => {
 			{ ...base, total: "55.55" },
 			ocrOf([
 				["Subtotal", [0.3, 0.642, 0.38, 0.663]],
-				["$104.00", [0.59, 0.63, 0.66, 0.65]],
+				["$80.50", [0.59, 0.63, 0.66, 0.65]],
 				["Tax", [0.3, 0.665, 0.34, 0.681]],
-				["$9.24", [0.61, 0.648, 0.66, 0.668]],
+				["$7.15", [0.61, 0.648, 0.66, 0.668]],
 				["Discount", [0.3, 0.68, 0.35, 0.701]],
 				["$55.55", [0.6, 0.666, 0.66, 0.688]],
 			]),
