@@ -10,12 +10,13 @@ import {
 import { useLayoutEffect, useRef } from "react";
 import { Logo } from "./components/Logo";
 import { APP_NAME, REPO_URL } from "./lib/brand";
+import { documentQuery, queryClient } from "./lib/query";
 import { type QueueSearch, validateQueueSearch } from "./lib/queue";
 import { Toaster } from "./lib/toast";
 import { DocumentsPage } from "./routes/documents";
 import { InsightsPage } from "./routes/insights";
 import { ReportPage } from "./routes/report";
-import { ReviewPage } from "./routes/review";
+import { documentTitle, ReviewPage } from "./routes/review";
 
 /** Each section owns the paths under it, so a receipt's review page still marks Receipts. */
 const NAV = [
@@ -177,7 +178,14 @@ export const reviewRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/documents/$id",
 	component: ReviewPage,
-	head: () => pageTitle("Receipt"),
+	validateSearch: (search: Record<string, unknown>): QueueSearch =>
+		validateQueueSearch(search),
+	// Hands the head a cached receipt without holding up the page, which
+	// loads and shows its own skeleton and errors.
+	loader: ({ params }) =>
+		queryClient.getQueryData(documentQuery(params.id).queryKey) ?? null,
+	head: ({ loaderData }) =>
+		pageTitle(loaderData ? documentTitle(loaderData) : "Receipt"),
 });
 
 const reportRoute = createRoute({

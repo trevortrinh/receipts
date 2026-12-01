@@ -1,6 +1,6 @@
 import type { Box, GroundedField } from "@receipts/schemas";
 import { Maximize, Minus, Plus } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import {
 	type FieldMap,
 	GROUNDED_ORDER,
@@ -21,6 +21,8 @@ type Props = {
 	active: GroundedField | null;
 	onActive: (name: GroundedField | null) => void;
 	onPick: (name: GroundedField) => void;
+	/** Drawn over the photo, inside its frame, e.g. while it is being read. */
+	overlay?: ReactNode;
 };
 
 const FIELD_ID_PREFIX = "field-";
@@ -33,6 +35,7 @@ export function ReceiptImage({
 	active,
 	onActive,
 	onPick,
+	overlay,
 }: Props) {
 	const {
 		viewportRef,
@@ -81,126 +84,179 @@ export function ReceiptImage({
 		);
 	}
 
+	const activeItem = focused ? items[focused.rowId] : undefined;
+	const tag: { label: string; box: Box } | null =
+		active && fields[active].box
+			? { label: fields[active].label, box: fields[active].box }
+			: activeItem?.box
+				? { label: activeItem.label, box: activeItem.box }
+				: null;
+	const anyActive = tag !== null;
+	const hasBoxes =
+		GROUNDED_ORDER.some((n) => fields[n].box) ||
+		Object.values(items).some((i) => i.box);
+
 	return (
-		<div className="relative overflow-hidden rounded-lg border bg-card">
-			<div
-				ref={viewportRef}
-				className={cn(
-					"select-none touch-pan-y",
-					!atMin &&
-						"cursor-grab touch-none data-[panning=true]:cursor-grabbing",
-				)}
-			>
+		<section aria-label="Receipt photo" className="flex flex-col gap-2.5">
+			<div className="flex flex-col gap-3 rounded-lg bg-muted p-3 sm:p-4">
 				<div
-					ref={stageRef}
-					className="relative origin-top-left will-change-transform"
+					role="toolbar"
+					aria-label="Zoom"
+					className="flex justify-end gap-1.5"
 				>
-					<img src={src} alt={alt} draggable={false} className="block w-full" />
-					<svg
-						viewBox="0 0 1 1"
-						preserveAspectRatio="none"
-						className="absolute inset-0 size-full"
-						aria-label="Fields found on the receipt"
+					<ZoomButton label="Zoom out" disabled={atMin} onClick={zoomOut}>
+						<Minus />
+					</ZoomButton>
+					<ZoomButton label="Fit to width" disabled={atMin} onClick={fit}>
+						<Maximize />
+					</ZoomButton>
+					<ZoomButton label="Zoom in" disabled={atMax} onClick={zoomIn}>
+						<Plus />
+					</ZoomButton>
+				</div>
+				<div className="relative overflow-hidden rounded-md border bg-card">
+					<div
+						ref={viewportRef}
+						className={cn(
+							"select-none touch-pan-y",
+							!atMin &&
+								"cursor-grab touch-none data-[panning=true]:cursor-grabbing",
+						)}
 					>
-						{Object.values(items).map((item) => {
-							if (!item.box) return null;
-							const [x0, y0, x1, y1] = item.box;
-							const on = focused?.rowId === item.rowId;
-							return (
-								// biome-ignore lint/a11y/useSemanticElements: SVG has no button element
-								<g
-									key={item.rowId}
-									role="button"
-									tabIndex={-1}
-									aria-label={`Edit item ${item.label}`}
-									className="cursor-pointer outline-none"
-									onMouseEnter={() =>
-										setItemFocus({ rowId: item.rowId, from: "box" })
-									}
-									onMouseLeave={() => setItemFocus(null)}
-									onFocus={() =>
-										setItemFocus({ rowId: item.rowId, from: "box" })
-									}
-									onBlur={() => setItemFocus(null)}
-									onClick={() => pickItem(item.rowId)}
-								>
-									<title>{item.label}</title>
-									<rect
-										x={x0}
-										y={y0}
-										width={x1 - x0}
-										height={y1 - y0}
-										fill="var(--color-highlight)"
-										fillOpacity={on ? 0.16 : 0}
-										stroke="var(--color-highlight)"
-										strokeOpacity={on ? 1 : 0.3}
-										strokeWidth={on ? 2 : 1}
-										vectorEffect="non-scaling-stroke"
-										className="transition-[fill-opacity,stroke-opacity] duration-(--duration-fast) ease-out"
-									/>
-								</g>
-							);
-						})}
-						{GROUNDED_ORDER.map((name) => {
-							const f = fields[name];
-							if (!f.box) return null;
-							const [x0, y0, x1, y1] = f.box;
-							const on = active === name;
-							return (
-								// biome-ignore lint/a11y/useSemanticElements: SVG has no button element
-								<g
-									key={name}
-									role="button"
-									tabIndex={0}
-									aria-label={`Edit ${f.label}`}
-									className="cursor-pointer"
-									onMouseEnter={() => onActive(name)}
-									onMouseLeave={() => onActive(null)}
-									onFocus={() => onActive(name)}
-									onBlur={() => onActive(null)}
-									onClick={() => onPick(name)}
-									onKeyDown={(e) => {
-										if (e.key === "Enter" || e.key === " ") {
-											e.preventDefault();
-											onPick(name);
-										}
-									}}
-								>
-									<title>{f.label}</title>
-									<rect
-										x={x0}
-										y={y0}
-										width={x1 - x0}
-										height={y1 - y0}
-										fill="var(--color-highlight)"
-										fillOpacity={on ? 0.16 : 0}
-										stroke="var(--color-highlight)"
-										strokeOpacity={on ? 1 : 0.3}
-										strokeWidth={on ? 2 : 1}
-										vectorEffect="non-scaling-stroke"
-										className="transition-[fill-opacity,stroke-opacity] duration-(--duration-fast) ease-out"
-									/>
-								</g>
-							);
-						})}
-					</svg>
+						<div ref={stageRef} className="relative origin-top-left">
+							<img
+								src={src}
+								alt={alt}
+								draggable={false}
+								className="block w-full"
+							/>
+							{/* biome-ignore lint/a11y/useSemanticElements: an SVG cannot be a fieldset */}
+							<svg
+								viewBox="0 0 1 1"
+								preserveAspectRatio="none"
+								className="absolute inset-0 size-full"
+								role="group"
+								aria-label="Fields found on the receipt"
+							>
+								{Object.values(items).map((item) =>
+									item.box ? (
+										<BoxRect
+											key={item.rowId}
+											box={item.box}
+											label={`Edit item ${item.label}`}
+											on={focused?.rowId === item.rowId}
+											dim={anyActive}
+											onEnter={() =>
+												setItemFocus({ rowId: item.rowId, from: "box" })
+											}
+											onLeave={() => setItemFocus(null)}
+											onPick={() => pickItem(item.rowId)}
+										/>
+									) : null,
+								)}
+								{GROUNDED_ORDER.map((name) => {
+									const f = fields[name];
+									return f.box ? (
+										<BoxRect
+											key={name}
+											box={f.box}
+											label={`Edit ${f.label}`}
+											on={active === name}
+											dim={anyActive}
+											onEnter={() => onActive(name)}
+											onLeave={() => onActive(null)}
+											onPick={() => onPick(name)}
+										/>
+									) : null;
+								})}
+							</svg>
+							{tag && <BoxTag {...tag} />}
+						</div>
+					</div>
+					{overlay}
 				</div>
 			</div>
-			<div
-				role="toolbar"
-				aria-label="Zoom"
-				className="absolute right-2 bottom-2 flex items-center gap-0.5 rounded-md border bg-card/85 p-0.5 opacity-70 shadow-xs backdrop-blur transition-opacity hover:opacity-100 focus-within:opacity-100"
+			{hasBoxes && (
+				<p className="text-[13px] text-faint">
+					Hover a field to see where it was read. Click a box to edit that
+					field.
+				</p>
+			)}
+		</section>
+	);
+}
+
+// Boxes are pointer shortcuts to fields that keyboard users reach in the
+// form, so they stay out of the tab order.
+function BoxRect({
+	box: [x0, y0, x1, y1],
+	label,
+	on,
+	dim,
+	onEnter,
+	onLeave,
+	onPick,
+}: {
+	box: Box;
+	label: string;
+	on: boolean;
+	dim: boolean;
+	onEnter: () => void;
+	onLeave: () => void;
+	onPick: () => void;
+}) {
+	return (
+		// biome-ignore lint/a11y/useSemanticElements: SVG has no button element
+		<g
+			role="button"
+			tabIndex={-1}
+			aria-label={label}
+			className="cursor-pointer outline-none"
+			onMouseEnter={onEnter}
+			onMouseLeave={onLeave}
+			onClick={onPick}
+		>
+			<rect
+				x={x0}
+				y={y0}
+				width={x1 - x0}
+				height={y1 - y0}
+				fill="var(--color-highlight)"
+				fillOpacity={on ? 0.12 : 0.03}
+				stroke="var(--color-highlight)"
+				strokeOpacity={on ? 1 : dim ? 0.15 : 0.35}
+				strokeWidth={on ? 2 : 1}
+				vectorEffect="non-scaling-stroke"
+				className={cn(
+					"transition-[fill-opacity,stroke-opacity] duration-(--duration-fast) ease-out",
+					on && "duration-0",
+				)}
+			/>
+		</g>
+	);
+}
+
+/** The field's name above its box, kept at screen size whatever the zoom. */
+function BoxTag({ label, box: [x0, y0, , y1] }: { label: string; box: Box }) {
+	const below = y0 < 0.06;
+	return (
+		<div
+			aria-hidden
+			className="pointer-events-none absolute size-0 origin-top-left"
+			style={{
+				left: `${x0 * 100}%`,
+				top: `${(below ? y1 : y0) * 100}%`,
+				transform: "scale(calc(1 / var(--zoom, 1)))",
+			}}
+		>
+			<span
+				className={cn(
+					"absolute -left-0.5 rounded-md bg-highlight px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground",
+					below ? "top-1" : "bottom-1",
+				)}
 			>
-				<ZoomButton label="Zoom out" disabled={atMin} onClick={zoomOut}>
-					<Minus />
-				</ZoomButton>
-				<ZoomButton label="Fit to width" disabled={atMin} onClick={fit}>
-					<Maximize />
-				</ZoomButton>
-				<ZoomButton label="Zoom in" disabled={atMax} onClick={zoomIn}>
-					<Plus />
-				</ZoomButton>
-			</div>
+				{label}
+			</span>
 		</div>
 	);
 }
@@ -214,7 +270,7 @@ function ZoomButton({
 	label: string;
 	disabled: boolean;
 	onClick: () => void;
-	children: React.ReactNode;
+	children: ReactNode;
 }) {
 	return (
 		<button
@@ -223,8 +279,7 @@ function ZoomButton({
 			aria-label={label}
 			disabled={disabled}
 			onClick={onClick}
-			onDoubleClick={(e) => e.stopPropagation()}
-			className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground active:not-disabled:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4"
+			className="inline-flex size-[34px] items-center justify-center rounded-md border bg-background text-muted-foreground transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:not-disabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11 [&_svg]:size-4"
 		>
 			{children}
 		</button>
