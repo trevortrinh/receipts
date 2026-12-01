@@ -52,9 +52,17 @@ eval *args:
 upload file:
     curl -s -F file=@{{file}} localhost:${PORT:-3000}/api/documents | jq .
 
-# Upload every photo in samples/receipts
-upload-samples:
-    for f in samples/receipts/*; do just upload "$f"; done
+# Upload the real receipt photos committed under evals/cases, or every photo in a folder, e.g. `just upload-samples samples/receipts`
+upload-samples dir="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "{{dir}}" ]; then
+        files=("{{dir}}"/*)
+    else
+        files=()
+        for source in evals/cases/*/source.json; do files+=("$(dirname "$source")/image.jpg"); done
+    fi
+    for f in "${files[@]}"; do just upload "$f"; done
 
 # Queue a rerun with the API's current model and prompt for every document whose receipt nobody has edited or approved (the API must be running)
 rerun-all:

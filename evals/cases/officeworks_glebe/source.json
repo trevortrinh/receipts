@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Reciept.jpg",
+	"author": "Doug OLES",
+	"license": "CC BY-SA 4.0",
+	"license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+	"source_url": "https://commons.wikimedia.org/wiki/File:Reciept.jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Australian office-supply tax invoice in AUD: day-first date (03/04/2019), GST included in the total rather than added, a cash rounding line, and a product code above the item name.",
+	"label_notes": "The date is 3 April 2019 (Australian day/month order; the header also says Q4 2018/19). tax is the printed 'GST Included in Total' amount. The Rounding line (-0.01) after TOTAL is a cash tender adjustment, not a line item, so total stays 27.96 as printed. 'PK50' is a pack size, so quantity is null."
+}

@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Willi's Seafood & Raw Bar - March 2025 - Sarah Stierch 07.jpg",
+	"author": "Sarah Stierch (Missvain)",
+	"license": "CC0 1.0",
+	"license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+	"source_url": "https://commons.wikimedia.org/wiki/File:Willi%27s_Seafood_%26_Raw_Bar_-_March_2025_-_Sarah_Stierch_07.jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Phone photo of a restaurant tab with a 3% back-of-house service charge printed between subtotal and tax, and a masked Visa number.",
+	"label_notes": "The 3% BOH SRV CHG line is labeled as a service_fee line item, not a tip: it is a fixed surcharge, not an amount the customer chose. Line items therefore sum to subtotal plus the charge."
+}

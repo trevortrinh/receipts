@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Walmart Food Receipt 8 Sep 2021.jpeg",
+	"author": "Cryptogoth",
+	"license": "CC BY-SA 4.0",
+	"license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+	"source_url": "https://commons.wikimedia.org/wiki/File:Walmart_Food_Receipt_8_Sep_2021.jpeg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Creased grocery receipt phone photo with UPC codes beside each item, a by-weight line (2.21 lb @ 0.46/lb), and lots of trailing transaction numbers.",
+	"label_notes": "BANANAS takes the weight 2.21 as its quantity, following the extractor's measure rule."
+}

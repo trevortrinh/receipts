@@ -1,0 +1,19 @@
+{
+	"merchant": "Officeworks",
+	"purchased_on": "2019-04-03",
+	"currency": "AUD",
+	"subtotal": null,
+	"tax": "2.54",
+	"tip": null,
+	"total": "27.96",
+	"payment_last4": null,
+	"category": "supplies",
+	"line_items": [
+		{
+			"description": "PK50 RXL CONVNT CRDHLDR PN/CLP",
+			"quantity": null,
+			"amount": "27.96",
+			"kind": "other"
+		}
+	]
+}

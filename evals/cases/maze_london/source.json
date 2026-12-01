@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:We spent what?? (9532631438).jpg",
+	"author": "William J Sisti",
+	"license": "CC BY-SA 2.0",
+	"license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+	"source_url": "https://commons.wikimedia.org/wiki/File:We_spent_what%3F%3F_(9532631438).jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "London restaurant bill in GBP, angled in a bill folder with the lower part covered. Amounts print one line below their item names, there is an optional service charge (the tip), VAT is included rather than added, and the total has a thousands separator.",
+	"label_notes": "Each amount belongs to the item printed one line above it (3 x 4.00 sparkling water = 12.00 confirms the alignment). The optional service charge (119.25) is labeled as the tip. tax is the 'VAT Included' amount. No subtotal is printed. Original Flickr photo: https://www.flickr.com/photos/willsisti/9532631438/"
+}

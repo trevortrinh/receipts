@@ -1,0 +1,73 @@
+{
+	"merchant": "Tesco",
+	"purchased_on": "1994-04-19",
+	"currency": "GBP",
+	"subtotal": null,
+	"tax": null,
+	"tip": null,
+	"total": "6.71",
+	"payment_last4": null,
+	"category": "supplies",
+	"line_items": [
+		{
+			"description": "6 JAM DOUGHNTS",
+			"quantity": null,
+			"amount": "0.55",
+			"kind": "dessert_bakery"
+		},
+		{
+			"description": "6 JAM DOUGHNTS",
+			"quantity": null,
+			"amount": "0.55",
+			"kind": "dessert_bakery"
+		},
+		{
+			"description": "MLD WHT CHDR",
+			"quantity": null,
+			"amount": "1.45",
+			"kind": "dairy_eggs"
+		},
+		{
+			"description": "RICH TEA",
+			"quantity": null,
+			"amount": "0.39",
+			"kind": "snack"
+		},
+		{
+			"description": "C/CHP COOKIE",
+			"quantity": null,
+			"amount": "0.44",
+			"kind": "snack"
+		},
+		{
+			"description": "4 TEACAKES",
+			"quantity": null,
+			"amount": "0.50",
+			"kind": "dessert_bakery"
+		},
+		{
+			"description": "18 BROWN ROLLS",
+			"quantity": null,
+			"amount": "0.85",
+			"kind": "dessert_bakery"
+		},
+		{
+			"description": "TUNA STEAKS",
+			"quantity": null,
+			"amount": "0.55",
+			"kind": "pantry"
+		},
+		{
+			"description": "L/GRAIN RICE",
+			"quantity": null,
+			"amount": "0.64",
+			"kind": "pantry"
+		},
+		{
+			"description": "ORANGE NET",
+			"quantity": null,
+			"amount": "0.79",
+			"kind": "produce"
+		}
+	]
+}

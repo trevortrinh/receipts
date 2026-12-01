@@ -1,0 +1,49 @@
+{
+	"merchant": "Willi's Seafood & Raw Bar",
+	"purchased_on": "2025-03-30",
+	"currency": "USD",
+	"subtotal": "95.00",
+	"tax": "9.30",
+	"tip": null,
+	"total": "107.15",
+	"payment_last4": "5962",
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Fries",
+			"quantity": null,
+			"amount": "10.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Sauteed Spinach",
+			"quantity": null,
+			"amount": "10.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Crab Cake",
+			"quantity": null,
+			"amount": "24.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Lobster Roll",
+			"quantity": null,
+			"amount": "38.00",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Cheese & Chorizo Fondue",
+			"quantity": null,
+			"amount": "13.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "3% BOH SRV CHG",
+			"quantity": null,
+			"amount": "2.85",
+			"kind": "service_fee"
+		}
+	]
+}

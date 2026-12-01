@@ -1,0 +1,61 @@
+{
+	"merchant": "maze",
+	"purchased_on": "2013-08-16",
+	"currency": "GBP",
+	"subtotal": null,
+	"tax": "158.99",
+	"tip": "119.25",
+	"total": "1073.25",
+	"payment_last4": null,
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Chablis Piuze 125",
+			"quantity": 3,
+			"amount": "30.00",
+			"kind": "alcohol"
+		},
+		{
+			"description": "Eric Bordelet Poire",
+			"quantity": 1,
+			"amount": "50.00",
+			"kind": "alcohol"
+		},
+		{
+			"description": "Lagrein franz Haas",
+			"quantity": 1,
+			"amount": "61.00",
+			"kind": "alcohol"
+		},
+		{
+			"description": "Blanc du Castel 2010",
+			"quantity": 1,
+			"amount": "102.00",
+			"kind": "alcohol"
+		},
+		{
+			"description": "Vouvray Dilettante B",
+			"quantity": 1,
+			"amount": "41.00",
+			"kind": "alcohol"
+		},
+		{
+			"description": "Chefs Table",
+			"quantity": 5,
+			"amount": "650.00",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Still Water",
+			"quantity": 2,
+			"amount": "8.00",
+			"kind": "soft_drinks"
+		},
+		{
+			"description": "Sparkling Water",
+			"quantity": 3,
+			"amount": "12.00",
+			"kind": "soft_drinks"
+		}
+	]
+}

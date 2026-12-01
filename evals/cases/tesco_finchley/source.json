@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Tesco grocery receipt Finchley 1994.jpg",
+	"author": "Tesco (scan uploaded to Wikimedia Commons)",
+	"license": "Public domain",
+	"license_url": null,
+	"source_url": "https://commons.wikimedia.org/wiki/File:Tesco_grocery_receipt_Finchley_1994.jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Faded 1994 dot-matrix receipt in GBP with a day-first date (19/04/94). Four items print the name on one line and the amount on a following REDUCED PRICE line; one amount is almost invisible.",
+	"label_notes": "The first amount is barely legible; 0.55 is confirmed by the TOTAL (6.71) and the 10 ITEMS count. Counts in names such as '6 JAM DOUGHNTS' are pack sizes, so quantity is null. Paid in cash."
+}

@@ -1,0 +1,11 @@
+{
+	"origin": "real_photo",
+	"title": "File:Omni receipt.jpg",
+	"author": "Retaildesigner (English Wikipedia)",
+	"license": "Public domain",
+	"license_url": null,
+	"source_url": "https://commons.wikimedia.org/wiki/File:Omni_receipt.jpg",
+	"changes": "Metadata (EXIF, GPS) stripped, re-encoded as JPEG, long edge capped at 2000 px.",
+	"tests": "Long 1997 grocery tape: 24 items, multi-buy and by-weight lines printed above their item, seven manufacturer coupons with trailing minus signs, a handwritten 'OK' over the coupons, two running TAX/BAL lines, and payment by check.",
+	"label_notes": "Multi-buy lines such as '1 @ 2/.88' give quantity 1; weight lines such as '2.10 LB @ .25 /LB' give the weight as quantity. Both print on the line above the item they belong to (checked against the arithmetic). Coupons are line items with negative amounts. No subtotal is printed; total is the final BAL (27.98). Item kinds for abbreviated names are best guesses: CC SLAW and MAYO/POTATO read as deli coleslaw and potato salad, SP/BS/ORIG and BLK GARLIC are unclear."
+}
