@@ -57,6 +57,7 @@ export async function requeueQueuedRuns(deps: Deps) {
 
 const AMOUNT = /^-?\d+(\.\d+)?$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CURRENCY_CODE = /^[A-Z]{3}$/;
 
 function numeric(value: string | null): string | null {
 	if (value === null) return null;
@@ -69,11 +70,16 @@ function isoDate(value: string | null): string | null {
 	return Number.isNaN(Date.parse(value)) ? null : value;
 }
 
+function currencyCode(value: string | null): string | null {
+	const code = value?.trim().toUpperCase();
+	return code && CURRENCY_CODE.test(code) ? code : null;
+}
+
 export function receiptValues(output: Receipt) {
 	return {
 		merchant: output.merchant,
 		purchasedOn: isoDate(output.purchased_on),
-		currency: output.currency,
+		currency: currencyCode(output.currency),
 		subtotal: numeric(output.subtotal),
 		tax: numeric(output.tax),
 		tip: numeric(output.tip),

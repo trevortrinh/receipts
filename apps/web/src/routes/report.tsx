@@ -94,7 +94,7 @@ function CurrencySection({
 		<section className="space-y-6">
 			<div>
 				<p className="text-sm text-muted-foreground">
-					Total write-off, {year}, {currency ?? "receipts with no currency"}
+					Total write-off, {year}, {currency || "receipts with no currency"}
 				</p>
 				<p className="mt-1 text-6xl font-semibold tracking-tight">
 					<AnimatedNumber
