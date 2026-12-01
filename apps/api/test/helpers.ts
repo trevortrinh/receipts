@@ -31,6 +31,9 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 			if (!bytes) throw new Error(`missing blob ${sha}`);
 			return bytes;
 		},
+		async delete(sha) {
+			blobs.delete(sha);
+		},
 	};
 
 	const boss = new PgBoss({
@@ -71,6 +74,7 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 		db,
 		app,
 		boss,
+		blobs,
 		queuedRunIds,
 		/** Swaps the fake extractor the worker calls, so one harness serves every case. */
 		useExtractor(overrides?: Partial<Extractor>) {

@@ -39,20 +39,20 @@ export function StatusBadge({
 	return (
 		<Badge
 			className={cn(
-				"h-6 gap-1.5 px-2.5 font-medium transition-[color,background-color,box-shadow] duration-(--duration-fast)",
+				"h-6 gap-[6px] px-[10px] text-[12.5px] font-medium transition-[color,background-color,box-shadow] duration-(--duration-fast)",
 				TONE[tone],
 			)}
 		>
 			<m.span
 				key={tone}
-				className="inline-flex items-center gap-1.5"
+				className="inline-flex items-center gap-[6px]"
 				initial={settled.current ? { opacity: 0 } : false}
 				animate={{ opacity: 1, transition: { duration: fast } }}
 			>
 				{tone === "processing" ? (
 					<ReadingIcon />
 				) : (
-					<span className="size-1.5 rounded-full bg-current" />
+					<span className="size-[6px] rounded-full bg-current" />
 				)}
 				{DISPLAY_STATUS_LABELS[tone]}
 			</m.span>

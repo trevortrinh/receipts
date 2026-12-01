@@ -158,6 +158,7 @@ export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
  *   GET    /documents              -> DocumentSummaryDto[]
  *   GET    /documents/:id          -> DocumentDetailDto
  *   GET    /documents/:id/file     -> image bytes
+ *   DELETE /documents/:id          -> 204, with its runs, receipt and stored image
  *   POST   /documents/:id/rerun    -> RunDto (queued)
  *   PATCH  /documents/:id/receipt  body ReceiptPatch -> ReceiptDto
  *   GET    /report?year=2026       -> ReportDto
