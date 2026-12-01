@@ -15,13 +15,19 @@ FONT_PATHS = [
     "/System/Library/Fonts/Supplemental/Courier New.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
 ]
+HANDWRITING_FONT_PATHS = [
+    "/System/Library/Fonts/Supplemental/Bradley Hand Bold.ttf",
+    "/System/Library/Fonts/Noteworthy.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf",
+]
+INK = (24, 40, 120)
 WIDTH = 560
 MARGIN = 28
 CENTS = Decimal("0.01")
 
 
-def load_font(size):
-    for path in FONT_PATHS:
+def load_font(size, paths=FONT_PATHS):
+    for path in paths:
         try:
             return ImageFont.truetype(path, size)
         except OSError:
@@ -212,6 +218,83 @@ CASES = [
         "currency": "USD",
         "show_qty": False,
     },
+    {
+        "name": "copper_kettle_bistro",
+        "merchant": "COPPER KETTLE BISTRO",
+        "address": ["410 Alder Street", "Portland, OR 97204"],
+        "printed_date": "09/18/2026  08:12 PM",
+        "iso_date": "2026-09-18",
+        "items": [
+            ("Steak Frites", 1, "34.00"),
+            ("Grilled Salmon", 1, "29.00"),
+            ("Caesar Salad", 1, "13.00"),
+            ("Glass Pinot Noir", 2, "9.00"),
+        ],
+        "tax_rate": "0.0875",
+        "tip": None,
+        "tip_table": [18, 20, 22],
+        "tip_choice": {"checked": 20},
+        "card": "3317",
+        "category": "meals",
+        "kinds": {
+            "Steak Frites": "main_dish",
+            "Grilled Salmon": "main_dish",
+            "Caesar Salad": "side_appetizer",
+            "Glass Pinot Noir": "alcohol",
+        },
+        "currency": "USD",
+        "show_qty": True,
+    },
+    {
+        "name": "lantern_noodle_house",
+        "merchant": "LANTERN NOODLE HOUSE",
+        "address": ["77 King Street", "Seattle, WA 98104"],
+        "printed_date": "10/02/2026  12:47 PM",
+        "iso_date": "2026-10-02",
+        "items": [
+            ("Spicy Beef Noodle", 1, "16.50"),
+            ("Pork Dumplings", 1, "9.75"),
+            ("Jasmine Tea", 2, "3.25"),
+        ],
+        "tax_rate": "0.09",
+        "tip": None,
+        "tip_table": [18, 20, 22],
+        "tip_choice": {"handwritten": "7.00"},
+        "card": "6604",
+        "category": "meals",
+        "kinds": {
+            "Spicy Beef Noodle": "main_dish",
+            "Pork Dumplings": "side_appetizer",
+            "Jasmine Tea": "coffee_tea",
+        },
+        "currency": "USD",
+        "show_qty": True,
+    },
+    {
+        "name": "saltgrass_grill",
+        "merchant": "SALTGRASS GRILL",
+        "address": ["2 Pier Avenue", "Newport, OR 97365"],
+        "printed_date": "06/27/2026  07:30 PM",
+        "iso_date": "2026-06-27",
+        "items": [
+            ("Fish Tacos", 1, "15.00"),
+            ("Bacon Burger", 1, "17.50"),
+            ("Lemonade", 2, "3.50"),
+        ],
+        "tax_rate": "0.08",
+        "tip": None,
+        "tip_table": [18, 20, 22],
+        "tip_choice": None,
+        "card": "8240",
+        "category": "meals",
+        "kinds": {
+            "Fish Tacos": "main_dish",
+            "Bacon Burger": "main_dish",
+            "Lemonade": "soft_drinks",
+        },
+        "currency": "USD",
+        "show_qty": True,
+    },
 ]
 
 
@@ -224,8 +307,17 @@ def build(case):
         items.append((desc, qty, amount))
     tax = (subtotal * Decimal(case["tax_rate"])).quantize(CENTS, rounding=ROUND_HALF_UP)
     tip = Decimal(case["tip"]) if case["tip"] else None
+    choice = case.get("tip_choice") or {}
+    if "checked" in choice:
+        tip = suggested_tip(subtotal, choice["checked"])
+    elif "handwritten" in choice:
+        tip = Decimal(choice["handwritten"])
     total = subtotal + tax + (tip or Decimal("0"))
     return items, subtotal, tax, tip, total
+
+
+def suggested_tip(subtotal, percent):
+    return (subtotal * percent / 100).quantize(CENTS, rounding=ROUND_HALF_UP)
 
 
 def draw_receipt(case, items, subtotal, tax, tip, total):
@@ -241,21 +333,38 @@ def draw_receipt(case, items, subtotal, tax, tip, total):
     lines.append(("SUBTOTAL", money(subtotal), body, 20))
     if tax > 0:
         lines.append(("TAX", money(tax), body, 6))
-    if tip is not None:
+    if case["tip"] is not None:
         lines.append(("TIP", money(tip), body, 6))
-    lines.append(("TOTAL", money(total), bold, 14))
+    printed_total = subtotal + tax + (Decimal(case["tip"]) if case["tip"] else Decimal("0"))
+    lines.append(("TOTAL", money(printed_total), bold, 14))
     if case["card"]:
         lines.append((f"VISA ************{case['card']}", None, body, 26))
     else:
         lines.append(("PAID IN CASH", None, body, 26))
+    tip_rows = {}
+    if case.get("tip_table"):
+        lines.append(("Suggested Gratuity", None, body, 22))
+        for percent in case["tip_table"]:
+            option_tip = suggested_tip(subtotal, percent)
+            text = f"[ ] {percent}%: (Tip ${money(option_tip)} Total ${money(printed_total + option_tip)})"
+            tip_rows[percent] = len(lines)
+            lines.append((text, "", body, 6))
+        tip_rows["tip"] = len(lines)
+        lines.append(("TIP:", "____________", body, 22))
+        tip_rows["total"] = len(lines)
+        lines.append(("TOTAL:", "____________", body, 14))
+        lines.append(("x________________________", None, body, 30))
+        lines.append(("CUSTOMER COPY", None, body, 10))
     lines.append(("THANK YOU", None, body, 26))
 
     height = MARGIN * 2 + sum(f.size + 8 + gap for _, _, f, gap in lines) + 20
     image = Image.new("RGB", (WIDTH, height), "white")
     draw = ImageDraw.Draw(image)
     y = MARGIN
+    row_top = []
     for left, right, font, gap in lines:
         y += gap
+        row_top.append(y)
         if right is None:
             width = draw.textlength(left, font=font)
             draw.text(((WIDTH - width) / 2, y), left, font=font, fill="black")
@@ -264,7 +373,32 @@ def draw_receipt(case, items, subtotal, tax, tip, total):
             width = draw.textlength(right, font=font)
             draw.text((WIDTH - MARGIN - width, y), right, font=font, fill="black")
         y += font.size + 8
+
+    choice = case.get("tip_choice") or {}
+    if "checked" in choice:
+        draw_check(draw, MARGIN, row_top[tip_rows[choice["checked"]]], body)
+    if "handwritten" in choice:
+        pen = load_font(34, HANDWRITING_FONT_PATHS)
+        for key, value in (("tip", tip), ("total", total)):
+            write_by_hand(image, money(value), row_top[tip_rows[key]], pen)
     return image
+
+
+def draw_check(draw, x, y, font):
+    box = draw.textlength("[ ]", font=font)
+    points = [
+        (x + box * 0.15, y + font.size * 0.45),
+        (x + box * 0.42, y + font.size * 0.95),
+        (x + box * 1.05, y - font.size * 0.45),
+    ]
+    draw.line(points, fill=INK, width=4, joint="curve")
+
+
+def write_by_hand(image, text, y, font):
+    layer = Image.new("RGBA", (220, 60), (0, 0, 0, 0))
+    ImageDraw.Draw(layer).text((8, 4), text, font=font, fill=INK + (255,))
+    layer = layer.rotate(4, resample=Image.BICUBIC, expand=False)
+    image.paste(layer, (WIDTH - MARGIN - 165, int(y) - 22), layer)
 
 
 def expected(case, items, subtotal, tax, tip, total):

@@ -1,0 +1,31 @@
+{
+	"merchant": "Lantern Noodle House",
+	"purchased_on": "2026-10-02",
+	"currency": "USD",
+	"subtotal": "32.75",
+	"tax": "2.95",
+	"tip": "7.00",
+	"total": "42.70",
+	"payment_last4": "6604",
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Spicy Beef Noodle",
+			"quantity": null,
+			"amount": "16.50",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Pork Dumplings",
+			"quantity": null,
+			"amount": "9.75",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Jasmine Tea",
+			"quantity": 2,
+			"amount": "6.50",
+			"kind": "coffee_tea"
+		}
+	]
+}

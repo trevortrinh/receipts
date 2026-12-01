@@ -1,0 +1,37 @@
+{
+	"merchant": "Copper Kettle Bistro",
+	"purchased_on": "2026-09-18",
+	"currency": "USD",
+	"subtotal": "94.00",
+	"tax": "8.23",
+	"tip": "18.80",
+	"total": "121.03",
+	"payment_last4": "3317",
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Steak Frites",
+			"quantity": null,
+			"amount": "34.00",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Grilled Salmon",
+			"quantity": null,
+			"amount": "29.00",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Caesar Salad",
+			"quantity": null,
+			"amount": "13.00",
+			"kind": "side_appetizer"
+		},
+		{
+			"description": "Glass Pinot Noir",
+			"quantity": 2,
+			"amount": "18.00",
+			"kind": "alcohol"
+		}
+	]
+}

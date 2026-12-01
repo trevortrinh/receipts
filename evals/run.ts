@@ -111,6 +111,10 @@ async function runCase(
 async function main() {
 	const args = process.argv.slice(2);
 	const skipOcr = args.includes("--no-ocr");
+	// Model output varies run to run, so one pass cannot tell a fix from luck.
+	const repeat = Number(
+		args.find((a) => a.startsWith("--repeat="))?.slice("--repeat=".length) ?? 1,
+	);
 	const only = args.filter((a) => !a.startsWith("--"));
 	const names = (await readdir(CASES_DIR, { withFileTypes: true }))
 		.filter(
@@ -124,7 +128,9 @@ async function main() {
 	const modes = new Set<OcrMode>();
 	for (const config of configs) {
 		const cases: CaseResult[] = [];
-		for (const name of names) {
+		for (const name of names.flatMap((n) =>
+			Array.from({ length: repeat }, () => n),
+		)) {
 			const { result, ocrMode } = await runCase(name, config, client, skipOcr);
 			modes.add(ocrMode);
 			cases.push(result);

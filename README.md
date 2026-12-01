@@ -91,6 +91,7 @@ Traces for every request, job, and Claude call go to Phoenix at <http://localhos
 just eval                       # all cases, with OCR
 just eval --no-ocr              # skip the OCR service
 just eval blue_door_cafe        # one case
+just eval --repeat=5            # each case five times, to see how often it passes
 ```
 
 Results go to `evals/results/`, which git ignores.
