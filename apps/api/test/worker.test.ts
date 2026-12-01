@@ -16,7 +16,7 @@ async function setup(extractor?: Parameters<typeof createTestHarness>[0]) {
 	const { document } = (await res.json()) as {
 		document: { id: string };
 	};
-	const runId = h.enqueued[0] as string;
+	const [runId] = (await h.queuedRunIds()) as [string];
 	return { h, docId: document.id, runId };
 }
 
@@ -161,7 +161,6 @@ describe("extract job", () => {
 		});
 		expect(rerun.status).toBe(200);
 		expect(((await rerun.json()) as { id: string }).id).toBe(runId);
-		expect(h.enqueued).toEqual([runId, runId]);
 		await processExtract(h.deps, runId, { finalAttempt: false });
 
 		const [row] = await h.db

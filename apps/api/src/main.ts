@@ -7,7 +7,7 @@ import type { Deps, Extractor } from "./deps";
 import { createFakeExtractor } from "./fake-extractor";
 import { createS3Storage } from "./storage";
 import { initTelemetry } from "./telemetry";
-import { EXTRACT_QUEUE, RETRY_LIMIT, startWorker } from "./worker";
+import { createExtractQueue, sendExtractJob, startWorker } from "./worker";
 
 const config = loadConfig();
 const telemetry = initTelemetry(config.OTEL_EXPORTER_OTLP_ENDPOINT);
@@ -19,7 +19,7 @@ const storage = await createS3Storage(config);
 const boss = new PgBoss(config.DATABASE_URL);
 boss.on("error", (err) => console.error("pg-boss error:", err));
 await boss.start();
-await boss.createQueue(EXTRACT_QUEUE);
+await createExtractQueue(boss);
 
 const extractor: Extractor = config.FAKE_EXTRACTOR
 	? createFakeExtractor()
@@ -34,9 +34,7 @@ const deps: Deps = {
 	db,
 	storage,
 	extractor,
-	async enqueueExtract(runId) {
-		await boss.send(EXTRACT_QUEUE, { runId }, { retryLimit: RETRY_LIMIT });
-	},
+	enqueueExtract: (tx, runId) => sendExtractJob(boss, tx, runId),
 };
 
 if (config.ROLE !== "api") await startWorker(boss, deps);

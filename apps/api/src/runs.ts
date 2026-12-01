@@ -1,15 +1,11 @@
-import type { ExtractConfig } from "@receipts/schemas";
-import type { Db } from "./db/client";
+import type { Tx } from "./db/client";
 import { extractionRuns } from "./db/schema";
+import { type Deps, extractConfigOf } from "./deps";
 
-export async function queueRun(
-	db: Db,
-	documentId: string,
-	config: ExtractConfig,
-) {
-	const [run] = await db
+export async function queueRun(tx: Tx, deps: Deps, documentId: string) {
+	const [run] = await tx
 		.insert(extractionRuns)
-		.values({ documentId, ...config })
+		.values({ documentId, ...extractConfigOf(deps.config) })
 		.onConflictDoUpdate({
 			target: [
 				extractionRuns.documentId,
@@ -31,5 +27,6 @@ export async function queueRun(
 		})
 		.returning();
 	if (!run) throw new Error("run upsert returned no row");
+	await deps.enqueueExtract(tx, run.id);
 	return run;
 }

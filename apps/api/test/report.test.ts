@@ -29,36 +29,42 @@ async function addReceipt(
 
 test("report groups by category with write-off math", async () => {
 	await addReceipt(1, {
+		currency: "USD",
 		category: "meals",
 		purchasedOn: "2026-02-01",
 		total: "100.00",
 		deductiblePct: 50,
 	});
 	await addReceipt(2, {
+		currency: "USD",
 		category: "meals",
 		purchasedOn: "2026-05-01",
 		total: "33.33",
 		deductiblePct: 100,
 	});
 	await addReceipt(3, {
+		currency: "USD",
 		category: "meals",
 		purchasedOn: "2026-06-01",
 		total: "20.00",
 		deductiblePct: null,
 	});
 	await addReceipt(4, {
+		currency: "USD",
 		category: "software",
 		purchasedOn: "2026-07-01",
 		total: "10.10",
 		deductiblePct: 33,
 	});
 	await addReceipt(5, {
+		currency: "USD",
 		category: null,
 		purchasedOn: "2026-08-01",
 		total: "5.00",
 		deductiblePct: null,
 	});
 	await addReceipt(6, {
+		currency: "USD",
 		category: "meals",
 		purchasedOn: "2025-12-31",
 		total: "999.00",
@@ -69,7 +75,9 @@ test("report groups by category with write-off math", async () => {
 	expect(res.status).toBe(200);
 	const report = (await res.json()) as ReportDto;
 	expect(report.year).toBe(2026);
-	expect(report.rows).toEqual([
+	expect(report.currencies.map((c) => c.currency)).toEqual(["USD"]);
+	const [usd] = report.currencies;
+	expect(usd?.rows).toEqual([
 		{
 			category: "meals",
 			count: 3,
@@ -92,9 +100,79 @@ test("report groups by category with write-off math", async () => {
 			undecidedCount: 1,
 		},
 	]);
-	expect(report.totalWriteOff).toBe("86.66");
+	expect(usd?.totalWriteOff).toBe("86.66");
 
 	expect((await h.app.request("/api/report?year=abc")).status).toBe(400);
+});
+
+test("report totals each currency separately", async () => {
+	await addReceipt(10, {
+		currency: "CAD",
+		category: "meals",
+		purchasedOn: "2024-03-01",
+		total: "100.00",
+		deductiblePct: 50,
+	});
+	await addReceipt(11, {
+		currency: "USD",
+		category: "meals",
+		purchasedOn: "2024-04-01",
+		total: "100.00",
+		deductiblePct: 100,
+	});
+	await addReceipt(12, {
+		currency: null,
+		category: "software",
+		purchasedOn: "2024-05-01",
+		total: "5.00",
+		deductiblePct: 100,
+	});
+
+	const res = await h.app.request("/api/report?year=2024");
+	expect(await res.json()).toEqual({
+		year: 2024,
+		currencies: [
+			{
+				currency: "CAD",
+				rows: [
+					{
+						category: "meals",
+						count: 1,
+						total: "100.00",
+						writeOff: "50.00",
+						undecidedCount: 0,
+					},
+				],
+				totalWriteOff: "50.00",
+			},
+			{
+				currency: "USD",
+				rows: [
+					{
+						category: "meals",
+						count: 1,
+						total: "100.00",
+						writeOff: "100.00",
+						undecidedCount: 0,
+					},
+				],
+				totalWriteOff: "100.00",
+			},
+			{
+				currency: null,
+				rows: [
+					{
+						category: "software",
+						count: 1,
+						total: "5.00",
+						writeOff: "5.00",
+						undecidedCount: 0,
+					},
+				],
+				totalWriteOff: "5.00",
+			},
+		],
+	});
 });
 
 test("patch validation rejects bad input", async () => {
