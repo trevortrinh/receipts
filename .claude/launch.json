@@ -1,7 +1,17 @@
 {
-  "version": "0.0.1",
-  "configurations": [
-    { "name": "api", "runtimeExecutable": "just", "runtimeArgs": ["api"], "port": 3000 },
-    { "name": "web", "runtimeExecutable": "just", "runtimeArgs": ["web"], "port": 5173 }
-  ]
+	"version": "0.0.1",
+	"configurations": [
+		{
+			"name": "api",
+			"runtimeExecutable": "just",
+			"runtimeArgs": ["api"],
+			"port": 3000
+		},
+		{
+			"name": "web",
+			"runtimeExecutable": "just",
+			"runtimeArgs": ["web"],
+			"port": 5173
+		}
+	]
 }
