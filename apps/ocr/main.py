@@ -12,7 +12,8 @@ from rapidocr_onnxruntime import RapidOCR
 
 Image.MAX_IMAGE_PIXELS = 100_000_000
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+# iPhone photos with an HDR gain map decode as MPO, a multi-picture JPEG.
+ALLOWED_FORMATS = {"JPEG", "MPO", "PNG", "WEBP"}
 
 engine = RapidOCR()
 engine_lock = threading.Lock()
