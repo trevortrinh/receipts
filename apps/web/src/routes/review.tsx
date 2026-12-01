@@ -74,7 +74,6 @@ export function ReviewPage() {
 				Could not load this receipt: {error.message}
 			</p>
 		);
-	// Remounting on server changes resets the form to what was actually saved.
 	return <Review key={JSON.stringify(data.receipt)} doc={data} />;
 }
 
@@ -362,10 +361,10 @@ function GroundedRow({
 	const notFound = hasGrounding && field.value.trim() !== "" && !field.box;
 	const id = fieldDomId(field.name);
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: hover and focus only mirror state onto the image; the input inside is the interactive element
-		<div
+		<fieldset
+			aria-labelledby={`${id}-label`}
 			className={cn(
-				"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1 transition-colors",
+				"grid min-w-0 grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1 transition-colors",
 				active && "bg-accent",
 			)}
 			onMouseEnter={() => onActive(true)}
@@ -373,7 +372,7 @@ function GroundedRow({
 			onFocus={() => onActive(true)}
 			onBlur={() => onActive(false)}
 		>
-			<Label htmlFor={id} className="text-muted-foreground">
+			<Label id={`${id}-label`} htmlFor={id} className="text-muted-foreground">
 				{field.label}
 			</Label>
 			<div className="flex items-center gap-2">
@@ -401,7 +400,7 @@ function GroundedRow({
 					</Badge>
 				)}
 			</div>
-		</div>
+		</fieldset>
 	);
 }
 
@@ -414,9 +413,8 @@ function LineItems({ form }: { form: ReviewForm }) {
 						{items.state.value.length === 0 && (
 							<p className="text-sm text-muted-foreground">No line items.</p>
 						)}
-						{items.state.value.map((_, i) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id
-							<div key={i} className="flex items-center gap-2">
+						{items.state.value.map((item, i) => (
+							<div key={item.rowId} className="flex items-center gap-2">
 								<form.Field name={`lineItems[${i}].description`}>
 									{(f) => (
 										<Input
@@ -464,7 +462,12 @@ function LineItems({ form }: { form: ReviewForm }) {
 							variant="outline"
 							size="sm"
 							onClick={() =>
-								items.pushValue({ description: "", quantity: "", amount: "" })
+								items.pushValue({
+									rowId: crypto.randomUUID(),
+									description: "",
+									quantity: "",
+									amount: "",
+								})
 							}
 						>
 							Add item

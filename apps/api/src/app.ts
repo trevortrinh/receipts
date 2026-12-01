@@ -152,7 +152,6 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 			.returning();
 
 		if (!inserted) {
-			// A concurrent upload of the same bytes won the insert.
 			const [winner] = await db
 				.select()
 				.from(documents)

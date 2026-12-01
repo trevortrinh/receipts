@@ -7,7 +7,6 @@ function cents(value: string | null): number | null {
 	return value === null ? null : parseCents(value);
 }
 
-// A check that lacks the inputs to run passes. Missing fields are reported by the presence checks.
 const CHECKS: Record<CheckName, Check> = {
 	total_present: (r) => r.total !== null && cents(r.total) !== null,
 	date_present: (r) => r.purchased_on !== null,

@@ -52,7 +52,6 @@ def decode(data: bytes) -> Image.Image:
         img = Image.open(io.BytesIO(data))
         if img.format not in ALLOWED_FORMATS:
             raise BadInput("unsupported image type, expected jpeg, png or webp")
-        # Phone photos store sensor orientation in EXIF; boxes must be in the displayed frame.
         img = ImageOps.exif_transpose(img)
         return img.convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError) as e:

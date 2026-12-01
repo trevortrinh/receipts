@@ -133,7 +133,6 @@ describe("amounts", () => {
 });
 
 describe("photographed at a slight angle", () => {
-	// The amount column rides 0.013 above its labels, close to the row pitch.
 	const tilted = (totalAmountRow: number): OcrResult =>
 		ocrOf([
 			["Subtotal", [0.3, 0.642, 0.38, 0.663]],

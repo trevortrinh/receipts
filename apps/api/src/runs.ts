@@ -2,8 +2,6 @@ import type { ExtractConfig } from "@receipts/schemas";
 import type { Db } from "./db/client";
 import { extractionRuns } from "./db/schema";
 
-// The unique run identity makes this a create-or-reset in one statement, so
-// concurrent reruns of the same document and config converge on one row.
 export async function queueRun(
 	db: Db,
 	documentId: string,

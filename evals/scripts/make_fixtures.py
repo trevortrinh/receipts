@@ -128,7 +128,7 @@ def build(case):
 
 def draw_receipt(case, items, subtotal, tax, tip, total):
     body, bold = load_font(20), load_font(26)
-    lines = []  # (left, right, font, gap_before)
+    lines = []
     lines.append((case["merchant"], None, bold, 0))
     for row in case["address"]:
         lines.append((row, None, body, 0))

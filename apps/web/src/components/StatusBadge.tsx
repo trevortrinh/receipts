@@ -19,7 +19,6 @@ export function StatusBadge({
 	status: RunStatus;
 	approved?: boolean;
 }) {
-	// A rerun in flight matters more than the earlier approval.
 	const done = approved && !isActive(status);
 	const tone = done ? "approved" : status;
 	return (

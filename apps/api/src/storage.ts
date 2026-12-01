@@ -30,7 +30,6 @@ export async function createS3Storage(config: Config): Promise<Storage> {
 		try {
 			await client.send(new CreateBucketCommand({ Bucket }));
 		} catch (err) {
-			// Another process may have created it between the head and the create.
 			const name = (err as { name?: string }).name;
 			if (name !== "BucketAlreadyOwnedByYou" && name !== "BucketAlreadyExists")
 				throw err;

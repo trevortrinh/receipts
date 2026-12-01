@@ -1,5 +1,3 @@
-// Reruns grounding over every stored document. Read-only against Postgres.
-// Usage: bun packages/extractor/scripts/regrade.ts [--verbose]
 import { GROUNDED_FIELDS, OcrResult, Receipt } from "@receipts/schemas";
 import { groundReceipt } from "../src/ground";
 

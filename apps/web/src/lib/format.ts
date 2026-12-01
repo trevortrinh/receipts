@@ -1,6 +1,5 @@
 import type { Category, RunStatus } from "@receipts/schemas";
 
-// Typed as Record so adding a category to the contract fails typecheck here.
 export const CATEGORY_LABELS: Record<Category, string> = {
 	meals: "Meals",
 	travel: "Travel",

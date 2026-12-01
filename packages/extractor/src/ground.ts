@@ -35,7 +35,6 @@ function centerX(line: OcrLine): number {
 	return (line.box[0] + line.box[2]) / 2;
 }
 
-// Rows of a tilted photo drift vertically across the page. "tilt" is dy per unit dx.
 function sameRow(a: OcrLine, b: OcrLine, tilt: number): boolean {
 	const halfHeight = Math.max(a.box[3] - a.box[1], b.box[3] - b.box[1]) / 2;
 	const drift = tilt * (centerX(b) - centerX(a));
@@ -45,8 +44,6 @@ function sameRow(a: OcrLine, b: OcrLine, tilt: number): boolean {
 const MAX_TILT = 0.1;
 const TILT_STEP = 0.005;
 
-// Picks the tilt that lets the most amount-less labels find an amount on their row.
-// Ties go to the smaller tilt, so an upright photo keeps tilt 0.
 function estimateTilt(lines: OcrLine[]): number {
 	const labels = lines.filter(
 		(l) =>
@@ -103,8 +100,6 @@ function hasLabel(
 	);
 }
 
-// "Amount" alone labels the charge on terminal slips that print no "Total".
-// A tip, tax or tendered "amount" is a different number.
 const WEAK_TOTAL_LABEL = /\bamount\b/i;
 const NOT_THE_TOTAL =
 	/\b(tip|gratuity|tax|vat|gst|hst|tender(ed)?|cash|change)\b|sub\s*-?\s*total/i;
@@ -112,7 +107,6 @@ const NOT_THE_TOTAL =
 function amountMatcher(field: keyof typeof AMOUNT_LABELS): Matcher {
 	const isLabel = (text: string) => {
 		if (!AMOUNT_LABELS[field].test(text)) return false;
-		// "total" must not claim a SUBTOTAL line.
 		return field !== "total" || !AMOUNT_LABELS.subtotal.test(text);
 	};
 	const isWeakLabel = (text: string) =>
@@ -128,7 +122,6 @@ function amountMatcher(field: keyof typeof AMOUNT_LABELS): Matcher {
 			hasLabel(isLabel, l, lines, tilts),
 		);
 		if (labelled.length > 0) {
-			// The final TOTAL is the last one printed; other labels appear once.
 			return field === "total"
 				? (labelled[labelled.length - 1] ?? null)
 				: (labelled[0] ?? null);
@@ -190,7 +183,6 @@ const matchMerchant: Matcher = (value, lines) => {
 				(t.length >= MIN_RUN_TOGETHER_TOKEN && runTogether.includes(t)),
 		).length;
 		const overlap = hits / wanted.length;
-		// Strict > keeps the earliest line on ties; merchants print at the top.
 		if (overlap >= MIN_MERCHANT_OVERLAP && overlap > (best?.overlap ?? 0)) {
 			best = { located, overlap };
 		}

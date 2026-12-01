@@ -8,7 +8,6 @@ import type {
 	ReceiptPatch,
 } from "@receipts/schemas";
 
-/** Editable form state. Everything is a string so inputs stay controlled. */
 export type FormValues = {
 	merchant: string;
 	purchasedOn: string;
@@ -20,7 +19,12 @@ export type FormValues = {
 	paymentLast4: string;
 	category: Category | "";
 	deductiblePct: string;
-	lineItems: { description: string; quantity: string; amount: string }[];
+	lineItems: {
+		rowId: string;
+		description: string;
+		quantity: string;
+		amount: string;
+	}[];
 };
 
 type GroundedFormKey = Exclude<
@@ -32,15 +36,9 @@ type FieldDef = {
 	key: GroundedFormKey;
 	label: string;
 	input: "text" | "date" | "money" | "last4";
-	/** Secondary fields sit behind "More fields" on the review page. */
 	primary: boolean;
 };
 
-/**
- * The single registry that links API grounding names to form fields. Boxes,
- * field rows and highlight state all iterate this, so a new grounded field in
- * the contract is a compile error here and nowhere else.
- */
 export const GROUNDED_DEFS: Record<GroundedField, FieldDef> = {
 	merchant: {
 		key: "merchant",
@@ -122,6 +120,7 @@ export function toFormValues(r: ReceiptDto | null): FormValues {
 				? ""
 				: String(r.deductiblePct),
 		lineItems: (r?.lineItems ?? []).map((li) => ({
+			rowId: crypto.randomUUID(),
 			description: li.description,
 			quantity: li.quantity === null ? "" : String(li.quantity),
 			amount: str(li.amount),

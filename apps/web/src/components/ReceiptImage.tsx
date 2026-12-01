@@ -10,7 +10,6 @@ type Props = {
 	onPick: (name: GroundedField) => void;
 };
 
-/** Boxes are fractions of the image, so a 0..1 viewBox needs no pixel math. */
 export function ReceiptImage({
 	src,
 	alt,

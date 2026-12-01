@@ -49,7 +49,6 @@ export function compareDeterministic(
 	};
 }
 
-// Descriptions are judged separately, so this covers only what code can decide.
 export function lineItemShapeMatches(
 	expected: Receipt,
 	actual: Receipt,

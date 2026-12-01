@@ -61,12 +61,6 @@ function isSupportedMime(mime: string): mime is ImageMimeType {
 	return (SUPPORTED_MIME_TYPES as readonly string[]).includes(mime);
 }
 
-/**
- * Runs one extraction as a state machine over run.status. Terminal runs are a
- * no-op, so a redelivered job never repeats work or clobbers a result.
- * Non-final failures leave the run `running` and rethrow so pg-boss retries;
- * only the final attempt marks it `failed`.
- */
 export async function processExtract(
 	deps: Deps,
 	runId: string,

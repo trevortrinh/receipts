@@ -183,8 +183,8 @@ export function DocumentsPage() {
 	const rows = (data ?? NO_ROWS).filter((d) => matches(d, filter));
 
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: drop target only; the Upload button is the keyboard path
 		<section
+			aria-label="Documents. Drop receipt images anywhere here to upload."
 			className={cn(
 				"-m-3 space-y-6 rounded-lg border border-transparent p-3",
 				over && "border-primary border-dashed bg-accent/40",

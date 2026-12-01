@@ -41,7 +41,6 @@ function iso(year: number, month: number, day: number): string | null {
 	return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-// Numeric dates are read month first, as on US receipts, unless that is impossible.
 export function datesInText(text: string): string[] {
 	const found: string[] = [];
 	const push = (d: string | null) => {
