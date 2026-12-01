@@ -1,13 +1,27 @@
-import type { ReportDto, ReportRowDto } from "@receipts/schemas";
-import { isNull, sql } from "drizzle-orm";
+import type {
+	ReportCurrencyDto,
+	ReportDto,
+	ReportRowDto,
+	RunStatus,
+} from "@receipts/schemas";
+import { and, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/client";
-import { receipts } from "./db/schema";
+import { extractionRuns, receipts } from "./db/schema";
+import { inYear, receiptYears } from "./years";
 
 const cents = (money: string) => Math.round(Number(money) * 100);
 const money = (c: number) => (c / 100).toFixed(2);
 
+// Qualified by hand: drizzle drops table names inside selected fields, which
+// would turn the correlation into "documentId" = "documentId".
+const latestRunStatus = sql<RunStatus>`(
+	select ${extractionRuns.status} from ${extractionRuns}
+	where ${extractionRuns.documentId} = ${receipts}.${sql.identifier(receipts.documentId.name)}
+	order by ${extractionRuns.queuedAt} desc limit 1
+)`;
+
 export async function buildReport(db: Db, year: number): Promise<ReportDto> {
-	const [rows, [undated]] = await Promise.all([
+	const [rows, waiting, [undated], years] = await Promise.all([
 		db
 			.select({
 				currency: receipts.currency,
@@ -18,13 +32,20 @@ export async function buildReport(db: Db, year: number): Promise<ReportDto> {
 				undecidedCount: sql<number>`(count(*) filter (where ${receipts.deductiblePct} is null))::int`,
 			})
 			.from(receipts)
-			.where(sql`extract(year from ${receipts.purchasedOn}) = ${year}`)
+			.where(and(inYear(year), isNotNull(receipts.reviewedAt)))
 			.groupBy(receipts.currency, receipts.category)
 			.orderBy(sql`${receipts.currency} nulls last`, receipts.category),
+		db
+			.select({ status: latestRunStatus, count: sql<number>`count(*)::int` })
+			.from(receipts)
+			.where(and(inYear(year), isNull(receipts.reviewedAt)))
+			.groupBy(sql`1`)
+			.orderBy(sql`2 desc`, sql`1`),
 		db
 			.select({ count: sql<number>`count(*)::int` })
 			.from(receipts)
 			.where(isNull(receipts.purchasedOn)),
+		receiptYears(db),
 	]);
 
 	const byCurrency = new Map<string | null, ReportRowDto[]>();
@@ -33,10 +54,22 @@ export async function buildReport(db: Db, year: number): Promise<ReportDto> {
 		group.push({ category: category ?? "uncategorized", ...r });
 		byCurrency.set(currency, group);
 	}
-	const currencies = [...byCurrency].map(([currency, group]) => ({
-		currency,
-		rows: group,
-		totalWriteOff: money(group.reduce((sum, r) => sum + cents(r.writeOff), 0)),
-	}));
-	return { year, currencies, undatedCount: undated?.count ?? 0 };
+	const sum = (group: ReportRowDto[], key: "total" | "writeOff") =>
+		money(group.reduce((c, r) => c + cents(r[key]), 0));
+	const currencies = [...byCurrency].map(
+		([currency, group]): ReportCurrencyDto => ({
+			currency,
+			rows: group,
+			count: group.reduce((n, r) => n + r.count, 0),
+			total: sum(group, "total"),
+			totalWriteOff: sum(group, "writeOff"),
+		}),
+	);
+	return {
+		year,
+		currencies,
+		waiting,
+		undatedCount: undated?.count ?? 0,
+		years,
+	};
 }

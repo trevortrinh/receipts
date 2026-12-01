@@ -2,13 +2,15 @@ import {
 	createRootRoute,
 	createRoute,
 	createRouter,
+	HeadContent,
 	Link,
 	Outlet,
 	useRouterState,
 } from "@tanstack/react-router";
-import { m } from "motion/react";
+import { useLayoutEffect, useRef } from "react";
 import { Logo } from "./components/Logo";
 import { APP_NAME, REPO_URL } from "./lib/brand";
+import { DISPLAY_STATUS_LABELS, type DisplayStatus } from "./lib/format";
 import { Toaster } from "./lib/toast";
 import { DocumentsPage } from "./routes/documents";
 import { InsightsPage } from "./routes/insights";
@@ -30,19 +32,65 @@ const NAV = [
 	},
 ] as const;
 
+/** Horizontal padding of a nav link (px-2.5), which the underline is inset by. */
+const NAV_INSET_PX = 10;
+
+const pageTitle = (page?: string) => ({
+	meta: [{ title: page ? `${page} · ${APP_NAME}` : APP_NAME }],
+});
+
 function Header() {
 	const path = useRouterState({ select: (s) => s.location.pathname });
+	const activeIndex = NAV.findIndex((n) => n.owns(path));
+	const nav = useRef<HTMLElement>(null);
+	const bar = useRef<HTMLSpanElement>(null);
+	const placed = useRef(false);
+
+	// The underline is one element moved by transform, so the slide runs on the
+	// compositor while the next page mounts.
+	useLayoutEffect(() => {
+		const el = bar.current;
+		const container = nav.current;
+		if (!el || !container) return;
+		const place = () => {
+			const link = container.querySelectorAll<HTMLElement>("a")[activeIndex];
+			if (!link) {
+				el.style.opacity = "0";
+				placed.current = false;
+				return;
+			}
+			const first = !placed.current;
+			if (first) el.style.transition = "none";
+			el.style.opacity = "1";
+			el.style.transform = `translateX(${link.offsetLeft + NAV_INSET_PX}px) scaleX(${link.offsetWidth - NAV_INSET_PX * 2})`;
+			if (first) {
+				el.getBoundingClientRect();
+				el.style.transition = "";
+				placed.current = true;
+			}
+		};
+		place();
+		const observer = new ResizeObserver(place);
+		observer.observe(container);
+		return () => observer.disconnect();
+	}, [activeIndex]);
+
 	return (
-		<header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md backdrop-saturate-150 [@media(prefers-reduced-transparency:reduce)]:bg-background">
-			<div className="mx-auto flex h-[calc(var(--header-height)-1px)] max-w-6xl items-center gap-8 px-6">
+		<header className="sticky top-0 z-40 border-b bg-background/80 px-(--page-gutter) backdrop-blur-md backdrop-saturate-150 [@media(prefers-reduced-transparency:reduce)]:bg-background">
+			<div className="mx-auto flex h-[calc(var(--header-height)-1px)] max-w-(--page-width) items-center gap-4 sm:gap-8">
 				<Link
 					to="/"
+					aria-label={`${APP_NAME} home`}
 					className="flex shrink-0 items-center gap-2 rounded-md text-[15px] font-semibold tracking-tight transition-[opacity,transform] duration-(--duration-fast) ease-out hover:opacity-75 active:scale-[0.97]"
 				>
 					<Logo fold />
-					{APP_NAME}
+					<span className="max-sm:sr-only">{APP_NAME}</span>
 				</Link>
-				<nav aria-label="Main" className="flex items-center gap-1">
+				<nav
+					ref={nav}
+					aria-label="Main"
+					className="relative flex items-center gap-1"
+				>
 					{NAV.map(({ to, label, owns }) => {
 						const active = owns(path);
 						return (
@@ -50,22 +98,21 @@ function Header() {
 								key={to}
 								to={to}
 								activeOptions={{ exact: true }}
+								aria-current={active ? "page" : undefined}
 								data-active={active || undefined}
 								className="group/nav relative flex h-[30px] items-center rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-[color,background-color] duration-(--duration-fast) ease-out hover:bg-foreground/[0.04] hover:text-foreground data-active:text-foreground"
 							>
 								<span className="transition-transform duration-(--duration-fast) ease-out group-active/nav:scale-[0.97]">
 									{label}
 								</span>
-								{active && (
-									<m.span
-										layoutId="nav-indicator"
-										aria-hidden
-										className="absolute inset-x-2.5 -bottom-[14px] h-0.5 bg-foreground"
-									/>
-								)}
 							</Link>
 						);
 					})}
+					<span
+						ref={bar}
+						aria-hidden
+						className="pointer-events-none absolute -bottom-[14px] left-0 h-0.5 w-px origin-left bg-foreground opacity-0 transition-transform duration-(--duration-base) ease-out motion-reduce:transition-none"
+					/>
 				</nav>
 			</div>
 		</header>
@@ -75,12 +122,15 @@ function Header() {
 function Shell() {
 	return (
 		<div className="flex min-h-svh flex-col">
+			<HeadContent />
 			<Header />
-			<main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
-				<Outlet />
+			<main className="w-full flex-1 px-(--page-gutter) pt-10 pb-14">
+				<div className="mx-auto max-w-(--page-width)">
+					<Outlet />
+				</div>
 			</main>
-			<footer className="border-t">
-				<div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-6 text-xs text-faint">
+			<footer className="border-t px-(--page-gutter)">
+				<div className="mx-auto flex h-12 max-w-(--page-width) items-center justify-between text-xs text-faint">
 					<span>
 						{APP_NAME} &copy; {new Date().getFullYear()}
 					</span>
@@ -99,30 +149,45 @@ function Shell() {
 	);
 }
 
-const rootRoute = createRootRoute({ component: Shell });
+const rootRoute = createRootRoute({
+	component: Shell,
+	head: () => pageTitle(),
+});
 
-const documentsRoute = createRoute({
+const isDisplayStatus = (v: unknown): v is DisplayStatus =>
+	typeof v === "string" && v in DISPLAY_STATUS_LABELS;
+
+/** `?filter=` picks a status chip on the list, so other pages can link to it. */
+export type DocumentsSearch = { filter?: DisplayStatus };
+
+export const documentsRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
 	component: DocumentsPage,
+	validateSearch: (search: Record<string, unknown>): DocumentsSearch =>
+		isDisplayStatus(search.filter) ? { filter: search.filter } : {},
+	head: () => pageTitle(),
 });
 
 export const reviewRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/documents/$id",
 	component: ReviewPage,
+	head: () => pageTitle("Receipt"),
 });
 
 const reportRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/report",
 	component: ReportPage,
+	head: () => pageTitle("Write-offs"),
 });
 
 const insightsRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/insights",
 	component: InsightsPage,
+	head: () => pageTitle("Insights"),
 });
 
 const routeTree = rootRoute.addChildren([

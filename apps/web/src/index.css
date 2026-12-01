@@ -33,6 +33,9 @@
 	--radius: 8px;
 	/* The sticky app header, hairline included. Bars that stick below it start here. */
 	--header-height: 57px;
+	/* Header, page and footer share one column. */
+	--page-width: 1200px;
+	--page-gutter: clamp(16px, 4vw, 40px);
 }
 
 @theme inline {
@@ -64,6 +67,29 @@
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
 	--radius-xl: var(--radius);
+}
+
+/* Type scale. A list page title is 34px, a detail page title 30px, a headline figure 56px. */
+@utility type-page-title {
+	font-size: 34px;
+	line-height: 1.1;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+}
+@utility type-detail-title {
+	font-size: 30px;
+	line-height: 1.15;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+}
+@utility type-hero-number {
+	font-size: clamp(40px, 11vw, 56px);
+	line-height: 1;
+	font-weight: 600;
+	letter-spacing: -0.03em;
+	font-variant-numeric: tabular-nums;
 }
 
 /* Motion tokens. CSS reads them directly and lib/motion.tsx reads them for Motion. */
@@ -296,6 +322,16 @@
 	}
 	.logo-fold .fold {
 		animation: none;
+	}
+	[data-slot="dialog-content"],
+	[data-slot="dropdown-menu-content"],
+	[data-slot="select-content"] {
+		--tw-enter-scale: 1;
+		--tw-exit-scale: 1;
+		--tw-enter-translate-x: 0;
+		--tw-enter-translate-y: 0;
+		--tw-exit-translate-x: 0;
+		--tw-exit-translate-y: 0;
 	}
 }
 

@@ -17,6 +17,7 @@ const item = (
 ) => ({ description, quantity: null, amount, kind });
 
 let seq = 0;
+/** Approved unless the values say otherwise. */
 async function addReceipt(
 	values: Omit<typeof receipts.$inferInsert, "documentId">,
 ) {
@@ -30,9 +31,11 @@ async function addReceipt(
 			sizeBytes: 1,
 		})
 		.returning();
-	await h.db
-		.insert(receipts)
-		.values({ documentId: (doc as { id: string }).id, ...values });
+	await h.db.insert(receipts).values({
+		documentId: (doc as { id: string }).id,
+		reviewedAt: new Date(),
+		...values,
+	});
 }
 
 async function insights(year: number) {
@@ -98,6 +101,8 @@ test("groups by currency, kind and normalized item name for the year", async () 
 	expect(usd?.receiptCount).toBe(2);
 	expect(usd?.itemCount).toBe(6);
 	expect(usd?.spend).toBe("35.00");
+	expect(usd?.itemSpend).toBe("20.50");
+	expect(usd?.itemizedReceiptCount).toBe(2);
 	expect(usd?.byKind).toEqual([
 		{ kind: "coffee_tea", itemCount: 3, spend: "13.50" },
 		{ kind: "dessert_bakery", itemCount: 1, spend: "4.00" },
@@ -165,7 +170,48 @@ test("receipts with no currency stay in their own block, last", async () => {
 	expect(currencies.at(-1)).toBeNull();
 });
 
+test("counts approved receipts only, so the receipt total and merchants agree", async () => {
+	await addReceipt({
+		merchant: "Hardware Co",
+		currency: "AUD",
+		purchasedOn: "2022-02-01",
+		total: "50.00",
+		lineItems: [item("Screws", "20.00", "other")],
+	});
+	await addReceipt({
+		merchant: "Fuel Stop",
+		currency: "AUD",
+		purchasedOn: "2022-02-02",
+		total: "30.00",
+		lineItems: [],
+	});
+	await addReceipt({
+		merchant: "Hardware Co",
+		currency: "AUD",
+		purchasedOn: "2022-02-03",
+		total: "999.00",
+		lineItems: [item("Drill", "999.00", "other")],
+		reviewedAt: null,
+	});
+
+	const [aud] = (await insights(2022)).currencies;
+	expect(aud?.receiptCount).toBe(2);
+	expect(aud?.spend).toBe("80.00");
+	expect(aud?.itemSpend).toBe("20.00");
+	expect(aud?.itemizedReceiptCount).toBe(1);
+	expect(aud?.byKind).toEqual([
+		{ kind: "other", itemCount: 1, spend: "20.00" },
+	]);
+	const merchantCents = (aud?.topMerchants ?? []).reduce(
+		(c, m) => c + Math.round(Number(m.spend) * 100),
+		0,
+	);
+	expect(merchantCents).toBe(8000);
+});
+
 test("an empty year returns no currency blocks and a bad year is rejected", async () => {
-	expect((await insights(2001)).currencies).toEqual([]);
+	const empty = await insights(2001);
+	expect(empty.currencies).toEqual([]);
+	expect(empty.years).toEqual([2026, 2025, 2022]);
 	expect((await h.app.request("/api/insights?year=abc")).status).toBe(400);
 });

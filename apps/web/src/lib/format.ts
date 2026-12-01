@@ -98,6 +98,19 @@ export function formatMoney(amount: string | null, currency = "USD"): string {
 	}
 }
 
+/** Money in a currency, or a plain two-decimal amount when the currency was not read. */
+export function formatAmount(amount: string | number, currency: string | null) {
+	const value = typeof amount === "number" ? amount.toFixed(2) : amount;
+	if (currency) return formatMoney(value, currency);
+	return Number(value).toLocaleString("en-US", {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	});
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) =>
+	`${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
 export function formatDate(iso: string | null): string {
 	if (!iso) return "";
 	const d = new Date(`${iso.slice(0, 10)}T00:00:00`);

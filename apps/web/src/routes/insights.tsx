@@ -1,24 +1,16 @@
 import type { InsightsCurrencyDto, InsightsDto } from "@receipts/schemas";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { m } from "motion/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { GrowingChart } from "@/components/MotionIcons";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Stale, THIS_YEAR, YearSelect } from "@/components/YearReport";
 import { api } from "@/lib/api";
-import { formatMoney, ITEM_KIND_LABELS } from "@/lib/format";
+import { formatAmount, ITEM_KIND_LABELS, plural } from "@/lib/format";
+import { AnimatedNumber } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-
-const THIS_YEAR = new Date().getFullYear();
-const YEARS = Array.from({ length: 6 }, (_, i) => THIS_YEAR - i);
 
 type Row = {
 	key: string;
@@ -27,17 +19,6 @@ type Row = {
 	spend: number;
 	amount: string;
 };
-
-function money(amount: string, currency: string | null) {
-	if (currency) return formatMoney(amount, currency);
-	return Number(amount).toLocaleString("en-US", {
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
-	});
-}
-
-const plural = (n: number, one: string, many = `${one}s`) =>
-	`${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 function BarList({
 	rows,
@@ -49,6 +30,12 @@ function BarList({
 	capitalize?: boolean;
 }) {
 	const max = Math.max(...rows.map((r) => r.spend), 0.01);
+	// The stagger plays on the first view only. Later changes (a year, By count)
+	// resize the bars in place, and a new row grows without waiting its turn.
+	const entered = useRef(false);
+	useEffect(() => {
+		entered.current = true;
+	}, []);
 	return (
 		<ul className="space-y-3">
 			{rows.map((r, i) => (
@@ -68,12 +55,14 @@ function BarList({
 							initial={{ scaleX: 0 }}
 							animate={{
 								scaleX: Math.max(r.spend / max, 0.01),
-								transition: { delay: Math.min(i, 8) * 0.03 },
+								transition: entered.current
+									? undefined
+									: { delay: Math.min(i, 8) * 0.03 },
 							}}
 						/>
 					</div>
 					<span className="text-right font-medium tabular-nums">
-						{money(r.amount, currency)}
+						{formatAmount(r.amount, currency)}
 					</span>
 				</li>
 			))}
@@ -134,25 +123,54 @@ function CurrencySection({
 		amount: mc.spend,
 	}));
 
+	const itemsCoverTotal = data.itemSpend === data.spend;
+
 	return (
-		<div className="space-y-10">
-			<div className="space-y-2">
+		<section
+			aria-label={showCurrency ? (currency ?? "Currency not read") : undefined}
+			className="space-y-10"
+		>
+			<div className="flex flex-col gap-2.5">
 				{showCurrency && (
-					<p className="text-sm font-medium text-muted-foreground">
+					<span className="text-sm font-medium text-muted-foreground">
 						{currency ?? "Currency not read"}
-					</p>
+					</span>
 				)}
-				<p className="text-6xl leading-none font-semibold tracking-tight tabular-nums">
-					{money(data.spend, currency)}
-				</p>
-				<p className="text-muted-foreground">
-					Spent across {plural(data.receiptCount, "receipt")} and{" "}
-					{plural(data.itemCount, "item")}.
-				</p>
+				<span className="type-hero-number">
+					<AnimatedNumber
+						value={Number(data.spend)}
+						format={(n) => formatAmount(n, currency)}
+					/>
+				</span>
+				<span className="text-muted-foreground">
+					Receipt totals from {plural(data.receiptCount, "approved receipt")}.
+				</span>
 			</div>
 
-			<Block title="What you bought">
-				<BarList rows={kinds} currency={currency} />
+			<Block
+				title="What you bought"
+				action={
+					<span className="text-right text-[13px] text-faint">
+						{itemsCoverTotal
+							? "From line items"
+							: `From line items: ${formatAmount(data.itemSpend, currency)} of ${formatAmount(data.spend, currency)}`}
+					</span>
+				}
+			>
+				{kinds.length > 0 ? (
+					<BarList rows={kinds} currency={currency} />
+				) : (
+					<p className="text-sm text-muted-foreground">
+						None of these receipts have line items yet.
+					</p>
+				)}
+				{kinds.length > 0 && data.itemizedReceiptCount < data.receiptCount && (
+					<p className="text-[13px] text-faint">
+						{data.receiptCount - data.itemizedReceiptCount === 1
+							? "1 receipt has no line items, so it isn't in these bars."
+							: `${plural(data.receiptCount - data.itemizedReceiptCount, "receipt")} have no line items, so they aren't in these bars.`}
+					</p>
+				)}
 			</Block>
 
 			<div className="grid gap-10 md:grid-cols-2">
@@ -178,9 +196,40 @@ function CurrencySection({
 				>
 					<BarList rows={items} currency={currency} capitalize />
 				</Block>
-				<Block title="Top merchants">
+				<Block
+					title="Top merchants"
+					action={
+						<span className="text-[13px] text-faint">Receipt totals</span>
+					}
+				>
 					<BarList rows={merchants} currency={currency} />
 				</Block>
+			</div>
+		</section>
+	);
+}
+
+function BlockSkeleton({ rows }: { rows: number }) {
+	return (
+		<div className="space-y-4">
+			<div className="flex h-[33px] items-center border-b pb-2">
+				<div className="shimmer h-4 w-32 rounded bg-muted" />
+			</div>
+			<div className="space-y-3">
+				{Array.from({ length: rows }, (_, i) => (
+					<div
+						// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+						key={i}
+						className="grid h-10 grid-cols-[minmax(0,11rem)_1fr_5.5rem] items-center gap-x-4 max-sm:grid-cols-[1fr_5.5rem]"
+					>
+						<div className="shimmer h-4 w-3/4 rounded bg-muted" />
+						<div
+							className="shimmer h-2 rounded-[2px] bg-muted max-sm:hidden"
+							style={{ width: `${90 - i * 16}%` }}
+						/>
+						<div className="shimmer ml-auto h-4 w-16 rounded bg-muted" />
+					</div>
+				))}
 			</div>
 		</div>
 	);
@@ -189,18 +238,15 @@ function CurrencySection({
 function Skeleton() {
 	return (
 		<div role="status" aria-label="Loading insights" className="space-y-10">
-			<div className="space-y-3">
-				<div className="shimmer h-14 w-64 rounded-lg bg-muted" />
-				<div className="shimmer h-4 w-72 rounded bg-muted" />
+			<div className="flex flex-col gap-2.5">
+				<div className="shimmer h-14 w-64 max-w-full rounded-lg bg-muted" />
+				<div className="shimmer h-[22px] w-72 max-w-full rounded bg-muted" />
 			</div>
-			{Array.from({ length: 5 }, (_, i) => (
-				<div
-					// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-					key={i}
-					className="shimmer h-5 rounded bg-muted"
-					style={{ width: `${90 - i * 12}%` }}
-				/>
-			))}
+			<BlockSkeleton rows={5} />
+			<div className="grid gap-10 md:grid-cols-2">
+				<BlockSkeleton rows={4} />
+				<BlockSkeleton rows={4} />
+			</div>
 		</div>
 	);
 }
@@ -208,18 +254,23 @@ function Skeleton() {
 function Body({ data }: { data: InsightsDto }) {
 	if (data.currencies.length === 0)
 		return (
-			<EmptyState
-				icon={<GrowingChart />}
-				title={`Nothing to show for ${data.year}`}
-				action={
-					<Link to="/" className={buttonVariants({ variant: "outline" })}>
-						Go to receipts
-					</Link>
-				}
-			>
-				What you buy shows up here once your {data.year} receipts have line
-				items.
-			</EmptyState>
+			<div className="border-t">
+				<EmptyState
+					icon={<GrowingChart />}
+					title={`Nothing to show for ${data.year}`}
+					action={
+						<Link
+							to="/"
+							className="text-sm font-medium text-highlight underline-offset-2 hover:underline"
+						>
+							Go to receipts
+						</Link>
+					}
+				>
+					What you buy shows up here once you approve receipts with a{" "}
+					{data.year} date.
+				</EmptyState>
+			</div>
 		);
 	return (
 		<div className="space-y-16">
@@ -236,34 +287,19 @@ function Body({ data }: { data: InsightsDto }) {
 
 export function InsightsPage() {
 	const [year, setYear] = useState(THIS_YEAR);
-	const { data, error, isPending } = useQuery({
+	const { data, error, isPending, isPlaceholderData } = useQuery({
 		queryKey: ["insights", year],
 		queryFn: () => api.insights(year),
+		placeholderData: keepPreviousData,
 	});
 
 	return (
-		<div className="max-w-3xl space-y-10">
-			<div className="flex items-start justify-between gap-4">
-				<div className="space-y-1">
-					<h1 className="text-3xl leading-tight font-semibold tracking-tight">
-						Insights
-					</h1>
-					<p className="text-muted-foreground">
-						What you buy, from line items.
-					</p>
-				</div>
-				<Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-					<SelectTrigger aria-label="Year" className="w-28">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						{YEARS.map((y) => (
-							<SelectItem key={y} value={String(y)}>
-								{y}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+		<div className="space-y-2.5">
+			<div className="flex flex-wrap items-center gap-3">
+				<h1 className="text-[15px] font-medium text-muted-foreground">
+					Insights for
+				</h1>
+				<YearSelect year={year} years={data?.years ?? []} onChange={setYear} />
 			</div>
 			{isPending && <Skeleton />}
 			{error && (
@@ -271,7 +307,11 @@ export function InsightsPage() {
 					Could not load insights: {error.message}
 				</p>
 			)}
-			{data && <Body data={data} />}
+			{data && (
+				<Stale stale={isPlaceholderData}>
+					<Body data={data} />
+				</Stale>
+			)}
 		</div>
 	);
 }

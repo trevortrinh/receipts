@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { ReportDto } from "@receipts/schemas";
-import { documents, receipts } from "../src/db/schema";
+import type { ReportDto, RunStatus } from "@receipts/schemas";
+import { documents, extractionRuns, receipts } from "../src/db/schema";
 import { createTestHarness, type Harness } from "./helpers";
 
 let h: Harness;
@@ -9,9 +9,11 @@ beforeAll(async () => {
 });
 afterAll(() => h.close());
 
+/** Approved unless the values say otherwise, with one run in runStatus. */
 async function addReceipt(
 	n: number,
 	values: Omit<typeof receipts.$inferInsert, "documentId">,
+	runStatus: RunStatus = "succeeded",
 ) {
 	const [doc] = await h.db
 		.insert(documents)
@@ -22,9 +24,23 @@ async function addReceipt(
 			sizeBytes: 1,
 		})
 		.returning();
+	const documentId = (doc as { id: string }).id;
+	await h.db.insert(extractionRuns).values({
+		documentId,
+		model: "fake",
+		effort: "low",
+		promptVersion: "test",
+		status: runStatus,
+	});
 	await h.db
 		.insert(receipts)
-		.values({ documentId: (doc as { id: string }).id, ...values });
+		.values({ documentId, reviewedAt: new Date(), ...values });
+}
+
+async function report(year: number) {
+	const res = await h.app.request(`/api/report?year=${year}`);
+	expect(res.status).toBe(200);
+	return (await res.json()) as ReportDto;
 }
 
 test("report groups by category with write-off math", async () => {
@@ -100,6 +116,8 @@ test("report groups by category with write-off math", async () => {
 			undecidedCount: 1,
 		},
 	]);
+	expect(usd?.count).toBe(5);
+	expect(usd?.total).toBe("168.43");
 	expect(usd?.totalWriteOff).toBe("86.66");
 
 	expect((await h.app.request("/api/report?year=abc")).status).toBe(400);
@@ -143,6 +161,8 @@ test("report totals each currency separately", async () => {
 						undecidedCount: 0,
 					},
 				],
+				count: 1,
+				total: "100.00",
 				totalWriteOff: "50.00",
 			},
 			{
@@ -156,6 +176,8 @@ test("report totals each currency separately", async () => {
 						undecidedCount: 0,
 					},
 				],
+				count: 1,
+				total: "100.00",
 				totalWriteOff: "100.00",
 			},
 			{
@@ -169,10 +191,14 @@ test("report totals each currency separately", async () => {
 						undecidedCount: 0,
 					},
 				],
+				count: 1,
+				total: "5.00",
 				totalWriteOff: "5.00",
 			},
 		],
+		waiting: [],
 		undatedCount: 0,
+		years: [2026, 2025, 2024],
 	});
 });
 
@@ -193,11 +219,87 @@ test("report counts receipts with no date, which no year includes", async () => 
 	});
 
 	for (const year of [2024, 2026, 2031]) {
-		const report = (await (
-			await h.app.request(`/api/report?year=${year}`)
-		).json()) as ReportDto;
-		expect(report.undatedCount).toBe(2);
+		expect((await report(year)).undatedCount).toBe(2);
 	}
+});
+
+test("report counts approved receipts only and lists the rest as waiting", async () => {
+	await addReceipt(30, {
+		currency: "USD",
+		category: "meals",
+		purchasedOn: "2023-03-01",
+		total: "100.00",
+		deductiblePct: 50,
+	});
+	await addReceipt(31, {
+		currency: "USD",
+		category: "meals",
+		purchasedOn: "2023-03-02",
+		total: "121.03",
+		deductiblePct: 100,
+		reviewedAt: null,
+	});
+	await addReceipt(32, {
+		currency: "USD",
+		category: "travel",
+		purchasedOn: "2023-04-01",
+		total: "80.00",
+		deductiblePct: 100,
+		reviewedAt: null,
+	});
+	await addReceipt(
+		33,
+		{
+			currency: "USD",
+			category: "meals",
+			purchasedOn: "2023-05-01",
+			total: "7.00",
+			deductiblePct: null,
+			reviewedAt: null,
+		},
+		"needs_review",
+	);
+	await addReceipt(34, {
+		currency: "USD",
+		category: "meals",
+		purchasedOn: "2023-06-01",
+		total: "12.00",
+		deductiblePct: null,
+	});
+
+	const body = await report(2023);
+	expect(body.currencies).toEqual([
+		{
+			currency: "USD",
+			rows: [
+				{
+					category: "meals",
+					count: 2,
+					total: "112.00",
+					writeOff: "50.00",
+					undecidedCount: 1,
+				},
+			],
+			count: 2,
+			total: "112.00",
+			totalWriteOff: "50.00",
+		},
+	]);
+	expect(body.waiting).toEqual([
+		{ status: "succeeded", count: 2 },
+		{ status: "needs_review", count: 1 },
+	]);
+});
+
+test("report years list every year with a dated receipt, newest first", async () => {
+	await addReceipt(40, {
+		currency: "USD",
+		category: "other",
+		purchasedOn: "2019-01-01",
+		total: "1.00",
+		reviewedAt: null,
+	});
+	expect((await report(2031)).years).toEqual([2026, 2025, 2024, 2023, 2019]);
 });
 
 test("patch validation rejects bad input", async () => {
