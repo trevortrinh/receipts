@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import type { UploadResponse } from "@receipts/schemas";
+import type { RunStatus, UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { documents, extractionRuns } from "../src/db/schema";
 import { extractConfigOf } from "../src/deps";
@@ -7,6 +7,7 @@ import {
 	EXTRACT_QUEUE,
 	requeueQueuedRuns,
 	sendExtractJob,
+	startWorker,
 } from "../src/worker";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
@@ -65,35 +66,60 @@ test("reruns converge on one queued job per run", async () => {
 	);
 });
 
-test("worker start re-enqueues queued runs that have no job", async () => {
+async function strandedRun(sha256: string, status: RunStatus = "queued") {
+	await h.deps.storage.put(sha256, new Uint8Array([1]), "image/png");
+	const [doc] = await h.db
+		.insert(documents)
+		.values({ sha256, filename: "r.png", mimeType: "image/png", sizeBytes: 1 })
+		.returning();
+	const [run] = await h.db
+		.insert(extractionRuns)
+		.values({
+			documentId: (doc as { id: string }).id,
+			...extractConfigOf(h.deps.config),
+			status,
+		})
+		.returning();
+	return (run as { id: string }).id;
+}
+
+async function settledStatus(runId: string) {
+	const deadline = Date.now() + 4000;
+	for (;;) {
+		const [run] = await h.db
+			.select({ status: extractionRuns.status })
+			.from(extractionRuns)
+			.where(eq(extractionRuns.id, runId));
+		const status = run?.status;
+		const active = status === "queued" || status === "running";
+		if (!active || Date.now() > deadline) return status;
+		await Bun.sleep(25);
+	}
+}
+
+test("requeueing queued runs sends one job for each run that has none", async () => {
 	const res = await upload(h, pngBlob("has-job"));
 	const { document } = (await res.json()) as UploadResponse;
 	const [withJob] = await h.db
 		.select()
 		.from(extractionRuns)
 		.where(eq(extractionRuns.documentId, document.id));
-
-	const [orphanDoc] = await h.db
-		.insert(documents)
-		.values({
-			sha256: "stranded",
-			filename: "r.png",
-			mimeType: "image/png",
-			sizeBytes: 1,
-		})
-		.returning();
-	const [stranded] = await h.db
-		.insert(extractionRuns)
-		.values({
-			documentId: (orphanDoc as { id: string }).id,
-			...extractConfigOf(h.deps.config),
-		})
-		.returning();
+	const stranded = await strandedRun("stranded");
 
 	await requeueQueuedRuns(h.deps);
 	await requeueQueuedRuns(h.deps);
 
 	expect((await h.queuedRunIds()).sort()).toEqual(
-		[withJob?.id as string, stranded?.id as string].sort(),
+		[withJob?.id as string, stranded].sort(),
 	);
+});
+
+test("worker start extracts a queued run that has no job", async () => {
+	const stranded = await strandedRun("stranded-at-start");
+	try {
+		await startWorker(h.boss, h.deps);
+		expect(await settledStatus(stranded)).toBe("succeeded");
+	} finally {
+		await h.close();
+	}
 });
