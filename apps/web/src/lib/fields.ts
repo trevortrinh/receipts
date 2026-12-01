@@ -119,8 +119,8 @@ export function toFormValues(r: ReceiptDto | null): FormValues {
 			r?.deductiblePct === null || r?.deductiblePct === undefined
 				? ""
 				: String(r.deductiblePct),
-		lineItems: (r?.lineItems ?? []).map((li) => ({
-			rowId: crypto.randomUUID(),
+		lineItems: (r?.lineItems ?? []).map((li, i) => ({
+			rowId: `saved-${i}`,
 			description: li.description,
 			quantity: li.quantity === null ? "" : String(li.quantity),
 			amount: str(li.amount),

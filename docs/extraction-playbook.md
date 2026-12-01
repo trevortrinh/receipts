@@ -120,6 +120,11 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 - **Retries that mark the run failed become no-ops.** If a worker sets `failed` on every error, the next pg-boss retry finds a terminal run and skips it. Keep the run `running` until the final attempt.
 - **Model output can hold values the column types reject,** such as an impossible date. Clean values before they reach `numeric` and `date` columns, and store null instead.
 
+### Web
+
+- **Random ids in form defaults cause an infinite render loop.** TanStack Form treats new `defaultValues` as a change, so `crypto.randomUUID()` inside the function that builds them re-renders forever. Derive ids for saved rows from their position, and use random ids only for rows the user adds.
+- **A worker told to use another port changed `vite.config.ts`.** Tell workers to pass ports on the command line, and check config diffs when merging.
+
 ### Privacy
 
 - **Phone photos carry GPS coordinates** of where they were taken. Keep real samples in a gitignored folder, and strip EXIF before committing any.

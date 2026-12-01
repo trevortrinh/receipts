@@ -35,7 +35,7 @@ export function ReportPage() {
 			<div className="flex items-center justify-between gap-4">
 				<h1 className="text-3xl font-semibold tracking-tight">Write-offs</h1>
 				<Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-					<SelectTrigger aria-label="Year" className="w-28 rounded-full">
+					<SelectTrigger aria-label="Year" className="w-28">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>

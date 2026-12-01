@@ -58,9 +58,9 @@ export function ReceiptImage({
 								y={y0}
 								width={x1 - x0}
 								height={y1 - y0}
-								fill="var(--color-primary)"
+								fill="var(--color-highlight)"
 								fillOpacity={on ? 0.3 : 0.1}
-								stroke="var(--color-primary)"
+								stroke="var(--color-highlight)"
 								strokeOpacity={active && !on ? 0.4 : 1}
 								strokeWidth={on ? 2.5 : 1.5}
 								vectorEffect="non-scaling-stroke"
