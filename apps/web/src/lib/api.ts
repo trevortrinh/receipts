@@ -45,6 +45,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 			readableError(res.status, body || res.statusText),
 		);
 	}
+	if (res.status === 204) return undefined as T;
 	return res.json() as Promise<T>;
 }
 
@@ -66,6 +67,9 @@ export const api = {
 			body: form,
 		});
 	},
+	fileUrl: (id: string) => `${PREFIX}/documents/${encodeURIComponent(id)}/file`,
+	deleteDocument: (id: string) =>
+		request<void>(`/documents/${encodeURIComponent(id)}`, { method: "DELETE" }),
 	rerun: (id: string) =>
 		request<RunDto>(`/documents/${encodeURIComponent(id)}/rerun`, {
 			method: "POST",

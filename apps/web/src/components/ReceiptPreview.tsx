@@ -1,0 +1,272 @@
+import type { CheckName, DocumentSummaryDto } from "@receipts/schemas";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Ellipsis, TriangleAlert, X } from "lucide-react";
+import { useState } from "react";
+import { CategoryIcon } from "@/components/CategoryIcon";
+import { DeleteReceiptDialog } from "@/components/DeleteReceiptDialog";
+import { DrawnCheck, ReadingIcon } from "@/components/MotionIcons";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { api } from "@/lib/api";
+import {
+	categoryLabel,
+	centsToString,
+	formatAmount,
+	formatDate,
+	formatMoney,
+	isActive,
+	writeOffCents,
+} from "@/lib/format";
+import { type QueueSearch, statusOf } from "@/lib/queue";
+import { toast } from "@/lib/toast";
+
+const CHECK_REASONS: Record<CheckName, string> = {
+	line_items_match_subtotal:
+		"The items don't add up to the subtotal. One line was probably misread.",
+	subtotal_tax_tip_match_total:
+		"Subtotal, tax and tip don't add up to the total.",
+	tip_shown_but_missing: "The receipt shows a tip, but none was read.",
+	total_present: "No total was read.",
+	date_present: "No date was read.",
+};
+
+export const amountOf = (d: DocumentSummaryDto) =>
+	d.receipt?.total ? formatAmount(d.receipt.total, d.receipt.currency) : "";
+
+/** The selected receipt beside the list: its photo, what was read, and the next step. */
+export function ReceiptPreview({
+	doc,
+	title,
+	search,
+	onClose,
+	onDeleted,
+}: {
+	doc: DocumentSummaryDto;
+	title: string;
+	search: QueueSearch;
+	onClose: () => void;
+	onDeleted: () => void;
+}) {
+	const queryClient = useQueryClient();
+	const [deleting, setDeleting] = useState(false);
+	const [approvedHere, setApprovedHere] = useState<string | null>(null);
+	const status = statusOf(doc);
+	const detail = useQuery({
+		queryKey: ["document", doc.id],
+		queryFn: () => api.getDocument(doc.id),
+		refetchInterval: (q) =>
+			isActive(q.state.data?.latestRun?.status) ? 1500 : false,
+	});
+	const approve = useMutation({
+		mutationFn: () => api.patchReceipt(doc.id, { approve: true }),
+		onSuccess: () => {
+			setApprovedHere(doc.id);
+			queryClient.invalidateQueries({ queryKey: ["documents"] });
+			queryClient.invalidateQueries({ queryKey: ["document", doc.id] });
+			queryClient.invalidateQueries({ queryKey: ["report"] });
+			queryClient.invalidateQueries({ queryKey: ["insights"] });
+		},
+		onError: (e) => toast(`Could not approve: ${e.message}`, "error"),
+	});
+
+	const receipt = detail.data?.receipt;
+	const category = doc.receipt?.category ?? null;
+	const pct = receipt?.deductiblePct ?? null;
+	const writeOff = writeOffCents(doc.receipt?.total ?? null, pct);
+	const currency = doc.receipt?.currency ?? "USD";
+	const failedChecks = detail.data?.latestRun?.failedChecks ?? [];
+	const reason =
+		status === "needs_review"
+			? (failedChecks.map((c) => CHECK_REASONS[c])[0] ??
+				(category === null ? "No category yet." : null))
+			: status === "failed"
+				? "Reading this photo failed. Open it to try again."
+				: null;
+	const purchased = formatDate(doc.receipt?.purchasedOn ?? null);
+	const reviewLink = {
+		to: "/documents/$id",
+		params: { id: doc.id },
+		search,
+	} as const;
+
+	return (
+		<aside
+			aria-label="Receipt details"
+			className="flex min-w-0 flex-col gap-5 rounded-lg border bg-card p-5"
+		>
+			<div className="flex items-start justify-between gap-3">
+				<div className="flex min-w-0 flex-col gap-0.5">
+					<h2 className="text-[20px] leading-tight font-semibold [overflow-wrap:anywhere]">
+						{title}
+					</h2>
+					<span className="text-[14px] text-muted-foreground">
+						{purchased || `Uploaded ${formatDate(doc.createdAt.slice(0, 10))}`}
+					</span>
+				</div>
+				<div className="flex shrink-0 gap-1">
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button
+								variant="outline"
+								size="icon"
+								aria-label="More actions"
+								className="text-muted-foreground"
+							>
+								<Ellipsis strokeWidth={1.5} />
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="end">
+							<DropdownMenuItem asChild>
+								<Link {...reviewLink}>Open review</Link>
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								onSelect={() => setDeleting(true)}
+								className="text-destructive data-[highlighted]:bg-destructive-soft data-[highlighted]:text-destructive"
+							>
+								Delete receipt
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+					<Button
+						variant="outline"
+						size="icon"
+						aria-label="Close details"
+						onClick={onClose}
+						className="text-muted-foreground"
+					>
+						<X strokeWidth={1.5} />
+					</Button>
+				</div>
+			</div>
+
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<span className="text-[36px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+					{amountOf(doc) || <span className="text-faint">–</span>}
+				</span>
+				<StatusBadge
+					status={doc.status}
+					approved={Boolean(doc.receipt?.reviewedAt)}
+				/>
+			</div>
+
+			<Link
+				{...reviewLink}
+				aria-label={`Open ${title} for review`}
+				className="flex justify-center rounded-lg bg-muted p-5"
+			>
+				<span className="flex aspect-[3/4] max-h-[min(40vh,420px)] w-full items-center justify-center">
+					<img
+						key={doc.id}
+						src={api.fileUrl(doc.id)}
+						alt=""
+						decoding="async"
+						className="max-h-full max-w-full rounded-[2px] border bg-card object-contain shadow-xs"
+					/>
+				</span>
+			</Link>
+
+			{status === "processing" ? (
+				<p className="flex items-start gap-1.5 text-[14px] text-muted-foreground">
+					<ReadingIcon className="mt-[3px] size-4" />
+					<span>
+						Reading {doc.filename}. Fields show up here in a few seconds.
+					</span>
+				</p>
+			) : (
+				<dl className="m-0 grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2.5 text-[14px]">
+					<dt className="text-faint">Category</dt>
+					<dd className="flex items-center gap-1.5">
+						{category ? (
+							<>
+								<CategoryIcon category={category} />
+								{categoryLabel(category)}
+							</>
+						) : (
+							<span className="text-faint">Not set</span>
+						)}
+					</dd>
+					<dt className="text-faint">Deductible</dt>
+					<dd className="tabular-nums">
+						{detail.isPending ? (
+							<span className="shimmer inline-block h-3.5 w-10 rounded bg-muted align-middle" />
+						) : pct === null ? (
+							<span className="text-faint">Not set</span>
+						) : (
+							`${pct}%`
+						)}
+					</dd>
+					<dt className="text-faint">Write-off</dt>
+					<dd className="font-semibold tabular-nums">
+						{detail.isPending ? (
+							<span className="shimmer inline-block h-3.5 w-16 rounded bg-muted align-middle" />
+						) : writeOff === null ? (
+							<span className="font-normal text-faint">Not counted yet</span>
+						) : (
+							formatMoney(centsToString(writeOff), currency)
+						)}
+					</dd>
+				</dl>
+			)}
+
+			{reason && (
+				<div className="flex items-start gap-2.5 rounded-lg bg-warn-soft px-3.5 py-3 text-[14px] text-warn">
+					<TriangleAlert
+						aria-hidden
+						strokeWidth={1.5}
+						className="mt-[3px] size-4 shrink-0"
+					/>
+					<span>{reason}</span>
+				</div>
+			)}
+
+			{(status === "needs_review" || status === "failed") && (
+				<Button asChild className="h-10 w-full text-[15px]">
+					<Link {...reviewLink}>Review receipt</Link>
+				</Button>
+			)}
+			{status === "ready" && (
+				<div className="flex flex-col gap-2.5">
+					<Button
+						className="h-10 w-full text-[15px]"
+						disabled={approve.isPending}
+						onClick={() => approve.mutate()}
+					>
+						{approve.isPending ? "Approving..." : "Approve"}
+					</Button>
+					<Link {...reviewLink} className="self-center text-[14px]">
+						Open full review
+					</Link>
+				</div>
+			)}
+			{status === "approved" && (
+				<div className="flex flex-wrap items-center justify-between gap-3 text-[14px] text-muted-foreground">
+					<span className="inline-flex items-center gap-2">
+						<DrawnCheck
+							draw={approvedHere === doc.id}
+							className="text-accent-foreground"
+						/>
+						{approvedHere === doc.id
+							? "Approved just now"
+							: `Approved ${formatDate(doc.receipt?.reviewedAt ?? null)}`}
+					</span>
+					<Link {...reviewLink}>Open review</Link>
+				</div>
+			)}
+
+			<DeleteReceiptDialog
+				id={doc.id}
+				title={title}
+				open={deleting}
+				onOpenChange={setDeleting}
+				onDeleted={onDeleted}
+			/>
+		</aside>
+	);
+}
