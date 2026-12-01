@@ -303,7 +303,7 @@ export function DocumentsPage() {
 		>
 			{over && (
 				<div className="pointer-events-none absolute inset-0 z-10 flex min-h-80 rounded-lg bg-background/95 p-3">
-					<div className="pop-in flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-highlight bg-card text-center">
+					<div className="pop-in flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border-[1.5px] border-dashed border-highlight bg-card text-center">
 						<Viewfinder />
 						<p className="mt-2 font-semibold">Drop to upload</p>
 						<p className="text-sm text-muted-foreground">

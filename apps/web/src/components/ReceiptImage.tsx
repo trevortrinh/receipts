@@ -136,6 +136,7 @@ export function ReceiptImage({
 										strokeOpacity={on ? 1 : 0.3}
 										strokeWidth={on ? 2 : 1}
 										vectorEffect="non-scaling-stroke"
+										className="transition-[fill-opacity,stroke-opacity] duration-(--duration-fast) ease-out"
 									/>
 								</g>
 							);
@@ -177,6 +178,7 @@ export function ReceiptImage({
 										strokeOpacity={on ? 1 : 0.3}
 										strokeWidth={on ? 2 : 1}
 										vectorEffect="non-scaling-stroke"
+										className="transition-[fill-opacity,stroke-opacity] duration-(--duration-fast) ease-out"
 									/>
 								</g>
 							);
@@ -222,7 +224,7 @@ function ZoomButton({
 			disabled={disabled}
 			onClick={onClick}
 			onDoubleClick={(e) => e.stopPropagation()}
-			className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4"
+			className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground active:not-disabled:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4"
 		>
 			{children}
 		</button>

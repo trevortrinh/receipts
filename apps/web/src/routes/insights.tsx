@@ -62,9 +62,9 @@ function BarList({
 						</span>
 						<span className="block text-xs text-faint">{r.detail}</span>
 					</span>
-					<div className="h-2 overflow-hidden rounded-full bg-muted max-sm:order-last max-sm:col-span-2">
+					<div className="h-2 overflow-hidden rounded-[2px] bg-muted max-sm:order-last max-sm:col-span-2">
 						<m.div
-							className="h-full origin-left rounded-full bg-highlight"
+							className="h-full origin-left rounded-[2px] bg-highlight"
 							initial={{ scaleX: 0 }}
 							animate={{
 								scaleX: Math.max(r.spend / max, 0.01),

@@ -44,7 +44,7 @@ export function Toaster() {
 						initial={{ opacity: 0, y: 12 }}
 						animate={{ opacity: 1, y: 0 }}
 						exit={{ opacity: 0, y: 4 }}
-						className="pointer-events-auto max-w-md rounded-lg bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow-lg"
+						className="pointer-events-auto max-w-md rounded-md bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow-lg"
 					>
 						{t.message}
 					</m.div>

@@ -1,167 +1,106 @@
 // Logo geometry, shared by the header (components/Logo.tsx) and the icon
-// generator (scripts/og.ts). Each mark is drawn on a 24 grid (24px and up) and
-// again on a 16 grid on whole pixels for the favicon. To switch logos, change
-// LOGO_KEY in brand.ts and run `bun run --filter @receipts/web og`.
+// generator (scripts/og.ts). Each animal is drawn on a 24 grid (24px and up)
+// and again on a 16 grid on whole pixels for the favicon. To switch animals,
+// change LOGO_KEY in brand.ts and run `bun run --filter @receipts/web og`.
 
-type Attrs = Record<string, string | number>;
-export type Hole = readonly ["path" | "circle" | "rect", Attrs];
-/** A filled shape plus the holes cut out of it, so a dark tab shows through them. */
-type Layer = { d: string; holes: Hole[] };
 export type Grid = 16 | 24;
+/** Shade of a fold: 0 is the deepest, 1 the paper's own colour, 2 the lit side. */
+export type Tone = 0 | 1 | 2;
+/** One folded face of the paper: polygon points on the grid, and its shade. */
+export type Facet = readonly [points: string, tone: Tone];
+export type Mark = { name: string; facets: Record<Grid, readonly Facet[]> };
 
-export type Mark =
-	| { name: string; kind: "filled"; layers: Record<Grid, Layer[]> }
-	| {
-			name: string;
-			kind: "stroke";
-			strokeWidth: number;
-			paths: Record<Grid, string[]>;
-	  };
-
-const ink = { fill: "#000" };
-const waveStroke = {
-	stroke: "#000",
-	strokeWidth: 1.5,
-	fill: "none",
-	strokeLinecap: "round",
-	strokeLinejoin: "round",
-};
+/** Shades of the accent, darkest first. The dark set is for dark browser tabs. */
+export const TONES = {
+	light: ["#36239a", "#5038c8", "#8c7cf0"],
+	dark: ["#7a66e8", "#a08ff5", "#d2c9fc"],
+} as const;
 
 export const MARKS = {
-	roll: {
-		name: "Printer roll",
-		kind: "filled",
-		layers: {
+	fox: {
+		name: "Fox",
+		facets: {
 			24: [
-				{
-					d: "M6 2H18A4 4 0 0 1 18 10H6A4 4 0 0 1 6 2Z",
-					holes: [
-						[
-							"path",
-							{
-								d: "M18 2A4 4 0 0 0 18 10",
-								stroke: "#000",
-								strokeWidth: 1.25,
-								fill: "none",
-							},
-						],
-						["circle", { cx: 18, cy: 6, r: 1.25, ...ink }],
-					],
-				},
-				{
-					d: "M4 10.5H16V21L14 19.5L12 21L10 19.5L8 21L6 19.5L4 21Z",
-					holes: [
-						[
-							"path",
-							{
-								d: "M6.5 13.75c.8-1 1.6-1 2.3 0s1.5 1 2.3 0 1.5-1 2.4 0M6.5 17c.8-1 1.6-1 2.3 0s1.5 1 2.2 0",
-								...waveStroke,
-							},
-						],
-					],
-				},
+				["3,3 9,9 3,12", 0],
+				["21,3 21,12 15,9", 0],
+				["3,12 9,9 12,9 12,15", 1],
+				["12,9 15,9 21,12 12,15", 2],
+				["3,12 12,15 12,21", 2],
+				["21,12 12,21 12,15", 1],
 			],
 			16: [
-				{
-					d: "M3.5 1H12.5A3 3 0 0 1 12.5 7H3.5A3 3 0 0 1 3.5 1Z",
-					holes: [["rect", { x: 11, y: 3, width: 2, height: 2, ...ink }]],
-				},
-				{
-					d: "M3 7H11V15L9 13L7 15L5 13L3 15Z",
-					holes: [["rect", { x: 5, y: 9, width: 4, height: 2, ...ink }]],
-				},
+				["1,1 6,6 1,8", 0],
+				["15,1 15,8 10,6", 0],
+				["1,8 6,6 8,6 8,10", 1],
+				["8,6 10,6 15,8 8,10", 2],
+				["1,8 8,10 8,15", 2],
+				["15,8 8,15 8,10", 1],
 			],
 		},
 	},
-	spool: {
-		name: "Spool",
-		kind: "filled",
-		layers: {
+	crane: {
+		name: "Crane",
+		facets: {
 			24: [
-				{
-					d: "M7 2H20V21L18 19.5L16 21L14 19.5L12 21L10 19.5L8 21V12",
-					holes: [
-						["circle", { cx: 7, cy: 7, r: 6.5, ...ink }],
-						[
-							"path",
-							{
-								d: "M14.5 5.5c.7-.9 1.3-.9 1.9 0s1.3.9 1.9 0M10 14.5c.8-1 1.6-1 2.3 0s1.5 1 2.3 0 1.5-1 2.3 0M10 17.25c.8-1 1.6-1 2.3 0s1.5 1 2.2 0",
-								...waveStroke,
-							},
-						],
-					],
-				},
-				{
-					d: "M7 2A5 5 0 1 0 7 12A5 5 0 1 0 7 2Z",
-					holes: [["circle", { cx: 7, cy: 7, r: 1.75, ...ink }]],
-				},
+				["4,15 13,15 13,20", 1],
+				["13,15 20,15 13,20", 0],
+				["9,15 21,2 14,15", 2],
+				["14,15 21,2 18,15", 0],
+				["4,15 8,15 4,4", 1],
+				["4,4 6,5 1,9", 0],
+				["18,15 20,15 23,11", 1],
 			],
 			16: [
-				{
-					d: "M5 1H15V15L13 13L11 15L9 13L7 15L5 13Z",
-					holes: [
-						["circle", { cx: 5, cy: 5, r: 5.5, ...ink }],
-						["rect", { x: 8, y: 9, width: 5, height: 2, ...ink }],
-					],
-				},
-				{
-					d: "M5 1A4 4 0 1 0 5 9A4 4 0 1 0 5 1Z",
-					holes: [["rect", { x: 4, y: 4, width: 2, height: 2, ...ink }]],
-				},
+				["3,11 9,11 9,14", 1],
+				["9,11 14,11 9,14", 0],
+				["6,11 14,2 9,11", 2],
+				["9,11 14,2 12,11", 0],
+				["3,11 6,11 3,3", 1],
+				["3,3 4,4 1,6", 0],
+				["12,11 14,11 15,8", 1],
 			],
 		},
 	},
-	mono: {
-		name: "Monoline",
-		kind: "stroke",
-		strokeWidth: 1.5,
-		paths: {
+	swan: {
+		name: "Swan",
+		facets: {
 			24: [
-				"M6 2.75H18A3.25 3.25 0 0 1 18 9.25H6A3.25 3.25 0 0 1 6 2.75ZM18 2.75A3.25 3.25 0 0 0 18 9.25",
-				"M5 9.25V21L7 19.5L9 21L11 19.5L13 21L15 19.5L17 21V9.25M8 13.5c.8-1 1.6-1 2.3 0s1.5 1 2.3 0M8 16.75c.6-.8 1.2-.8 1.8 0",
+				["2,13 22,7 17,19 6,19", 1],
+				["9,13 22,7 15,17", 2],
+				["3,14 8,14 6,3", 0],
+				["6,3 2,6 7,6", 0],
 			],
 			16: [
-				"M3.5 1.75H12.5A2.25 2.25 0 0 1 12.5 6.25H3.5A2.25 2.25 0 0 1 3.5 1.75ZM3.75 6.25V14.25L5.5 13L7.25 14.25L9 13L10.75 14.25V6.25M6 9.25H8.5",
+				["1,10 15,6 11,14 4,14", 1],
+				["6,10 15,6 10,12", 2],
+				["2,10 5,10 4,3", 0],
+				["4,3 1,5 5,5", 0],
 			],
 		},
 	},
-} satisfies Record<string, Mark>;
+} as const satisfies Record<string, Mark>;
 
 export type LogoKey = keyof typeof MARKS;
 
-export const maskId = (uid: string, grid: Grid, i: number) =>
-	`${uid}-${grid}-${i}`;
-
-const kebab = (k: string) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-const attrString = (a: Attrs) =>
-	Object.entries(a)
-		.map(([k, v]) => `${kebab(k)}="${v}"`)
-		.join(" ");
-
-/** The mark as an SVG string, for scripts that cannot render React. */
+/**
+ * The mark as an SVG string, for scripts that cannot render React. Each shape
+ * carries a `t<tone>` class so a stylesheet can recolour it, as the favicon
+ * does for dark tabs.
+ */
 export function logoSvg(
 	key: LogoKey,
 	grid: Grid,
 	size: number,
-	{ color = "currentColor", uid = "logo", extra = "" } = {},
+	{ tones = TONES.light as readonly string[], extra = "" } = {},
 ) {
-	const mark: Mark = MARKS[key];
-	const open = `<svg width="${size}" height="${size}" viewBox="0 0 ${grid} ${grid}" ${extra}>`;
-	if (mark.kind === "stroke") {
-		return `${open}<g fill="none" stroke="${color}" stroke-width="${mark.strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${mark.paths[grid].map((d) => `<path d="${d}"/>`).join("")}</g></svg>`;
-	}
-	const layers = mark.layers[grid];
-	const defs = layers
+	const facets: readonly Facet[] = MARKS[key].facets[grid];
+	// The whole silhouette in the middle tone first, so antialiased seams
+	// between facets show paper colour instead of the background.
+	const under = facets.map(([p]) => `<polygon points="${p}"/>`).join("");
+	const over = facets
 		.map(
-			(l, i) =>
-				`<mask id="${maskId(uid, grid, i)}" maskUnits="userSpaceOnUse" x="0" y="0" width="${grid}" height="${grid}"><rect width="${grid}" height="${grid}" fill="#fff"/>${l.holes.map(([tag, a]) => `<${tag} ${attrString(a)}/>`).join("")}</mask>`,
+			([p, t]) => `<polygon class="t${t}" points="${p}" fill="${tones[t]}"/>`,
 		)
 		.join("");
-	const shapes = layers
-		.map(
-			(l, i) =>
-				`<path d="${l.d}" fill="${color}" mask="url(#${maskId(uid, grid, i)})"/>`,
-		)
-		.join("");
-	return `${open}<defs>${defs}</defs>${shapes}</svg>`;
+	return `<svg width="${size}" height="${size}" viewBox="0 0 ${grid} ${grid}" ${extra}><g class="t1" fill="${tones[1]}">${under}</g>${over}</svg>`;
 }
