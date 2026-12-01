@@ -99,6 +99,8 @@ const STOPWORDS = new Set([
 
 export function merchantTokens(text: string): string[] {
 	return text
+		.normalize("NFD")
+		.replace(/\p{M}/gu, "")
 		.toLowerCase()
 		.split(/[^a-z0-9]+/)
 		.filter((t) => t.length > 0 && !STOPWORDS.has(t));

@@ -174,6 +174,7 @@ function tokenMatches(token: string, lineTokens: string[]): boolean {
 }
 
 const MIN_MERCHANT_OVERLAP = 0.6;
+const MIN_RUN_TOGETHER_TOKEN = 4;
 
 const matchMerchant: Matcher = (value, lines) => {
 	const wanted = merchantTokens(value);
@@ -181,7 +182,13 @@ const matchMerchant: Matcher = (value, lines) => {
 	let best: { located: Located; overlap: number } | null = null;
 	for (const located of lines) {
 		const lineTokens = merchantTokens(located.line.text);
-		const hits = wanted.filter((t) => tokenMatches(t, lineTokens)).length;
+		// OCR often drops the space between words, as in "BLUE DOORCAFE".
+		const runTogether = lineTokens.join("");
+		const hits = wanted.filter(
+			(t) =>
+				tokenMatches(t, lineTokens) ||
+				(t.length >= MIN_RUN_TOGETHER_TOKEN && runTogether.includes(t)),
+		).length;
 		const overlap = hits / wanted.length;
 		// Strict > keeps the earliest line on ties; merchants print at the top.
 		if (overlap >= MIN_MERCHANT_OVERLAP && overlap > (best?.overlap ?? 0)) {

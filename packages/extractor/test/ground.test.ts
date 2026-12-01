@@ -131,6 +131,47 @@ describe("groundReceipt", () => {
 		expect(g.payment_last4).toBeNull();
 	});
 
+	test("matches a merchant whose words OCR ran together", () => {
+		const line = (text: string, y: number) => ({
+			text,
+			box: [0, y, 1, y + 0.05] as [number, number, number, number],
+			confidence: 0.9,
+		});
+		const g = groundReceipt(
+			{ ...receipt, merchant: "Gray Owl Bakery" },
+			{
+				...ocr,
+				pages: [
+					{
+						width: 600,
+						height: 900,
+						lines: [line("GRAY OWLBAKERY", 0), line("12 Elm Road", 0.1)],
+					},
+				],
+			},
+		);
+		expect(g.merchant?.matched_text).toBe("GRAY OWLBAKERY");
+	});
+
+	test("does not match a short merchant word buried inside another word", () => {
+		const g = groundReceipt(
+			{ ...receipt, merchant: "Ace Owl" },
+			{
+				...ocr,
+				pages: [
+					{
+						width: 600,
+						height: 900,
+						lines: [
+							{ text: "SPACEBOWLING", box: [0, 0, 1, 0.05], confidence: 0.9 },
+						],
+					},
+				],
+			},
+		);
+		expect(g.merchant).toBeNull();
+	});
+
 	test("tolerates a one-letter OCR error in the merchant", () => {
 		const g = groundReceipt(
 			{ ...receipt, merchant: "Hartley Hardware" },
