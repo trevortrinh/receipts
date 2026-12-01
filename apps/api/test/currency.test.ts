@@ -54,6 +54,7 @@ test("report and insights group receipts read as usd and USD together", async ()
 	const h = await harnessReading(["usd", "USD"]);
 	await extractUpload(h, "lower");
 	await extractUpload(h, "upper");
+	await h.db.update(receipts).set({ reviewedAt: new Date() });
 	const year = Number(fakeReceipt.purchased_on?.slice(0, 4));
 
 	const report = (await (

@@ -70,11 +70,13 @@ export type ReceiptPatch = Partial<
 	Omit<ReceiptDto, "editedAt" | "reviewedAt"> & { approve: boolean }
 >;
 
+/** One category of approved receipts. */
 export type ReportRowDto = {
 	category: Category | "uncategorized";
 	count: number;
 	total: string;
 	writeOff: string;
+	/** Approved receipts with no deductible percent, which add nothing to writeOff. */
 	undecidedCount: number;
 };
 
@@ -83,14 +85,24 @@ export type ReportCurrencyDto = {
 	/** ISO 4217 code, or null for receipts whose currency was not read. */
 	currency: string | null;
 	rows: ReportRowDto[];
+	count: number;
+	total: string;
 	totalWriteOff: string;
 };
 
+/** Receipts dated in the report's year that nobody has approved, by the status of their latest run. */
+export type ReportWaitingDto = { status: RunStatus; count: number };
+
+/** Counts approved receipts only. */
 export type ReportDto = {
 	year: number;
 	currencies: ReportCurrencyDto[];
+	/** Left out of every figure until approved. Largest group first. */
+	waiting: ReportWaitingDto[];
 	/** Receipts with no purchase date, which no year's report counts. */
 	undatedCount: number;
+	/** Years with at least one dated receipt, approved or not, newest first. */
+	years: number[];
 };
 
 export type InsightKindRowDto = {
@@ -118,16 +130,24 @@ export type InsightsCurrencyDto = {
 	currency: string | null;
 	receiptCount: number;
 	itemCount: number;
+	/** Sum of receipt totals. */
 	spend: string;
+	/** Sum of line item amounts, tax and tip lines included. Falls short of spend when lines are missing or unread. */
+	itemSpend: string;
+	/** Receipts with at least one line item. */
+	itemizedReceiptCount: number;
 	byKind: InsightKindRowDto[];
 	topItemsByCount: InsightItemDto[];
 	topItemsBySpend: InsightItemDto[];
 	topMerchants: InsightMerchantDto[];
 };
 
+/** Counts approved receipts only, like ReportDto. */
 export type InsightsDto = {
 	year: number;
 	currencies: InsightsCurrencyDto[];
+	/** Same list as ReportDto.years. */
+	years: number[];
 };
 
 export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
