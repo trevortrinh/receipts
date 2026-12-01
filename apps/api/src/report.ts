@@ -1,4 +1,4 @@
-import type { ReportDto } from "@receipts/schemas";
+import type { ReportDto, ReportRowDto } from "@receipts/schemas";
 import { sql } from "drizzle-orm";
 import type { Db } from "./db/client";
 import { receipts } from "./db/schema";
@@ -9,6 +9,7 @@ const money = (c: number) => (c / 100).toFixed(2);
 export async function buildReport(db: Db, year: number): Promise<ReportDto> {
 	const rows = await db
 		.select({
+			currency: receipts.currency,
 			category: receipts.category,
 			count: sql<number>`count(*)::int`,
 			total: sql<string>`coalesce(sum(${receipts.total}), 0)::numeric(14,2)::text`,
@@ -17,16 +18,19 @@ export async function buildReport(db: Db, year: number): Promise<ReportDto> {
 		})
 		.from(receipts)
 		.where(sql`extract(year from ${receipts.purchasedOn}) = ${year}`)
-		.groupBy(receipts.category)
-		.orderBy(receipts.category);
+		.groupBy(receipts.currency, receipts.category)
+		.orderBy(sql`${receipts.currency} nulls last`, receipts.category);
 
-	const out: ReportDto["rows"] = rows.map((r) => ({
-		category: r.category ?? "uncategorized",
-		count: r.count,
-		total: r.total,
-		writeOff: r.writeOff,
-		undecidedCount: r.undecidedCount,
+	const byCurrency = new Map<string | null, ReportRowDto[]>();
+	for (const { currency, category, ...r } of rows) {
+		const group = byCurrency.get(currency) ?? [];
+		group.push({ category: category ?? "uncategorized", ...r });
+		byCurrency.set(currency, group);
+	}
+	const currencies = [...byCurrency].map(([currency, group]) => ({
+		currency,
+		rows: group,
+		totalWriteOff: money(group.reduce((sum, r) => sum + cents(r.writeOff), 0)),
 	}));
-	const totalWriteOff = out.reduce((sum, r) => sum + cents(r.writeOff), 0);
-	return { year, rows: out, totalWriteOff: money(totalWriteOff) };
+	return { year, currencies };
 }
