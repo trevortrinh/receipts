@@ -42,9 +42,11 @@ import {
 import {
 	CATEGORY_OPTIONS,
 	centsToString,
+	currencySymbol,
 	formatDate,
 	formatMoney,
 	isActive,
+	receiptTitle,
 	writeOffCents,
 } from "@/lib/format";
 import { useMotionTokens } from "@/lib/motion";
@@ -124,6 +126,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 
 	const row = (name: GroundedField) => (
 		<GroundedRow
+			currency={currency}
 			key={name}
 			field={fields[name]}
 			hasGrounding={run?.grounding != null}
@@ -136,18 +139,22 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	const secondary = GROUNDED_ORDER.filter((n) => !fields[n].primary);
 
 	return (
-		<div className="space-y-8">
-			<div className="space-y-3">
+		<div className="space-y-6">
+			<div className="space-y-1.5">
 				<Link
 					to="/"
 					className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
 				>
 					<ChevronLeft className="size-4" />
-					Documents
+					Receipts
 				</Link>
 				<div className="flex flex-wrap items-center gap-3">
-					<h1 className="text-3xl font-semibold tracking-tight">
-						{values.merchant || doc.filename}
+					<h1 className="text-2xl font-semibold tracking-tight">
+						{receiptTitle({
+							merchant: values.merchant || null,
+							category: values.category || null,
+							purchasedOn: values.purchasedOn || null,
+						}) ?? doc.filename}
 					</h1>
 					{run && (
 						<StatusBadge status={run.status} approved={reviewedAt !== null} />
@@ -160,7 +167,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 				</div>
 			</div>
 
-			<div className="grid items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+			<div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
 				<div className="lg:sticky lg:top-6">
 					<ReceiptImage
 						src={doc.fileUrl}
@@ -379,8 +386,10 @@ function GroundedRow({
 	active,
 	onActive,
 	form,
+	currency,
 }: {
 	field: FieldView;
+	currency: string;
 	hasGrounding: boolean;
 	active: boolean;
 	onActive: (on: boolean) => void;
@@ -406,20 +415,34 @@ function GroundedRow({
 			<div className="flex items-center gap-2">
 				<form.Field name={field.key}>
 					{(f) => (
-						<Input
-							id={id}
-							type={field.input === "date" ? "date" : "text"}
-							inputMode={field.input === "money" ? "decimal" : undefined}
-							maxLength={field.input === "last4" ? 4 : undefined}
+						<div
 							className={cn(
-								"bg-background",
-								field.input === "money" && "max-w-44 text-right",
+								"relative",
+								field.input === "money" && "w-36",
+								field.input === "date" && "w-44",
 								field.input === "last4" && "w-24",
+								field.input === "text" && "flex-1",
 							)}
-							value={f.state.value}
-							onChange={(e) => f.handleChange(e.target.value)}
-							onBlur={f.handleBlur}
-						/>
+						>
+							{field.input === "money" && (
+								<span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
+									{currencySymbol(currency)}
+								</span>
+							)}
+							<Input
+								id={id}
+								type={field.input === "date" ? "date" : "text"}
+								inputMode={field.input === "money" ? "decimal" : undefined}
+								maxLength={field.input === "last4" ? 4 : undefined}
+								className={cn(
+									"bg-background tabular-nums",
+									field.input === "money" && "pl-8",
+								)}
+								value={f.state.value}
+								onChange={(e) => f.handleChange(e.target.value)}
+								onBlur={f.handleBlur}
+							/>
+						</div>
 					)}
 				</form.Field>
 				{notFound && (
