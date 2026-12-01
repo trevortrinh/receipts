@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
+import { PgBoss } from "pg-boss";
 import { type AppOptions, createApp } from "../src/app";
 import { loadConfig } from "../src/config";
 import { createDb, runMigrations } from "../src/db/client";
 import type { Deps, Extractor } from "../src/deps";
 import { createFakeExtractor } from "../src/fake-extractor";
 import type { Storage } from "../src/storage";
+import { EXTRACT_QUEUE, RETRY_LIMIT } from "../src/worker";
 
 const TEST_DATABASE_URL =
 	process.env.TEST_DATABASE_URL ??
@@ -27,18 +29,52 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 		},
 	};
 
-	const enqueued: string[] = [];
+	const boss = new PgBoss({
+		connectionString: TEST_DATABASE_URL,
+		supervise: false,
+		schedule: false,
+	});
+	boss.on("error", (err) => console.error("pg-boss error:", err));
+	await boss.start();
+	await boss.createQueue(EXTRACT_QUEUE);
+	await boss.deleteAllJobs(EXTRACT_QUEUE);
+
+	let enqueueFault: Error | undefined;
 	const deps: Deps = {
 		config: loadConfig({}),
 		db,
 		storage,
 		extractor: createFakeExtractor(extractor),
 		async enqueueExtract(runId) {
-			enqueued.push(runId);
+			const fault = enqueueFault;
+			enqueueFault = undefined;
+			if (fault) throw fault;
+			await boss.send(EXTRACT_QUEUE, { runId }, { retryLimit: RETRY_LIMIT });
 		},
 	};
 	const app = createApp(deps, {} satisfies AppOptions);
-	return { deps, db, app, enqueued, close };
+
+	async function queuedRunIds() {
+		const jobs = await boss.findJobs<{ runId: string }>(EXTRACT_QUEUE, {
+			queued: true,
+		});
+		return jobs.map((j) => j.data.runId);
+	}
+
+	return {
+		deps,
+		db,
+		app,
+		boss,
+		queuedRunIds,
+		failNextEnqueue(err = new Error("queue unavailable")) {
+			enqueueFault = err;
+		},
+		async close() {
+			await boss.stop({ graceful: false });
+			await close();
+		},
+	};
 }
 
 export type Harness = Awaited<ReturnType<typeof createTestHarness>>;

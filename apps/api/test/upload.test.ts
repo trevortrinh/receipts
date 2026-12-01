@@ -23,7 +23,7 @@ describe("upload", () => {
 		expect(secondBody.created).toBe(false);
 		expect(secondBody.document.id).toBe(firstBody.document.id);
 
-		expect(h.enqueued).toHaveLength(1);
+		expect(await h.queuedRunIds()).toHaveLength(1);
 		expect(await h.db.select().from(extractionRuns)).toHaveLength(1);
 	});
 
