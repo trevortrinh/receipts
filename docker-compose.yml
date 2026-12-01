@@ -23,6 +23,8 @@ services:
 
   phoenix:
     image: arizephoenix/phoenix:latest
+    environment:
+      PHOENIX_ENABLE_AUTH: "false"
     ports: ["6006:6006", "4317:4317"]
     volumes: [phoenix:/root/.phoenix]
 
