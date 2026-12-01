@@ -5,6 +5,7 @@ import {
 	Link,
 	Outlet,
 } from "@tanstack/react-router";
+import { ReceiptText } from "lucide-react";
 import { DocumentsPage } from "./routes/documents";
 import { ReportPage } from "./routes/report";
 import { ReviewPage } from "./routes/review";
@@ -18,8 +19,12 @@ function Shell() {
 		<>
 			<header className="border-b">
 				<div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
-					<Link to="/" className="text-base font-semibold tracking-tight">
-						Receipts
+					<Link
+						to="/"
+						aria-label="Home"
+						className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground"
+					>
+						<ReceiptText className="size-4" />
 					</Link>
 					<nav className="flex gap-1">
 						<Link
@@ -28,7 +33,7 @@ function Shell() {
 							activeOptions={{ exact: true }}
 							activeProps={navActive}
 						>
-							Documents
+							Receipts
 						</Link>
 						<Link to="/report" className={navClass} activeProps={navActive}>
 							Write-offs
@@ -36,7 +41,7 @@ function Shell() {
 					</nav>
 				</div>
 			</header>
-			<main className="mx-auto max-w-6xl px-6 py-10">
+			<main className="mx-auto max-w-6xl px-6 py-8">
 				<Outlet />
 			</main>
 		</>

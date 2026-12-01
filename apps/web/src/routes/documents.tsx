@@ -21,12 +21,18 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { categoryLabel, formatDate, formatMoney, isActive } from "@/lib/format";
+import {
+	categoryLabel,
+	formatDate,
+	formatMoney,
+	isActive,
+	receiptTitle,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const features = tableFeatures({});
 const helper = createColumnHelper<typeof features, DocumentSummaryDto>();
-const dash = <span className="text-faint">None</span>;
+const dash = <span className="text-faint">–</span>;
 
 const columns = helper.columns([
 	helper.accessor((d) => d.receipt?.merchant ?? null, {
@@ -38,8 +44,8 @@ const columns = helper.columns([
 				params={{ id: c.row.original.id }}
 				className="block font-medium hover:text-primary"
 			>
-				{c.getValue() ?? c.row.original.filename}
-				{c.getValue() && (
+				{receiptTitle(c.row.original.receipt) ?? c.row.original.filename}
+				{c.row.original.receipt && (
 					<span className="block text-xs font-normal text-faint">
 						{c.row.original.filename}
 					</span>
@@ -196,9 +202,9 @@ export function DocumentsPage() {
 
 	return (
 		<section
-			aria-label="Documents. Drop receipt images anywhere here to upload."
+			aria-label="Receipts. Drop receipt images anywhere here to upload."
 			className={cn(
-				"-m-3 space-y-6 rounded-lg border border-transparent p-3",
+				"relative -m-3 space-y-6 rounded-lg border border-transparent p-3",
 				over && "border-primary border-dashed bg-accent/40",
 			)}
 			onDragOver={(e) => {
@@ -214,8 +220,17 @@ export function DocumentsPage() {
 				accept(e.dataTransfer.files);
 			}}
 		>
+			{over && (
+				<div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-lg bg-background/90">
+					<Upload className="size-5 text-highlight" />
+					<p className="font-medium">Drop to upload</p>
+					<p className="text-sm text-muted-foreground">
+						JPEG, PNG or WebP photos of receipts
+					</p>
+				</div>
+			)}
 			<div className="flex items-center justify-between gap-4">
-				<h1 className="text-3xl font-semibold tracking-tight">Documents</h1>
+				<h1 className="text-2xl font-semibold tracking-tight">Receipts</h1>
 				<Button
 					onClick={() => input.current?.click()}
 					disabled={upload.isPending}
