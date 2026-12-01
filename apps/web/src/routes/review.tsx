@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft, X } from "lucide-react";
 import { AnimatePresence, m, useIsPresent } from "motion/react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { ReceiptImage } from "@/components/ReceiptImage";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -33,11 +33,16 @@ import {
 import { api } from "@/lib/api";
 import {
 	buildFieldMap,
+	buildItemMap,
 	type FieldView,
 	fieldDomId,
 	GROUNDED_ORDER,
+	ITEM_ROW_ATTR,
+	itemDomId,
+	setItemFocus,
 	toFormValues,
 	toPatch,
+	useItemFocus,
 } from "@/lib/fields";
 import {
 	CATEGORY_OPTIONS,
@@ -93,6 +98,11 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	const fields = useMemo(
 		() => buildFieldMap(run?.grounding ?? null, values),
 		[run?.grounding, values],
+	);
+
+	const itemMap = useMemo(
+		() => buildItemMap(run, doc.receipt, values.lineItems),
+		[run, doc.receipt, values.lineItems],
 	);
 
 	const refresh = () =>
@@ -173,6 +183,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 						src={doc.fileUrl}
 						alt={`Photo of ${doc.filename}`}
 						fields={fields}
+						items={itemMap}
 						active={active}
 						onActive={setActive}
 						onPick={pick}
@@ -535,10 +546,19 @@ function LineItemRow({
 
 function LineItems({ form }: { form: ReviewForm }) {
 	const { fast, base } = useMotionTokens();
+	const [open, setOpen] = useState(false);
+	const focus = useItemFocus();
+	useEffect(() => {
+		if (focus?.from === "box") setOpen(true);
+	}, [focus]);
 	return (
 		<form.Field name="lineItems" mode="array">
 			{(items) => (
-				<Disclosure label={`Line items (${items.state.value.length})`}>
+				<Disclosure
+					label={`Line items (${items.state.value.length})`}
+					open={open}
+					onOpenChange={setOpen}
+				>
 					<div className="pt-3">
 						{items.state.value.length === 0 && (
 							<p className="pb-2 text-sm text-muted-foreground">
@@ -549,6 +569,20 @@ function LineItems({ form }: { form: ReviewForm }) {
 							{items.state.value.map((item, i) => (
 								<m.div
 									key={item.rowId}
+									id={itemDomId(item.rowId)}
+									{...{ [ITEM_ROW_ATTR]: item.rowId }}
+									className={cn(
+										"rounded-lg transition-colors",
+										focus?.rowId === item.rowId && "bg-accent",
+									)}
+									onMouseEnter={() =>
+										setItemFocus({ rowId: item.rowId, from: "row" })
+									}
+									onMouseLeave={() => setItemFocus(null)}
+									onFocus={() =>
+										setItemFocus({ rowId: item.rowId, from: "row" })
+									}
+									onBlur={() => setItemFocus(null)}
 									initial={{ opacity: 0, y: -4 }}
 									animate={{
 										opacity: 1,
