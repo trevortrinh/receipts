@@ -34,8 +34,10 @@ export async function createExtractQueue(boss: PgBoss) {
 		);
 }
 
-// The short policy keeps at most one created job per singletonKey, so every
-// path that queues a run converges on one pending job for it.
+// The short policy keeps at most one created job per singletonKey, so a
+// retried upload, a rerun, or a requeue adds no second job while the first
+// waits. It does not dedupe against a job already active or in retry, so a
+// rerun or requeue then adds a second live job for the run (issue #11).
 export async function sendExtractJob(boss: PgBoss, tx: Tx, runId: string) {
 	await boss.send(
 		EXTRACT_QUEUE,
