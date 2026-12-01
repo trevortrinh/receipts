@@ -1,0 +1,53 @@
+import { z } from "zod";
+
+export const CATEGORIES = [
+	"meals",
+	"travel",
+	"lodging",
+	"vehicle",
+	"supplies",
+	"software",
+	"equipment",
+	"advertising",
+	"utilities",
+	"professional_services",
+	"other",
+] as const;
+export const Category = z.enum(CATEGORIES);
+export type Category = z.infer<typeof Category>;
+
+const amount = z
+	.string()
+	.describe("Decimal amount as printed, without currency symbol, e.g. 17.11");
+
+export const LineItem = z.object({
+	description: z.string(),
+	quantity: z.number().nullable(),
+	amount: amount.nullable(),
+});
+export type LineItem = z.infer<typeof LineItem>;
+
+export const Receipt = z.object({
+	merchant: z.string().nullable(),
+	purchased_on: z.string().nullable().describe("ISO date YYYY-MM-DD"),
+	currency: z.string().nullable().describe("ISO 4217 code, e.g. USD"),
+	subtotal: amount.nullable(),
+	tax: amount.nullable(),
+	tip: amount.nullable(),
+	total: amount.nullable(),
+	payment_last4: z.string().nullable(),
+	category: Category.nullable(),
+	line_items: z.array(LineItem),
+});
+export type Receipt = z.infer<typeof Receipt>;
+
+export const GROUNDED_FIELDS = [
+	"merchant",
+	"purchased_on",
+	"subtotal",
+	"tax",
+	"tip",
+	"total",
+	"payment_last4",
+] as const satisfies readonly (keyof Receipt)[];
+export type GroundedField = (typeof GROUNDED_FIELDS)[number];

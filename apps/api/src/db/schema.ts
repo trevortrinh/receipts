@@ -1,0 +1,93 @@
+import type {
+	CheckName,
+	Effort,
+	Grounding,
+	LineItem,
+	OcrResult,
+	Receipt,
+	RunStatus,
+} from "@receipts/schemas";
+import { CATEGORIES, EFFORTS, RUN_STATUSES } from "@receipts/schemas";
+import { sql } from "drizzle-orm";
+import {
+	date,
+	integer,
+	jsonb,
+	numeric,
+	pgEnum,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from "drizzle-orm/pg-core";
+
+export const runStatus = pgEnum("run_status", RUN_STATUSES);
+export const effort = pgEnum("effort", EFFORTS);
+export const category = pgEnum("category", CATEGORIES);
+
+export const documents = pgTable("documents", {
+	id: uuid().primaryKey().defaultRandom(),
+	sha256: text().notNull().unique(),
+	filename: text().notNull(),
+	mimeType: text().notNull(),
+	sizeBytes: integer().notNull(),
+	docType: text().notNull().default("receipt"),
+	ocr: jsonb().$type<OcrResult>(),
+	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+export const extractionRuns = pgTable(
+	"extraction_runs",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		documentId: uuid()
+			.notNull()
+			.references(() => documents.id, { onDelete: "cascade" }),
+		model: text().notNull(),
+		effort: effort().notNull().$type<Effort>(),
+		promptVersion: text().notNull(),
+		status: runStatus().notNull().default("queued").$type<RunStatus>(),
+		output: jsonb().$type<Receipt>(),
+		grounding: jsonb().$type<Grounding>(),
+		failedChecks: jsonb()
+			.$type<CheckName[]>()
+			.notNull()
+			.default(sql`'[]'::jsonb`),
+		error: text(),
+		inputTokens: integer(),
+		outputTokens: integer(),
+		traceId: text(),
+		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+		finishedAt: timestamp({ withTimezone: true }),
+	},
+	(t) => [
+		uniqueIndex("extraction_runs_identity").on(
+			t.documentId,
+			t.model,
+			t.effort,
+			t.promptVersion,
+		),
+	],
+);
+
+export const receipts = pgTable("receipts", {
+	id: uuid().primaryKey().defaultRandom(),
+	documentId: uuid()
+		.notNull()
+		.unique()
+		.references(() => documents.id, { onDelete: "cascade" }),
+	merchant: text(),
+	purchasedOn: date(),
+	currency: text(),
+	subtotal: numeric({ precision: 12, scale: 2 }),
+	tax: numeric({ precision: 12, scale: 2 }),
+	tip: numeric({ precision: 12, scale: 2 }),
+	total: numeric({ precision: 12, scale: 2 }),
+	paymentLast4: text(),
+	category: category(),
+	lineItems: jsonb().$type<LineItem[]>().notNull().default(sql`'[]'::jsonb`),
+	deductiblePct: integer(),
+	reviewedAt: timestamp({ withTimezone: true }),
+	updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

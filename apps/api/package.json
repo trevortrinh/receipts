@@ -1,0 +1,13 @@
+{
+	"name": "@receipts/api",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc -p ."
+	},
+	"dependencies": {
+		"@receipts/extractor": "workspace:*",
+		"@receipts/schemas": "workspace:*",
+		"drizzle-orm": "^0.45.4"
+	}
+}
