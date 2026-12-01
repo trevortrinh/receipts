@@ -6,10 +6,12 @@
 		".": "./src/index.ts"
 	},
 	"scripts": {
-		"typecheck": "tsc -p ."
+		"typecheck": "tsc -p .",
+		"test": "bun test"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "^1.16.0",
-		"@receipts/schemas": "workspace:*"
+		"@receipts/schemas": "workspace:*",
+		"zod": "^4.6.7"
 	}
 }
