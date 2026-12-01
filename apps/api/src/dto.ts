@@ -30,6 +30,7 @@ export function toRunDto(
 		status: run.status,
 		output: run.output,
 		grounding: run.grounding,
+		itemGrounding: run.itemGrounding,
 		failedChecks: run.failedChecks,
 		error: run.error,
 		inputTokens: run.inputTokens,
