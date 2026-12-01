@@ -9,6 +9,7 @@ import {
 } from "@receipts/schemas";
 import {
 	amountsInText,
+	cardLast4,
 	datesInText,
 	merchantTokens,
 	parseCents,
@@ -126,7 +127,7 @@ function amountMatcher(field: keyof typeof AMOUNT_LABELS): Matcher {
 				? (labelled[labelled.length - 1] ?? null)
 				: (labelled[0] ?? null);
 		}
-		if (field !== "total") return candidates[0] ?? null;
+		if (field !== "total") return null;
 		const [only] = candidates;
 		return candidates.length === 1 &&
 			only &&
@@ -140,7 +141,9 @@ const matchDate: Matcher = (value, lines) =>
 	lines.find((l) => datesInText(l.line.text).includes(value)) ?? null;
 
 const matchLast4: Matcher = (value, lines) => {
-	const token = new RegExp(`(?<!\\d)${value}(?!\\d)`);
+	const last4 = cardLast4(value);
+	if (last4 === null) return null;
+	const token = new RegExp(`(?<!\\d)${last4}(?!\\d)`);
 	return (
 		lines.find(
 			(l) => token.test(l.line.text) && CARD_CONTEXT.test(l.line.text),
@@ -200,14 +203,30 @@ const MATCHERS: Record<GroundedField, Matcher> = {
 	payment_last4: matchLast4,
 };
 
+function locate(ocr: OcrResult | null): Located[] {
+	return (
+		ocr?.pages.flatMap((page, pageIndex) =>
+			page.lines.map((line) => ({ page: pageIndex, line })),
+		) ?? []
+	);
+}
+
+export function showsTipAmount(ocr: OcrResult | null): boolean {
+	const lines = locate(ocr);
+	const tilts = tiltByPage(lines);
+	const isTipLabel = (text: string) => AMOUNT_LABELS.tip.test(text);
+	return lines.some(
+		(l) =>
+			amountsInText(l.line.text).some((cents) => cents > 0) &&
+			hasLabel(isTipLabel, l, lines, tilts),
+	);
+}
+
 export function groundReceipt(
 	receipt: Receipt,
 	ocr: OcrResult | null,
 ): Grounding {
-	const lines: Located[] =
-		ocr?.pages.flatMap((page, pageIndex) =>
-			page.lines.map((line) => ({ page: pageIndex, line })),
-		) ?? [];
+	const lines = locate(ocr);
 	const grounding = {} as Grounding;
 	for (const field of GROUNDED_FIELDS) {
 		const value = receipt[field];

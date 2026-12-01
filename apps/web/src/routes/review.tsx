@@ -29,6 +29,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { DrawnCheck, ReadingIcon } from "@/components/MotionIcons";
 import { ReceiptImage } from "@/components/ReceiptImage";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -115,7 +116,7 @@ function ReviewSkeleton() {
 				<div className="space-y-3">
 					{Array.from({ length: 6 }, (_, i) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-						<div key={i} className="shimmer h-9 rounded-lg bg-muted" />
+						<div key={i} className="shimmer h-9 rounded-md bg-muted" />
 					))}
 				</div>
 			</div>
@@ -158,7 +159,8 @@ function ReadingOverlay({ show }: { show: boolean }) {
 					<div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-highlight/15">
 						<div className="sweep h-full w-2/5 bg-highlight" />
 					</div>
-					<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
+					<span className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
+						<ReadingIcon />
 						Reading receipt
 					</span>
 				</m.div>
@@ -309,6 +311,14 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	const busy = awaiting || isActive(run?.status);
 	const reviewedAt = doc.receipt?.reviewedAt ?? null;
 	const approvedNow = reviewedAt !== null && !dirty;
+	// The check draws only when this session approves, never for a receipt that
+	// was already approved when the page loaded.
+	const [wasApproved, setWasApproved] = useState(approvedNow);
+	const [drawCheck, setDrawCheck] = useState(false);
+	if (approvedNow !== wasApproved) {
+		setWasApproved(approvedNow);
+		setDrawCheck(approvedNow);
+	}
 
 	function pick(name: GroundedField) {
 		if (!fields[name].primary) flushSync(() => setMoreOpen(true));
@@ -333,12 +343,12 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 
 	return (
 		<div className="space-y-6">
-			<div className="sticky top-0 z-20 -mt-8">
+			<div className="sticky top-(--header-height) z-20 -mt-8">
 				<div
 					aria-hidden
 					className="absolute inset-y-0 left-1/2 w-screen -translate-x-1/2 border-b bg-background/85 backdrop-blur-md"
 				/>
-				<div className="relative flex h-14 items-center gap-3">
+				<div className="relative flex h-[52px] items-center gap-3">
 					<Link
 						to="/"
 						className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground"
@@ -411,6 +421,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 							disabled={busy || save.isPending || approvedNow}
 							onClick={() => save.mutate(true)}
 						>
+							{approvedNow && <DrawnCheck draw={drawCheck} />}
 							{approvedNow ? "Approved" : "Approve"}
 						</Button>
 						<DropdownMenu>
@@ -452,7 +463,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 			)}
 
 			<div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-				<div className="relative lg:sticky lg:top-20">
+				<div className="relative lg:sticky lg:top-[calc(var(--header-height)+75px)]">
 					<ReceiptImage
 						src={doc.fileUrl}
 						alt={`Photo of ${doc.filename}`}
@@ -482,7 +493,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 							{primary.map(row)}
 							<div
 								className={cn(
-									"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1",
+									"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-md px-2 py-1",
 									changed.has("category") && "flash",
 								)}
 							>
@@ -566,7 +577,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 								{secondary.map(row)}
 								<div
 									className={cn(
-										"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1",
+										"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-md px-2 py-1",
 										changed.has("currency") && "flash",
 									)}
 								>
@@ -647,9 +658,9 @@ function Disclosure({
 			onOpenChange={onOpenChange ?? setInner}
 			className="border-t pt-3"
 		>
-			<CollapsibleTrigger className="group flex w-full items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground">
+			<CollapsibleTrigger className="group flex w-full items-center justify-between rounded-md text-sm font-medium text-muted-foreground transition-colors duration-(--duration-fast) ease-out outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
 				{label}
-				<ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
+				<ChevronDown className="size-4 transition-transform duration-(--duration-base) ease-out group-data-[state=open]:rotate-180" />
 			</CollapsibleTrigger>
 			<AnimatePresence initial={false}>
 				{open && (
@@ -702,7 +713,7 @@ function GroundedRow({
 		<fieldset
 			aria-labelledby={`${id}-label`}
 			className={cn(
-				"grid min-w-0 grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1 transition-colors",
+				"grid min-w-0 grid-cols-[7rem_1fr] items-center gap-3 rounded-md px-2 py-1 transition-colors",
 				active && "bg-accent",
 				flash && "flash",
 			)}
@@ -863,7 +874,7 @@ function LineItems({ form }: { form: ReviewForm }) {
 									id={itemDomId(item.rowId)}
 									{...{ [ITEM_ROW_ATTR]: item.rowId }}
 									className={cn(
-										"rounded-lg transition-colors",
+										"rounded-md transition-colors",
 										focus?.rowId === item.rowId && "bg-accent",
 									)}
 									onMouseEnter={() =>

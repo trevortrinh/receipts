@@ -55,7 +55,7 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `ANTHROPIC_API_KEY`                         | none                                                   | Claude API key                                                              |
 | `EXTRACT_MODEL`                             | `claude-haiku-5-5`                                     | Model for extraction                                                        |
 | `EXTRACT_EFFORT`                            | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                    |
-| `PROMPT_VERSION`                            | `v2`                                                   | Prompt in `packages/extractor/src/prompts/`                                 |
+| `PROMPT_VERSION`                            | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`                                 |
 | `DATABASE_URL`                              | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                    |
 | `S3_ENDPOINT`                               | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                      |
 | `S3_BUCKET`                                 | `receipts`                                             | Bucket for uploaded photos, created on startup                              |
@@ -64,7 +64,9 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `OCR_URL`                                   | `http://localhost:8866`                                | OCR service                                                                 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`               | `http://localhost:6006`                                | Phoenix, for traces                                                         |
 | `ROLE`                                      | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
+| `HOST`                                      | `127.0.0.1`                                            | API bind address; set `0.0.0.0` when deploying (Railway)                    |
 | `PORT`                                      | `3000`                                                 | API port                                                                    |
+| `WEB_ORIGIN`                                | `http://localhost:5173`                                | Another origin allowed to send writes to the API                            |
 | `WORKER_CONCURRENCY`                        | `4`                                                    | Jobs one worker process runs at once                                        |
 | `FAKE_EXTRACTOR`                            | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests |
 | `OCR_CONCURRENCY`                           | `2`                                                    | OCR service: photos read at once, about 500 MB each                         |
@@ -101,7 +103,7 @@ An upload goes through these steps:
 3. The worker sends the photo to the OCR service, which returns text lines with bounding boxes. The result is saved on the document, so a rerun skips OCR.
 4. The worker sends the photo and the OCR text to Claude with the `Receipt` schema from `packages/schemas`. The response comes back as structured JSON.
 5. The extractor matches each value to the OCR line it came from (`grounding`) and runs arithmetic checks. A failed check, or a value with no matching line, marks the run **Needs review**.
-6. The worker writes the values into `receipts`. A receipt you have approved is never overwritten by a rerun.
+6. The worker writes the values into `receipts`. A receipt you have edited or approved is never overwritten by a background rerun. Rerunning one unapproved receipt from its review page replaces your edits with the new read.
 
 Three tables hold the data. `documents` is the photo and its OCR. `extraction_runs` is every attempt at reading it, with the raw model output and token counts. `receipts` is the current answer per document, in typed columns that the write-off report sums.
 
@@ -115,6 +117,7 @@ Traces for every request, job, and Claude call go to Phoenix at <http://localhos
 just eval                       # all cases, with OCR
 just eval --no-ocr              # skip the OCR service
 just eval blue_door_cafe        # one case
+just eval --repeat=5            # each case five times, to see how often it passes
 ```
 
 Results go to `evals/results/`, which git ignores.

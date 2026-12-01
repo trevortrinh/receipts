@@ -1,7 +1,8 @@
-import type { CheckName, Receipt } from "@receipts/schemas";
+import type { CheckName, OcrResult, Receipt } from "@receipts/schemas";
+import { showsTipAmount } from "./ground";
 import { parseCents } from "./normalize";
 
-type Check = (receipt: Receipt) => boolean;
+type Check = (receipt: Receipt, ocr: OcrResult | null) => boolean;
 
 function cents(value: string | null): number | null {
 	return value === null ? null : parseCents(value);
@@ -34,10 +35,16 @@ const CHECKS: Record<CheckName, Check> = {
 		}
 		return subtotal + tax + tip === total;
 	},
+	// OCR cannot see a checked tip box, so a slip that shows tip amounts and
+	// yields no tip may be a missed choice that the sum check above passes.
+	tip_shown_but_missing: (r, ocr) => r.tip !== null || !showsTipAmount(ocr),
 };
 
-export function runChecks(receipt: Receipt): CheckName[] {
+export function runChecks(
+	receipt: Receipt,
+	ocr: OcrResult | null,
+): CheckName[] {
 	return (Object.keys(CHECKS) as CheckName[]).filter(
-		(name) => !CHECKS[name](receipt),
+		(name) => !CHECKS[name](receipt, ocr),
 	);
 }

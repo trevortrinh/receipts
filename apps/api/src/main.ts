@@ -43,10 +43,13 @@ let server: ReturnType<typeof Bun.serve> | undefined;
 if (config.ROLE !== "worker") {
 	const webDist = new URL("../../web/dist", import.meta.url).pathname;
 	server = Bun.serve({
+		hostname: config.HOST,
 		port: config.PORT,
 		fetch: createApp(deps, { webDist }).fetch,
 	});
-	console.log(`api listening on :${server.port} (role=${config.ROLE})`);
+	console.log(
+		`api listening on ${server.hostname}:${server.port} (role=${config.ROLE})`,
+	);
 } else {
 	console.log("worker started");
 }

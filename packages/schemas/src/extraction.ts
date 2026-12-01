@@ -28,6 +28,7 @@ export type ExtractInput = {
 export type CheckName =
 	| "line_items_match_subtotal"
 	| "subtotal_tax_tip_match_total"
+	| "tip_shown_but_missing"
 	| "total_present"
 	| "date_present";
 

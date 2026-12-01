@@ -1,7 +1,11 @@
 import type { ReportCurrencyDto } from "@receipts/schemas";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { EmptyState } from "@/components/EmptyState";
+import { GrowingChart } from "@/components/MotionIcons";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
 	Select,
 	SelectContent,
@@ -34,6 +38,7 @@ export function ReportPage() {
 		data?.currencies
 			.flatMap((c) => c.rows)
 			.reduce((n, r) => n + r.undecidedCount, 0) ?? 0;
+	const undated = data?.undatedCount ?? 0;
 
 	return (
 		<div className="max-w-3xl space-y-8">
@@ -66,10 +71,26 @@ export function ReportPage() {
 					deductible percent yet.
 				</p>
 			)}
-			{data?.currencies.length === 0 && (
-				<p className="py-12 text-center text-muted-foreground">
-					No receipts for {data.year}.
+			{undated > 0 && (
+				<p className="text-sm text-warn">
+					<Link to="/" className="underline underline-offset-2">
+						{undated} {undated === 1 ? "receipt has" : "receipts have"} no date
+					</Link>{" "}
+					and {undated === 1 ? "isn't" : "aren't"} counted.
 				</p>
+			)}
+			{data?.currencies.length === 0 && (
+				<EmptyState
+					icon={<GrowingChart />}
+					title={`No write-offs in ${data.year}`}
+					action={
+						<Link to="/" className={buttonVariants({ variant: "outline" })}>
+							Go to receipts
+						</Link>
+					}
+				>
+					Receipts you approve with a {data.year} date add up here.
+				</EmptyState>
 			)}
 			{data?.currencies.map((c) => (
 				<CurrencySection key={c.currency ?? "none"} year={data.year} {...c} />

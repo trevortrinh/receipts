@@ -33,6 +33,8 @@ export type ReceiptDto = {
 	category: Category | null;
 	lineItems: LineItem[];
 	deductiblePct: number | null;
+	/** Set once a person saves a change. Extraction no longer overwrites the receipt, except on an explicit rerun of this document before approval. */
+	editedAt: string | null;
 	reviewedAt: string | null;
 };
 
@@ -43,7 +45,13 @@ export type DocumentSummaryDto = {
 	status: RunStatus;
 	receipt: Pick<
 		ReceiptDto,
-		"merchant" | "purchasedOn" | "total" | "category" | "reviewedAt"
+		| "merchant"
+		| "purchasedOn"
+		| "currency"
+		| "total"
+		| "category"
+		| "editedAt"
+		| "reviewedAt"
 	> | null;
 };
 
@@ -59,7 +67,7 @@ export type DocumentDetailDto = {
 };
 
 export type ReceiptPatch = Partial<
-	Omit<ReceiptDto, "reviewedAt"> & { approve: boolean }
+	Omit<ReceiptDto, "editedAt" | "reviewedAt"> & { approve: boolean }
 >;
 
 export type ReportRowDto = {
@@ -81,6 +89,8 @@ export type ReportCurrencyDto = {
 export type ReportDto = {
 	year: number;
 	currencies: ReportCurrencyDto[];
+	/** Receipts with no purchase date, which no year's report counts. */
+	undatedCount: number;
 };
 
 export type InsightKindRowDto = {

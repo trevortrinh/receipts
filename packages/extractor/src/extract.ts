@@ -14,14 +14,35 @@ import { getPrompt } from "./prompts";
 // A long grocery receipt with a kind per line item outgrows 4096 tokens.
 const MAX_TOKENS = 16000;
 
+// The SDK already retries these statuses; any other 4xx fails the same way every time.
+const TRANSIENT_STATUSES = new Set([408, 409, 429]);
+
+/** A failure that recurs on retry with the same image, prompt and credentials. */
 export class ExtractionError extends Error {
 	constructor(
-		readonly reason: "refusal" | "max_tokens" | "no_output" | "invalid_output",
+		readonly reason:
+			| "refusal"
+			| "max_tokens"
+			| "no_output"
+			| "invalid_output"
+			| "rejected",
 		message: string,
 	) {
 		super(message);
 		this.name = "ExtractionError";
 	}
+}
+
+function isRejection(
+	err: unknown,
+): err is InstanceType<typeof Anthropic.APIError> {
+	return (
+		err instanceof Anthropic.APIError &&
+		err.status !== undefined &&
+		err.status >= 400 &&
+		err.status < 500 &&
+		!TRANSIENT_STATUSES.has(err.status)
+	);
 }
 
 export async function extractReceipt(
@@ -31,13 +52,25 @@ export async function extractReceipt(
 ): Promise<ExtractResult> {
 	const prompt = getPrompt(config.promptVersion);
 
-	const response = await client.messages.create({
-		model: config.model,
-		max_tokens: MAX_TOKENS,
-		system: prompt.system,
-		output_config: { effort: config.effort, format: zodOutputFormat(Receipt) },
-		messages: [{ role: "user", content: prompt.buildUserContent(input) }],
-	});
+	const response = await client.messages
+		.create({
+			model: config.model,
+			max_tokens: MAX_TOKENS,
+			system: prompt.system,
+			output_config: {
+				effort: config.effort,
+				format: zodOutputFormat(Receipt),
+			},
+			messages: [{ role: "user", content: prompt.buildUserContent(input) }],
+		})
+		.catch((err: unknown) => {
+			throw isRejection(err)
+				? new ExtractionError(
+						"rejected",
+						`API rejected the request: ${err.message}`,
+					)
+				: err;
+		});
 
 	if (response.stop_reason === "refusal") {
 		throw new ExtractionError(
@@ -67,7 +100,7 @@ export async function extractReceipt(
 		output,
 		grounding: groundReceipt(output, input.ocr),
 		itemGrounding: groundItems(output.line_items, input.ocr),
-		failedChecks: runChecks(output),
+		failedChecks: runChecks(output, input.ocr),
 		usage: {
 			inputTokens: response.usage.input_tokens,
 			outputTokens: response.usage.output_tokens,

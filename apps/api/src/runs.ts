@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { Tx } from "./db/client";
 import { extractionRuns } from "./db/schema";
 import { type Deps, extractConfigOf } from "./deps";
@@ -15,8 +16,11 @@ export async function queueRun(tx: Tx, deps: Deps, documentId: string) {
 			],
 			set: {
 				status: "queued",
+				queuedAt: sql`now()`,
+				startedAt: null,
 				output: null,
 				grounding: null,
+				itemGrounding: null,
 				failedChecks: [],
 				error: null,
 				inputTokens: null,

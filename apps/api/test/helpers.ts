@@ -72,6 +72,10 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 		app,
 		boss,
 		queuedRunIds,
+		/** Swaps the fake extractor the worker calls, so one harness serves every case. */
+		useExtractor(overrides?: Partial<Extractor>) {
+			deps.extractor = createFakeExtractor(overrides);
+		},
 		failNextEnqueue(err = new Error("queue unavailable")) {
 			enqueueFault = err;
 		},

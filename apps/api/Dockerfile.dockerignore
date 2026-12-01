@@ -1,9 +1,16 @@
 **/node_modules
 **/dist
 .git
+.github
 .claude
 .audit
-.env
+.env*
+.venv
+**/__pycache__
+**/*.log
+.DS_Store
 apps/ocr
+samples
+evals/cases
 evals/results
 evals/.cache

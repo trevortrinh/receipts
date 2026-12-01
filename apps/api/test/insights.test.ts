@@ -137,6 +137,22 @@ test("top lists stop at ten and tie-break by name", async () => {
 	expect(cad?.topItemsByCount[9]?.name).toBe("item j");
 });
 
+test("an item amount that is not a number counts as zero, not NaN", async () => {
+	await addReceipt({
+		merchant: "Odd Shop",
+		currency: "GBP",
+		purchasedOn: "2026-08-01",
+		total: "3.00",
+		lineItems: [item("Pen", "n/a", "other"), item("Pad", "$1,003.00", "other")],
+	});
+	const gbp = (await insights(2026)).currencies.find(
+		(c) => c.currency === "GBP",
+	);
+	expect(gbp?.byKind).toEqual([
+		{ kind: "other", itemCount: 2, spend: "1003.00" },
+	]);
+});
+
 test("receipts with no currency stay in their own block, last", async () => {
 	await addReceipt({
 		merchant: "Cash Shop",

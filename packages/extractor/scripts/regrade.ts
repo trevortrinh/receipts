@@ -13,7 +13,7 @@ const rows = await sql`
 	from documents d
 	join extraction_runs r on r."documentId" = d.id
 	where r.output is not null and d.ocr is not null
-	order by d.id, r."createdAt" desc`;
+	order by d.id, r."queuedAt" desc`;
 
 let extractedTotal = 0;
 let groundedTotal = 0;

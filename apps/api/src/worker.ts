@@ -1,3 +1,4 @@
+import { cardLast4, ExtractionError } from "@receipts/extractor";
 import {
 	type CheckName,
 	GROUNDED_FIELDS,
@@ -5,10 +6,12 @@ import {
 	type ImageMimeType,
 	type Receipt,
 	type RunStatus,
+	StoredAmount,
 	SUPPORTED_MIME_TYPES,
 } from "@receipts/schemas";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
+import { z } from "zod";
 import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
 import type { Deps } from "./deps";
@@ -16,14 +19,15 @@ import { currentTraceId, OI_SPAN_KIND, withSpan } from "./telemetry";
 
 // The first queue, "extract", has the standard policy, and pg-boss cannot
 // change a queue's policy after creation. Runs left queued on it are picked up
-// by requeueQueuedRuns when a worker starts.
+// by requeueStrandedRuns when a worker starts.
 export const EXTRACT_QUEUE = "extract-run";
 // Jobs that were active or in retry on the old queue at the rename belong to
-// runs marked running, which requeueQueuedRuns skips, so a worker still drains
-// it. Remove this once the old queue holds no jobs.
+// runs marked running, which requeueStrandedRuns skips until they go stale, so
+// a worker still drains it. Remove this once the old queue holds no jobs.
 export const LEGACY_EXTRACT_QUEUE = "extract";
 const EXTRACT_QUEUE_POLICY = "short";
 export const RETRY_LIMIT = 2;
+export const JOB_EXPIRY_SECONDS = 15 * 60;
 
 export async function createExtractQueue(boss: PgBoss) {
 	await boss.createQueue(EXTRACT_QUEUE, { policy: EXTRACT_QUEUE_POLICY });
@@ -42,12 +46,32 @@ export async function sendExtractJob(boss: PgBoss, tx: Tx, runId: string) {
 	await boss.send(
 		EXTRACT_QUEUE,
 		{ runId },
-		{ retryLimit: RETRY_LIMIT, singletonKey: runId, db: fromDrizzle(tx, sql) },
+		{
+			retryLimit: RETRY_LIMIT,
+			expireInSeconds: JOB_EXPIRY_SECONDS,
+			singletonKey: runId,
+			db: fromDrizzle(tx, sql),
+		},
 	);
 }
 
-export async function requeueQueuedRuns(deps: Deps) {
+// A worker killed mid-run, or a final attempt that outlived its job, leaves a
+// run marked running with no job left to finish it. No live attempt can have
+// started before the job expiry, so such a run is queued again.
+export async function requeueStrandedRuns(deps: Deps) {
 	await deps.db.transaction(async (tx) => {
+		await tx
+			.update(extractionRuns)
+			.set({ status: "queued", queuedAt: sql`now()` })
+			.where(
+				and(
+					eq(extractionRuns.status, "running"),
+					lt(
+						sql`coalesce(${extractionRuns.startedAt}, ${extractionRuns.queuedAt})`,
+						sql`now() - make_interval(secs => ${JOB_EXPIRY_SECONDS})`,
+					),
+				),
+			);
 		const queued = await tx
 			.select({ id: extractionRuns.id })
 			.from(extractionRuns)
@@ -57,19 +81,21 @@ export async function requeueQueuedRuns(deps: Deps) {
 	});
 }
 
-const AMOUNT = /^-?\d+(\.\d+)?$/;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+// A comma counts only as a thousands separator before a dot decimal, as in
+// "1,234.56". "12,50" may mean 12.50 or 1250, so it stays unread.
+const THOUSANDS = /^-?\d{1,3}(,\d{3})+\.\d{1,2}$/;
+const IsoDate = z.iso.date();
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 
-function numeric(value: string | null): string | null {
+function amount(value: string | null): string | null {
 	if (value === null) return null;
-	const cleaned = value.replace(/[^\d.-]/g, "");
-	return AMOUNT.test(cleaned) ? cleaned : null;
+	const cleaned = value.replace(/[^\d.,-]/g, "");
+	const plain = THOUSANDS.test(cleaned) ? cleaned.replaceAll(",", "") : cleaned;
+	return StoredAmount.safeParse(plain).success ? plain : null;
 }
 
 function isoDate(value: string | null): string | null {
-	if (value === null || !ISO_DATE.test(value)) return null;
-	return Number.isNaN(Date.parse(value)) ? null : value;
+	return value !== null && IsoDate.safeParse(value).success ? value : null;
 }
 
 function currencyCode(value: string | null): string | null {
@@ -82,13 +108,17 @@ export function receiptValues(output: Receipt) {
 		merchant: output.merchant,
 		purchasedOn: isoDate(output.purchased_on),
 		currency: currencyCode(output.currency),
-		subtotal: numeric(output.subtotal),
-		tax: numeric(output.tax),
-		tip: numeric(output.tip),
-		total: numeric(output.total),
-		paymentLast4: output.payment_last4,
+		subtotal: amount(output.subtotal),
+		tax: amount(output.tax),
+		tip: amount(output.tip),
+		total: amount(output.total),
+		paymentLast4:
+			output.payment_last4 === null ? null : cardLast4(output.payment_last4),
 		category: output.category,
-		lineItems: output.line_items,
+		lineItems: output.line_items.map((li) => ({
+			...li,
+			amount: amount(li.amount),
+		})),
 	};
 }
 
@@ -117,7 +147,7 @@ export async function processExtract(
 
 	const [run] = await db
 		.update(extractionRuns)
-		.set({ status: "running", error: null })
+		.set({ status: "running", error: null, startedAt: sql`now()` })
 		.where(
 			and(
 				eq(extractionRuns.id, runId),
@@ -206,15 +236,18 @@ export async function processExtract(
 				.onConflictDoUpdate({
 					target: receipts.documentId,
 					set: { ...values, updatedAt: new Date() },
-					setWhere: isNull(receipts.reviewedAt),
+					setWhere: and(isNull(receipts.reviewedAt), isNull(receipts.editedAt)),
 				});
 		});
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
+		// A refusal, a cut-off or malformed answer, or a rejected request comes
+		// back the same on retry, so it ends the run without spending another call.
+		const deterministic = err instanceof ExtractionError;
 		await db
 			.update(extractionRuns)
 			.set(
-				opts.finalAttempt
+				opts.finalAttempt || deterministic
 					? {
 							status: "failed",
 							error: message,
@@ -224,12 +257,12 @@ export async function processExtract(
 					: { error: message },
 			)
 			.where(eq(extractionRuns.id, run.id));
-		throw err;
+		if (!deterministic) throw err;
 	}
 }
 
 export async function startWorker(boss: PgBoss, deps: Deps) {
-	await requeueQueuedRuns(deps);
+	await requeueStrandedRuns(deps);
 	const handle = async ([job]: Job<{ runId: string }>[]) => {
 		if (!job) return;
 		await withSpan(

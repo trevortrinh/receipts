@@ -17,6 +17,7 @@ const dto: ReceiptDto = {
 		{ description: "Mystery", quantity: null, amount: "4.00", kind: null },
 	],
 	deductiblePct: null,
+	editedAt: null,
 	reviewedAt: null,
 };
 
