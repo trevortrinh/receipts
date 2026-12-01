@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { categoryLabel, formatMoney } from "@/lib/format";
+import { AnimatedNumber } from "@/lib/motion";
 
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: 6 }, (_, i) => THIS_YEAR - i);
@@ -62,7 +63,10 @@ export function ReportPage() {
 							Total write-off, {data.year}
 						</p>
 						<p className="mt-1 text-6xl font-semibold tracking-tight">
-							{formatMoney(data.totalWriteOff)}
+							<AnimatedNumber
+								value={Number(data.totalWriteOff)}
+								format={(n) => formatMoney(n.toFixed(2))}
+							/>
 						</p>
 						{undecided > 0 && (
 							<p className="mt-3 text-sm text-warn">

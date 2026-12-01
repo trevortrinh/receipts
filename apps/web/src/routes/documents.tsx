@@ -8,6 +8,7 @@ import {
 	useTable,
 } from "@tanstack/react-table";
 import { Upload } from "lucide-react";
+import { m } from "motion/react";
 import { useRef, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,11 @@ const columns = helper.columns([
 	}),
 ]);
 
+const MotionRow = m.create(TableRow);
+
+// Only a fresh upload slides in, not every row on each visit or filter change.
+const JUST_UPLOADED_MS = 5_000;
+
 const NO_ROWS: DocumentSummaryDto[] = [];
 
 type Filter = "all" | "review" | "approved";
@@ -116,8 +122,14 @@ function DocumentsTable({ rows }: { rows: DocumentSummaryDto[] }) {
 			</TableHeader>
 			<TableBody>
 				{table.getRowModel().rows.map((row) => (
-					<TableRow
+					<MotionRow
 						key={row.id}
+						initial={
+							Date.now() - Date.parse(row.original.createdAt) < JUST_UPLOADED_MS
+								? { opacity: 0, y: -6 }
+								: false
+						}
+						animate={{ opacity: 1, y: 0 }}
 						onClick={() =>
 							navigate({
 								to: "/documents/$id",
@@ -131,7 +143,7 @@ function DocumentsTable({ rows }: { rows: DocumentSummaryDto[] }) {
 								<table.FlexRender cell={cell} />
 							</TableCell>
 						))}
-					</TableRow>
+					</MotionRow>
 				))}
 			</TableBody>
 		</Table>
