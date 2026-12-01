@@ -36,9 +36,9 @@ export function ReportPage() {
 			.reduce((n, r) => n + r.undecidedCount, 0) ?? 0;
 
 	return (
-		<div className="max-w-3xl space-y-10">
+		<div className="max-w-3xl space-y-8">
 			<div className="flex items-center justify-between gap-4">
-				<h1 className="text-3xl font-semibold tracking-tight">Write-offs</h1>
+				<h1 className="text-2xl font-semibold tracking-tight">Write-offs</h1>
 				<Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
 					<SelectTrigger aria-label="Year" className="w-28">
 						<SelectValue />

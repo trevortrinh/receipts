@@ -46,7 +46,9 @@ const PatchSchema = z
 			.regex(/^\d{4}$/)
 			.nullable(),
 		category: Category.nullable(),
-		lineItems: z.array(LineItem),
+		lineItems: z.array(
+			LineItem.extend({ kind: LineItem.shape.kind.default(null) }),
+		),
 		deductiblePct: z.number().int().min(0).max(100).nullable(),
 		approve: z.boolean(),
 	})

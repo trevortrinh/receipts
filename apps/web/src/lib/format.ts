@@ -76,3 +76,32 @@ export function writeOffCents(
 	if (cents === null || p === null || !Number.isFinite(p)) return null;
 	return Math.round((cents * p) / 100);
 }
+
+/** The merchant when it was read, else a best guess from category and date. */
+export function receiptTitle(
+	r: {
+		merchant: string | null;
+		category: Category | null;
+		purchasedOn: string | null;
+	} | null,
+): string | null {
+	if (!r) return null;
+	const merchant = r.merchant?.trim();
+	if (merchant) return merchant;
+	const name = r.category
+		? `${CATEGORY_LABELS[r.category]} receipt`
+		: "Receipt";
+	return r.purchasedOn ? `${name}, ${formatDate(r.purchasedOn)}` : name;
+}
+
+export function currencySymbol(code: string): string {
+	try {
+		const parts = new Intl.NumberFormat("en-US", {
+			style: "currency",
+			currency: code,
+		}).formatToParts(0);
+		return parts.find((p) => p.type === "currency")?.value ?? code;
+	} catch {
+		return code;
+	}
+}
