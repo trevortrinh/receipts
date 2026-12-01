@@ -160,10 +160,12 @@ const columns = helper.columns([
 
 // Widths follow the mockup's grid. Below sm the merchant cell carries the
 // whole two-line row, and Category waits for md so the merchant keeps room.
+// Between lg and xl the preview panel takes 364px, so Category steps aside
+// again; the panel shows it.
 const COLUMN_CLASS: Record<string, string> = {
 	merchant: "pl-4 pr-2",
 	date: "hidden w-[100px] px-2 sm:table-cell",
-	category: "hidden w-[132px] px-2 md:table-cell",
+	category: "hidden w-[132px] px-2 md:table-cell lg:hidden xl:table-cell",
 	total: "hidden w-[104px] px-2 text-right sm:table-cell",
 	status: "hidden w-[140px] pr-4 pl-2 sm:table-cell",
 };
