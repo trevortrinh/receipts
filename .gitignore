@@ -9,3 +9,4 @@ evals/.cache/
 __pycache__/
 .venv/
 .claude/worktrees/
+samples/
