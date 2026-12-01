@@ -136,7 +136,7 @@ function DocumentsTable({ rows }: { rows: DocumentSummaryDto[] }) {
 								params: { id: row.original.id },
 							})
 						}
-						className="cursor-pointer hover:bg-accent/50"
+						className="cursor-pointer hover:bg-accent/50 focus-within:bg-accent/50"
 					>
 						{row.getAllCells().map((cell) => (
 							<TableCell key={cell.id} className="h-14">
