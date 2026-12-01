@@ -1,24 +1,26 @@
 import type {
-	Category,
 	DocumentDetailDto,
 	GroundedField,
-	ReceiptDto,
 	RunDto,
 } from "@receipts/schemas";
-import { useForm, useStore } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { useStore } from "@tanstack/react-form";
 import {
-	Braces,
-	ChevronDown,
-	ChevronLeft,
-	ChevronUp,
-	Ellipsis,
-	RefreshCw,
-	X,
-} from "lucide-react";
-import { AnimatePresence, m, useIsPresent } from "motion/react";
+	keepPreviousData,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import {
+	getRouteApi,
+	Link,
+	useNavigate,
+	useRouter,
+} from "@tanstack/react-router";
+import { ChevronLeft, Ellipsis, Trash2 } from "lucide-react";
+import { AnimatePresence, m } from "motion/react";
+import {
+	Children,
+	isValidElement,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -28,78 +30,62 @@ import {
 	useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { CategoryIcon } from "@/components/CategoryIcon";
+import { DeleteReceiptDialog } from "@/components/DeleteReceiptDialog";
 import { DrawnCheck, ReadingIcon } from "@/components/MotionIcons";
 import { ReceiptImage } from "@/components/ReceiptImage";
+import {
+	Notice,
+	ReviewProvider,
+	SMALL_BUTTON,
+	useReviewForm,
+} from "@/components/review/context";
+import { Details, ReadAgain } from "@/components/review/Details";
+import { FieldCell } from "@/components/review/FieldCell";
+import { LineItems } from "@/components/review/LineItems";
+import { WriteOff } from "@/components/review/WriteOff";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogTitle,
-} from "@/components/ui/dialog";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { type SaveStatus, useAutosave } from "@/lib/autosave";
 import {
 	buildFieldMap,
 	buildItemMap,
-	type FieldView,
+	diffForm,
 	type FormValues,
 	fieldDomId,
 	GROUNDED_ORDER,
-	ITEM_ROW_ATTR,
-	itemDomId,
-	setItemFocus,
+	mergeServer,
+	parseForm,
+	reviewIssues,
+	tidy,
 	toFormValues,
-	toPatch,
-	useItemFocus,
+	usualDeductiblePct,
 } from "@/lib/fields";
-import {
-	CATEGORY_OPTIONS,
-	centsToString,
-	currencySymbol,
-	formatMoney,
-	isActive,
-	receiptTitle,
-	writeOffCents,
-} from "@/lib/format";
+import { isActive, isHashLike, receiptTitle } from "@/lib/format";
 import { useMotionTokens } from "@/lib/motion";
+import { documentQuery } from "@/lib/query";
+import {
+	neighbours,
+	type QueueFilter,
+	type QueueSearch,
+	useReceiptQueue,
+} from "@/lib/queue";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-// The ref holds the defaults useForm sees on every render. reset() alone would
-// be undone by the next render, which passes the old defaults back in.
-const useReviewForm = (defaults: { current: FormValues }) =>
-	useForm({ defaultValues: defaults.current });
-
-type ReviewForm = ReturnType<typeof useReviewForm>;
-
 const route = getRouteApi("/documents/$id");
 
-const NO_CATEGORY = "none";
+/** After this long in queued or running, a read counts as stuck and can be started again. */
+const STUCK_AFTER_MS = 90_000;
 
-const FORM_KEYS = Object.keys(toFormValues(null)) as (keyof FormValues)[];
+export const documentTitle = (d: DocumentDetailDto) =>
+	receiptTitle(d.receipt) ?? (isHashLike(d.filename) ? "Receipt" : d.filename);
 
 const isTyping = (t: EventTarget | null) =>
 	t instanceof HTMLElement &&
@@ -107,16 +93,71 @@ const isTyping = (t: EventTarget | null) =>
 		["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) ||
 		t.getAttribute("role") === "combobox");
 
+/** How the position reads under each filter, as in "3 of 4 to review". */
+const POSITION_SUFFIX: Record<QueueFilter, string> = {
+	all: "",
+	processing: " being read",
+	needs_review: " to review",
+	failed: " failed",
+	ready: " ready",
+	approved: " approved",
+};
+
+type QueueNav = {
+	prevId: string | undefined;
+	nextId: string | undefined;
+	position: string | null;
+	filter: QueueSearch["filter"];
+	go: (id: string | undefined) => void;
+};
+
+type Place = Omit<QueueNav, "go" | "filter">;
+
+/**
+ * Where this receipt sat in the list's queue when it was opened. Approving
+ * re-sorts the queue or drops the receipt from a filtered one, and "Next"
+ * should still mean the receipt after it in the list the person came from.
+ */
+function useQueuePlace(id: string, filter: QueueFilter): Place {
+	const { ids } = useReceiptQueue(filter);
+	const at = ids.indexOf(id);
+	const here: Place | null =
+		at >= 0
+			? {
+					...neighbours(ids, id),
+					position: `${at + 1} of ${ids.length}${POSITION_SUFFIX[filter]}`,
+				}
+			: null;
+	const opened = useRef<{ id: string; place: Place } | null>(null);
+	if (here && opened.current?.id !== id) opened.current = { id, place: here };
+	const first = opened.current?.id === id ? opened.current.place : null;
+	if (!first) return { prevId: undefined, nextId: ids[0], position: null };
+	const live = (n: string | undefined) =>
+		n && ids.includes(n) ? n : undefined;
+	return {
+		prevId: live(first.prevId) ?? here?.prevId,
+		nextId: live(first.nextId) ?? here?.nextId,
+		position: here ? first.position : null,
+	};
+}
+
 function ReviewSkeleton() {
 	return (
-		<div role="status" aria-label="Loading receipt" className="space-y-6">
-			<div className="shimmer h-8 w-64 rounded bg-muted" />
-			<div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-				<div className="shimmer h-[28rem] rounded-lg bg-muted" />
-				<div className="space-y-3">
+		<div
+			role="status"
+			aria-label="Loading receipt"
+			className="flex flex-col gap-6"
+		>
+			<div className="flex flex-col gap-2">
+				<div className="shimmer h-4 w-20 rounded bg-muted" />
+				<div className="shimmer h-9 w-72 max-w-full rounded bg-muted" />
+			</div>
+			<div className="grid gap-10 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
+				<div className="shimmer h-[32rem] rounded-lg bg-muted" />
+				<div className="grid grid-cols-2 content-start gap-3">
 					{Array.from({ length: 6 }, (_, i) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-						<div key={i} className="shimmer h-9 rounded-md bg-muted" />
+						<div key={i} className="shimmer h-16 rounded-md bg-muted" />
 					))}
 				</div>
 			</div>
@@ -126,23 +167,77 @@ function ReviewSkeleton() {
 
 export function ReviewPage() {
 	const { id } = route.useParams();
-	const { data, error, isPending } = useQuery({
-		queryKey: ["document", id],
-		queryFn: () => api.getDocument(id),
-		refetchInterval: (q) =>
-			isActive(q.state.data?.latestRun?.status) ? 1500 : false,
+	const { filter } = route.useSearch();
+	const navigate = useNavigate();
+	const queryClient = useQueryClient();
+	const place = useQueuePlace(id, filter ?? "all");
+	const { prevId, nextId } = place;
+	const query = useQuery({
+		...documentQuery(id),
+		placeholderData: keepPreviousData,
 	});
+	// A cold load has no receipt for the tab title yet; reload the head once it arrives.
+	const router = useRouter();
+	const titled = route.useLoaderData() !== null;
+	const loaded = query.data?.id === id;
+	useEffect(() => {
+		if (loaded && !titled) router.invalidate();
+	}, [loaded, titled, router]);
+	const go = useCallback(
+		(to: string | undefined) => {
+			if (to)
+				navigate({
+					to: "/documents/$id",
+					params: { id: to },
+					search: { filter },
+				});
+			else navigate({ to: "/", search: { filter } });
+		},
+		[navigate, filter],
+	);
 
-	if (isPending) return <ReviewSkeleton />;
-	if (error)
+	// The neighbours are fetched ahead, so j and k land on a ready page.
+	useEffect(() => {
+		for (const n of [prevId, nextId]) {
+			if (!n) continue;
+			queryClient
+				.prefetchQuery({ ...documentQuery(n), staleTime: 30_000 })
+				.then(() => {
+					const d = queryClient.getQueryData(documentQuery(n).queryKey);
+					if (d) new Image().src = d.fileUrl;
+				});
+		}
+	}, [prevId, nextId, queryClient]);
+
+	// Lives on the route, not the receipt, so a key pressed while the next
+	// receipt loads still counts.
+	const onKey = useEffectEvent((e: KeyboardEvent) => {
+		if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+		if (document.querySelector("[role=dialog], [role=menu], [role=listbox]"))
+			return;
+		if (e.key === "j" && nextId) go(nextId);
+		if (e.key === "k" && prevId) go(prevId);
+	});
+	useEffect(() => {
+		const handler = (e: KeyboardEvent) => onKey(e);
+		window.addEventListener("keydown", handler);
+		return () => window.removeEventListener("keydown", handler);
+	}, []);
+
+	if (query.isPending) return <ReviewSkeleton />;
+	if (!query.data)
 		return (
 			<p className="text-destructive" role="alert">
-				Could not load this receipt: {error.message}
+				Could not load this receipt: {query.error?.message}
 			</p>
 		);
-	// Keyed by id only: a save or rerun updates the form in place, so the save
-	// state and the user's scroll position survive it.
-	return <Review key={data.id} doc={data} />;
+	const nav: QueueNav = { ...place, filter, go };
+	return (
+		<div inert={query.isPlaceholderData} aria-busy={query.isPlaceholderData}>
+			{/* Keyed by id only: a save or a read updates the form in place. */}
+			<Review key={query.data.id} doc={query.data} nav={nav} />
+		</div>
+	);
 }
 
 function ReadingOverlay({ show }: { show: boolean }) {
@@ -151,7 +246,7 @@ function ReadingOverlay({ show }: { show: boolean }) {
 		<AnimatePresence>
 			{show && (
 				<m.div
-					className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg bg-background/40"
+					className="pointer-events-none absolute inset-0 overflow-hidden bg-background/40"
 					initial={{ opacity: 0 }}
 					animate={{ opacity: 1 }}
 					exit={{ opacity: 0, transition: { duration: fast } }}
@@ -169,98 +264,91 @@ function ReadingOverlay({ show }: { show: boolean }) {
 	);
 }
 
-function Review({ doc }: { doc: DocumentDetailDto }) {
+/** True once a read has sat in queued or running for STUCK_AFTER_MS. `attempt` restarts the clock. */
+function useStuck(run: RunDto | null, attempt: number) {
+	const key =
+		run && isActive(run.status) ? `${run.id}:${run.status}:${attempt}` : null;
+	const [stuckKey, setStuckKey] = useState<string | null>(null);
+	useEffect(() => {
+		if (!key) return;
+		const t = setTimeout(() => setStuckKey(key), STUCK_AFTER_MS);
+		return () => clearTimeout(t);
+	}, [key]);
+	return key !== null && stuckKey === key;
+}
+
+const SAVE_LABEL: Record<SaveStatus["kind"], string> = {
+	idle: "",
+	saving: "Saving…",
+	saved: "Saved",
+	error: "Not saved",
+};
+
+function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 	const queryClient = useQueryClient();
-	const navigate = useNavigate();
-	const [active, setActive] = useState<GroundedField | null>(null);
-	const [moreOpen, setMoreOpen] = useState(false);
-	const [jsonOpen, setJsonOpen] = useState(false);
-	const [confirmOpen, setConfirmOpen] = useState(false);
-	const [awaiting, setAwaiting] = useState(false);
-	// A rerun reuses the run row, so "finished" means finishedAt moved, not a new id.
-	const rerunFrom = useRef<string | null>(null);
-	const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+	const router = useRouter();
 	const run = doc.latestRun;
+	const [active, setActive] = useState<GroundedField | null>(null);
+	const [detailsOpen, setDetailsOpen] = useState(false);
+	const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+	const [confirming, setConfirming] = useState(false);
+	const [justApproved, setJustApproved] = useState(false);
+	const [attempt, setAttempt] = useState(0);
+	const [deleting, setDeleting] = useState(false);
 
 	const defaults = useRef(toFormValues(doc.receipt));
 	const form = useReviewForm(defaults);
-	const resetForm = useCallback(
-		(next: FormValues) => {
-			defaults.current = next;
-			form.reset(next);
-		},
-		[form],
-	);
 	const values = useStore(form.store, (s) => s.values);
-	const dirty = useStore(form.store, (s) => s.isDirty);
-	const fields = useMemo(
-		() => buildFieldMap(run?.grounding ?? null, values),
-		[run?.grounding, values],
-	);
+	// What the server holds, as form values. Saves send the difference from it.
+	const synced = useRef<FormValues>(defaults.current);
+	const syncedJson = useRef(JSON.stringify(doc.receipt));
 
-	const itemMap = useMemo(
-		() => buildItemMap(run, doc.receipt, values.lineItems),
-		[run, doc.receipt, values.lineItems],
-	);
-
-	const refresh = () =>
-		queryClient.invalidateQueries({ queryKey: ["document", doc.id] });
-
-	const receiptJson = JSON.stringify(doc.receipt);
-	const syncedJson = useRef(receiptJson);
-
-	const save = useMutation({
-		mutationFn: (approve: boolean) =>
-			api.patchReceipt(doc.id, toPatch(form.state.values, approve)),
-		onSuccess: (receipt) => {
+	const autosave = useAutosave({
+		diff: () => diffForm(synced.current, form.state.values),
+		send: async (patch) => {
+			await queryClient.cancelQueries({ queryKey: ["document", doc.id] });
+			return api.patchReceipt(doc.id, patch);
+		},
+		onSaved: (receipt) => {
+			const before = receiptTitle(doc.receipt);
+			const server = toFormValues(receipt);
+			// Usually a no-op. If something else changed the receipt while this
+			// save was out, e.g. a read finishing, its values arrive here.
+			const merged = mergeServer(synced.current, form.state.values, server);
+			for (const key of merged.changed)
+				form.setFieldValue(key, merged.values[key]);
+			if (merged.changed.length > 0) setChanged(new Set(merged.changed));
+			synced.current = server;
 			syncedJson.current = JSON.stringify(receipt);
-			resetForm(toFormValues(receipt));
+			queryClient.cancelQueries({ queryKey: ["document", doc.id] });
 			queryClient.setQueryData<DocumentDetailDto>(["document", doc.id], (d) =>
 				d ? { ...d, receipt } : d,
 			);
 			queryClient.invalidateQueries({ queryKey: ["documents"] });
 			queryClient.invalidateQueries({ queryKey: ["report"] });
 			queryClient.invalidateQueries({ queryKey: ["insights"] });
+			if (receiptTitle(receipt) !== before) router.invalidate();
 		},
 	});
-	const rerun = useMutation({
-		mutationFn: () => api.rerun(doc.id),
-		onSuccess: refresh,
-		onError: (e) => {
-			setAwaiting(false);
-			toast(`Extraction failed: ${e.message}`, "error");
-		},
-	});
+	const { save } = autosave;
+	const commit = useCallback(() => {
+		save();
+	}, [save]);
 
-	function startRerun() {
-		setConfirmOpen(false);
-		rerunFrom.current = run?.finishedAt ?? null;
-		setAwaiting(true);
-		rerun.mutate();
-	}
-
-	// Puts the server's receipt in the form. Fields whose values differ flash once.
-	const applyReceipt = useCallback(
-		(receipt: ReceiptDto | null) => {
-			const next = toFormValues(receipt);
-			const before = form.state.values;
-			setChanged(
-				new Set(
-					FORM_KEYS.filter(
-						(k) => JSON.stringify(before[k]) !== JSON.stringify(next[k]),
-					),
-				),
-			);
-			resetForm(next);
-		},
-		[form, resetForm],
-	);
-
+	// A receipt from the server that this page did not save, e.g. after a
+	// read. Fields with unsaved edits keep them; the rest take the server's
+	// values and flash.
+	const receiptJson = JSON.stringify(doc.receipt);
 	useEffect(() => {
-		if (receiptJson === syncedJson.current) return;
+		if (receiptJson === syncedJson.current || autosave.pending()) return;
 		syncedJson.current = receiptJson;
-		applyReceipt(doc.receipt);
-	}, [receiptJson, doc.receipt, applyReceipt]);
+		const server = toFormValues(doc.receipt);
+		const merged = mergeServer(synced.current, form.state.values, server);
+		synced.current = server;
+		defaults.current = merged.values;
+		form.reset(merged.values);
+		setChanged(new Set(merged.changed));
+	}, [receiptJson, doc.receipt, form, autosave.pending]);
 
 	useEffect(() => {
 		if (changed.size === 0) return;
@@ -268,702 +356,442 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 		return () => clearTimeout(t);
 	}, [changed]);
 
-	useEffect(() => {
-		if (!awaiting || !run || isActive(run.status)) return;
-		if (!run.finishedAt || run.finishedAt === rerunFrom.current) return;
-		setAwaiting(false);
-		// The user confirmed that a rerun replaces unsaved edits, even when the
-		// server's receipt came back unchanged.
-		if (form.state.isDirty) applyReceipt(doc.receipt);
-		if (run.status === "failed")
-			toast(`Extraction failed: ${run.error ?? "unknown error"}`, "error");
-		else toast("Extraction updated");
-	}, [awaiting, run, form, applyReceipt, doc.receipt]);
-
-	const documents = useQuery({
-		queryKey: ["documents"],
-		queryFn: api.listDocuments,
+	const rerun = useMutation({
+		mutationFn: () => api.rerun(doc.id),
+		onSuccess: (queued) => {
+			queryClient.setQueryData<DocumentDetailDto>(["document", doc.id], (d) =>
+				d ? { ...d, latestRun: queued } : d,
+			);
+			queryClient.invalidateQueries({ queryKey: ["document", doc.id] });
+			queryClient.invalidateQueries({ queryKey: ["documents"] });
+		},
+		onError: (e) => toast(`Could not start reading: ${e.message}`, "error"),
 	});
-	const list = documents.data ?? [];
-	const index = list.findIndex((d) => d.id === doc.id);
-	const prevId = index > 0 ? list[index - 1]?.id : undefined;
-	const nextId = index >= 0 ? list[index + 1]?.id : undefined;
-
-	const go = useEffectEvent((to: string | undefined) => {
-		if (!to) return;
-		if (dirty && !window.confirm("Discard your unsaved changes?")) return;
-		navigate({ to: "/documents/$id", params: { id: to } });
-	});
-
-	useEffect(() => {
-		const onKey = (e: KeyboardEvent) => {
-			if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-			if (document.querySelector("[role=dialog], [role=menu]")) return;
-			if (e.key === "j") go(nextId);
-			if (e.key === "k") go(prevId);
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [nextId, prevId]);
-
-	const writeOff = writeOffCents(values.total, values.deductiblePct);
-	const currency = values.currency || "USD";
-	const busy = awaiting || isActive(run?.status);
-	const reviewedAt = doc.receipt?.reviewedAt ?? null;
-	const approvedNow = reviewedAt !== null && !dirty;
-	// The check draws only when this session approves, never for a receipt that
-	// was already approved when the page loaded.
-	const [wasApproved, setWasApproved] = useState(approvedNow);
-	const [drawCheck, setDrawCheck] = useState(false);
-	if (approvedNow !== wasApproved) {
-		setWasApproved(approvedNow);
-		setDrawCheck(approvedNow);
+	function readAgain() {
+		setAttempt((n) => n + 1);
+		setConfirming(false);
+		save().then(() => rerun.mutate());
 	}
+
+	const stuck = useStuck(run, attempt);
+	const busy = rerun.isPending || (isActive(run?.status) && !stuck);
+	const approved = doc.receipt?.reviewedAt != null;
+	const currency = tidy.currency(values.currency) || "USD";
+
+	const { errors } = useMemo(() => parseForm(values), [values]);
+	const issues = useMemo(() => reviewIssues(values, run), [values, run]);
+	const fields = useMemo(() => buildFieldMap(run, values), [run, values]);
+	const itemMap = useMemo(
+		() => buildItemMap(run, values.lineItems),
+		[run, values.lineItems],
+	);
+
+	const blocked = issues.some(
+		(i) => i.check === "total_present" || i.check === "date_present",
+	);
+	const pctMissing = tidy.pct(values.deductiblePct) === "";
+	const suggested = usualDeductiblePct(values.category);
+	const reasons = [
+		...issues.map((i) => i.text),
+		...(pctMissing && suggested === null
+			? [
+					"There is no deductible percent, so it adds nothing to your write-offs.",
+				]
+			: []),
+	];
+
+	function approve(force: boolean) {
+		if (busy || blocked) return;
+		if (!force && reasons.length > 0) {
+			setConfirming(true);
+			return;
+		}
+		setConfirming(false);
+		if (pctMissing && suggested !== null)
+			form.setFieldValue("deductiblePct", String(suggested));
+		save({ approve: true }).then((ok) => setJustApproved(ok));
+	}
+
+	function unapprove() {
+		setJustApproved(false);
+		save({ approve: false });
+	}
+
+	const nextRef = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+	const approveRef = useRef<HTMLButtonElement>(null);
+	const showApprovedNotice = justApproved && approved;
+	useEffect(() => {
+		if (showApprovedNotice) nextRef.current?.focus();
+	}, [showApprovedNotice]);
 
 	function pick(name: GroundedField) {
-		if (!fields[name].primary) flushSync(() => setMoreOpen(true));
-		document.getElementById(fieldDomId(name))?.focus();
+		if (!fields[name].primary) flushSync(() => setDetailsOpen(true));
+		const input = document.getElementById(fieldDomId(name));
+		if (input instanceof HTMLInputElement) {
+			input.focus();
+			input.select();
+		}
 	}
 
-	const row = (name: GroundedField) => (
-		<GroundedRow
-			currency={currency}
-			key={name}
-			field={fields[name]}
-			hasGrounding={run?.grounding != null}
-			active={active === name}
-			flash={changed.has(fields[name].key)}
-			onActive={(on) => setActive(on ? name : null)}
-			form={form}
-		/>
-	);
-	const primary = GROUNDED_ORDER.filter((n) => fields[n].primary);
-	const secondary = GROUNDED_ORDER.filter((n) => !fields[n].primary);
-	const saveError = save.error ?? rerun.error;
+	const title =
+		receiptTitle({
+			merchant: values.merchant || null,
+			category: values.category || null,
+			purchasedOn: values.purchasedOn || null,
+		}) ?? (isHashLike(doc.filename) ? "Receipt" : doc.filename);
+	const year = values.purchasedOn.slice(0, 4);
+	const readAgainProps = {
+		approved,
+		edited: doc.receipt?.editedAt != null,
+		disabled: busy,
+		onConfirm: readAgain,
+	};
 
 	return (
-		<div className="space-y-6">
-			<div className="sticky top-(--header-height) z-20 -mt-8">
-				<div
-					aria-hidden
-					className="absolute inset-y-0 left-1/2 w-screen -translate-x-1/2 border-b bg-background/85 backdrop-blur-md"
-				/>
-				<div className="relative flex h-[52px] items-center gap-3">
-					<Link
-						to="/"
-						className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground"
-					>
-						<ChevronLeft className="size-4" strokeWidth={1.5} />
-						<span className="max-sm:sr-only">Receipts</span>
-					</Link>
-					<div className="h-5 w-px shrink-0 bg-border" />
-					<h1 className="min-w-0 truncate text-[15px] font-semibold">
-						{receiptTitle({
-							merchant: values.merchant || null,
-							category: values.category || null,
-							purchasedOn: values.purchasedOn || null,
-						}) ?? doc.filename}
-					</h1>
-					{run && (
-						<StatusBadge
-							status={run.status}
-							approved={reviewedAt !== null}
-							processing={busy}
-						/>
-					)}
-					<div className="ml-auto flex shrink-0 items-center gap-2">
-						<div className="flex items-center">
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon-sm"
-								aria-label="Previous receipt (k)"
-								title="Previous receipt (k)"
-								disabled={!prevId}
-								onClick={() => go(prevId)}
+		<ReviewProvider value={{ form, commit, errors, currency, changed }}>
+			<div className="flex flex-col gap-6">
+				<div className="flex flex-col">
+					<div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-4">
+						<div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1.5">
+							<Link
+								to="/"
+								search={{ filter: nav.filter, selected: doc.id }}
+								className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-highlight decoration-2 hover:underline"
 							>
-								<ChevronUp strokeWidth={1.5} />
-							</Button>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon-sm"
-								aria-label="Next receipt (j)"
-								title="Next receipt (j)"
-								disabled={!nextId}
-								onClick={() => go(nextId)}
-							>
-								<ChevronDown strokeWidth={1.5} />
-							</Button>
-						</div>
-						<span
-							role="status"
-							className={cn(
-								"hidden min-w-[7.5rem] text-right text-sm sm:block",
-								dirty ? "text-warn" : "text-faint",
-							)}
-						>
-							{save.isPending ? "Saving" : dirty ? "Unsaved changes" : "Saved"}
-						</span>
-						{dirty && (
-							<Button
-								type="submit"
-								form="review-form"
-								variant="outline"
-								size="sm"
-								disabled={save.isPending || busy}
-							>
-								Save
-							</Button>
-						)}
-						<Button
-							type="button"
-							disabled={busy || save.isPending || approvedNow}
-							onClick={() => save.mutate(true)}
-						>
-							{approvedNow && <DrawnCheck draw={drawCheck} />}
-							{approvedNow ? "Approved" : "Approve"}
-						</Button>
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button
-									type="button"
-									variant="outline"
-									size="icon"
-									aria-label="More actions"
-								>
-									<Ellipsis strokeWidth={1.5} />
-								</Button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end">
-								<DropdownMenuItem
-									disabled={busy}
-									onSelect={() => (dirty ? setConfirmOpen(true) : startRerun())}
-								>
-									<RefreshCw strokeWidth={1.5} />
-									Rerun extraction
-								</DropdownMenuItem>
-								<DropdownMenuItem
-									disabled={!run?.output}
-									onSelect={() => setJsonOpen(true)}
-								>
-									<Braces strokeWidth={1.5} />
-									View JSON
-								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					</div>
-				</div>
-			</div>
-
-			{saveError && (
-				<p className="text-sm text-destructive" role="alert">
-					{saveError.message}
-				</p>
-			)}
-
-			<div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-				<div className="relative lg:sticky lg:top-[calc(var(--header-height)+75px)]">
-					<ReceiptImage
-						src={doc.fileUrl}
-						alt={`Photo of ${doc.filename}`}
-						fields={fields}
-						items={itemMap}
-						active={active}
-						onActive={setActive}
-						onPick={pick}
-					/>
-					<ReadingOverlay show={busy} />
-				</div>
-
-				<form
-					id="review-form"
-					className="space-y-6"
-					onSubmit={(e) => {
-						e.preventDefault();
-						if (!busy && dirty) save.mutate(false);
-					}}
-				>
-					<fieldset
-						disabled={busy}
-						className={cn("min-w-0 space-y-6", busy && "rerunning")}
-						aria-busy={busy}
-					>
-						<div className="space-y-1">
-							{primary.map(row)}
-							<div
-								className={cn(
-									"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-md px-2 py-1",
-									changed.has("category") && "flash",
+								<ChevronLeft className="size-3.5" strokeWidth={1.5} />
+								Receipts
+							</Link>
+							<div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+								<h1 className="type-detail-title min-w-0 break-words">
+									{title}
+								</h1>
+								{run && !(approved && !busy) && (
+									<StatusBadge
+										status={run.status}
+										approved={approved}
+										processing={busy}
+									/>
 								)}
-							>
-								<Label htmlFor="category" className="text-muted-foreground">
-									Category
-								</Label>
-								<form.Field name="category">
-									{(f) => (
-										<Select
-											value={f.state.value || NO_CATEGORY}
-											onValueChange={(v) =>
-												f.handleChange(v === NO_CATEGORY ? "" : (v as Category))
-											}
-										>
-											<SelectTrigger id="category" className="w-full">
-												<SelectValue />
-											</SelectTrigger>
-											<SelectContent>
-												<SelectItem value={NO_CATEGORY}>Not set</SelectItem>
-												{CATEGORY_OPTIONS.map(([value, label]) => (
-													<SelectItem key={value} value={value}>
-														<span className="flex items-center gap-2">
-															<CategoryIcon category={value} />
-															{label}
-														</span>
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									)}
-								</form.Field>
-							</div>
-						</div>
-
-						<div className="rounded-lg bg-muted p-5">
-							<div className="flex items-end justify-between gap-4">
-								<div>
-									<p className="text-sm text-muted-foreground">Write-off</p>
-									<p className="mt-1 text-4xl font-semibold tracking-tight">
-										{writeOff === null ? (
-											<span className="text-base font-normal text-faint">
-												Set a total and a deductible percent
-											</span>
-										) : (
-											formatMoney(centsToString(writeOff), currency)
-										)}
-									</p>
-								</div>
-								<form.Field name="deductiblePct">
-									{(f) => (
-										<div className="space-y-1.5">
-											<Label
-												htmlFor="deductiblePct"
-												className="text-muted-foreground"
-											>
-												Deductible percent
-											</Label>
-											<div className="flex items-center gap-2">
-												<Input
-													id="deductiblePct"
-													className="w-24 bg-background text-right"
-													inputMode="decimal"
-													value={f.state.value}
-													onChange={(e) => f.handleChange(e.target.value)}
-													onBlur={f.handleBlur}
-												/>
-												<span className="text-muted-foreground">%</span>
-											</div>
-										</div>
-									)}
-								</form.Field>
-							</div>
-						</div>
-
-						<Disclosure
-							label="More fields"
-							open={moreOpen}
-							onOpenChange={setMoreOpen}
-						>
-							<div className="space-y-1 pt-2">
-								{secondary.map(row)}
-								<div
+								<span
+									role="status"
 									className={cn(
-										"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-md px-2 py-1",
-										changed.has("currency") && "flash",
+										"min-w-16 text-sm",
+										autosave.status.kind === "error"
+											? "text-destructive"
+											: "text-faint",
 									)}
 								>
-									<Label htmlFor="currency" className="text-muted-foreground">
-										Currency
-									</Label>
-									<form.Field name="currency">
-										{(f) => (
-											<Input
-												id="currency"
-												className="w-24 uppercase"
-												maxLength={3}
-												value={f.state.value}
-												onChange={(e) => f.handleChange(e.target.value)}
-												onBlur={f.handleBlur}
-											/>
-										)}
-									</form.Field>
-								</div>
+									{SAVE_LABEL[autosave.status.kind]}
+								</span>
 							</div>
-						</Disclosure>
-
-						<LineItems form={form} />
-					</fieldset>
-
-					<RunDetails run={run} />
-				</form>
-			</div>
-
-			<Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-				<DialogContent>
-					<DialogTitle>Rerun extraction?</DialogTitle>
-					<DialogDescription>
-						You have unsaved changes. A rerun replaces the extracted values, so
-						those changes will be lost.
-					</DialogDescription>
-					<div className="flex justify-end gap-2">
-						<Button variant="outline" onClick={() => setConfirmOpen(false)}>
-							Cancel
-						</Button>
-						<Button onClick={startRerun}>Rerun and replace</Button>
-					</div>
-				</DialogContent>
-			</Dialog>
-
-			<Dialog open={jsonOpen} onOpenChange={setJsonOpen}>
-				<DialogContent className="max-w-2xl">
-					<DialogTitle>Extraction JSON</DialogTitle>
-					<DialogDescription>
-						What the model returned for this run.
-					</DialogDescription>
-					<pre className="max-h-[60vh] overflow-auto rounded-lg bg-muted p-3 text-xs">
-						{JSON.stringify(run?.output, null, 2)}
-					</pre>
-				</DialogContent>
-			</Dialog>
-		</div>
-	);
-}
-
-function Disclosure({
-	label,
-	open: controlled,
-	onOpenChange,
-	children,
-}: {
-	label: ReactNode;
-	open?: boolean;
-	onOpenChange?: (open: boolean) => void;
-	children: ReactNode;
-}) {
-	const [inner, setInner] = useState(false);
-	const open = controlled ?? inner;
-	const { fast, base } = useMotionTokens();
-	return (
-		<Collapsible
-			open={open}
-			onOpenChange={onOpenChange ?? setInner}
-			className="border-t pt-3"
-		>
-			<CollapsibleTrigger className="group flex w-full items-center justify-between rounded-md text-sm font-medium text-muted-foreground transition-colors duration-(--duration-fast) ease-out outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
-				{label}
-				<ChevronDown className="size-4 transition-transform duration-(--duration-base) ease-out group-data-[state=open]:rotate-180" />
-			</CollapsibleTrigger>
-			<AnimatePresence initial={false}>
-				{open && (
-					<CollapsibleContent forceMount asChild>
-						<m.div
-							initial={{ height: 0, opacity: 0 }}
-							animate={{
-								height: "auto",
-								opacity: 1,
-								transition: { duration: base },
-								transitionEnd: { overflow: "visible" },
-							}}
-							exit={{
-								height: 0,
-								opacity: 0,
-								overflow: "hidden",
-								transition: { duration: fast },
-							}}
-							style={{ overflow: "hidden" }}
-						>
-							{children}
-						</m.div>
-					</CollapsibleContent>
-				)}
-			</AnimatePresence>
-		</Collapsible>
-	);
-}
-
-function GroundedRow({
-	field,
-	hasGrounding,
-	active,
-	flash = false,
-	onActive,
-	form,
-	currency,
-}: {
-	field: FieldView;
-	flash?: boolean;
-	currency: string;
-	hasGrounding: boolean;
-	active: boolean;
-	onActive: (on: boolean) => void;
-	form: ReviewForm;
-}) {
-	const notFound = hasGrounding && field.value.trim() !== "" && !field.box;
-	const id = fieldDomId(field.name);
-	return (
-		<fieldset
-			aria-labelledby={`${id}-label`}
-			className={cn(
-				"grid min-w-0 grid-cols-[7rem_1fr] items-center gap-3 rounded-md px-2 py-1 transition-colors",
-				active && "bg-accent",
-				flash && "flash",
-			)}
-			onMouseEnter={() => onActive(true)}
-			onMouseLeave={() => onActive(false)}
-			onFocus={() => onActive(true)}
-			onBlur={() => onActive(false)}
-		>
-			<Label id={`${id}-label`} htmlFor={id} className="text-muted-foreground">
-				{field.label}
-			</Label>
-			<div className="flex items-center gap-2">
-				<form.Field name={field.key}>
-					{(f) => (
-						<div
-							className={cn(
-								"relative",
-								field.input === "money" && "w-36",
-								field.input === "date" && "w-44",
-								field.input === "last4" && "w-24",
-								field.input === "text" && "flex-1",
-							)}
-						>
-							{field.input === "money" && (
-								<span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
-									{currencySymbol(currency)}
+						</div>
+						<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+							{nav.position && (
+								<span className="w-full text-sm text-faint tabular-nums sm:mr-1 sm:w-auto">
+									{nav.position}
 								</span>
 							)}
-							<Input
-								id={id}
-								type={field.input === "date" ? "date" : "text"}
-								inputMode={field.input === "money" ? "decimal" : undefined}
-								maxLength={field.input === "last4" ? 4 : undefined}
-								className={cn(
-									"bg-background tabular-nums",
-									field.input === "money" && "pl-8",
-								)}
-								value={f.state.value}
-								onChange={(e) => f.handleChange(e.target.value)}
-								onBlur={f.handleBlur}
-							/>
-						</div>
-					)}
-				</form.Field>
-				{notFound && (
-					<Badge className="shrink-0 bg-warn-soft font-medium text-warn">
-						Not found on receipt
-					</Badge>
-				)}
-			</div>
-		</fieldset>
-	);
-}
-
-type LineItem = ReviewForm["state"]["values"]["lineItems"][number];
-
-function LineItemRow({
-	form,
-	item,
-	index: i,
-	onRemove,
-}: {
-	form: ReviewForm;
-	item: LineItem;
-	index: number;
-	onRemove: () => void;
-}) {
-	const present = useIsPresent();
-	const label = (what: string) => `Item ${i + 1} ${what}`;
-	// An exiting row keeps its old index, which now points at a different item,
-	// so it shows the values it had when removed instead of reading the form.
-	if (!present)
-		return (
-			<div className="flex items-center gap-2 pb-2">
-				<Input
-					aria-label={label("description")}
-					value={item.description}
-					readOnly
-				/>
-				<Input className="w-16 text-right" value={item.quantity} readOnly />
-				<Input className="w-28 text-right" value={item.amount} readOnly />
-				<Button type="button" variant="ghost" size="icon-sm" disabled>
-					<X />
-				</Button>
-			</div>
-		);
-	return (
-		<div className="flex items-center gap-2 pb-2">
-			<form.Field name={`lineItems[${i}].description`}>
-				{(f) => (
-					<Input
-						aria-label={label("description")}
-						value={f.state.value}
-						onChange={(e) => f.handleChange(e.target.value)}
-					/>
-				)}
-			</form.Field>
-			<form.Field name={`lineItems[${i}].quantity`}>
-				{(f) => (
-					<Input
-						aria-label={label("quantity")}
-						className="w-16 text-right"
-						inputMode="decimal"
-						value={f.state.value}
-						onChange={(e) => f.handleChange(e.target.value)}
-					/>
-				)}
-			</form.Field>
-			<form.Field name={`lineItems[${i}].amount`}>
-				{(f) => (
-					<Input
-						aria-label={label("amount")}
-						className="w-28 text-right"
-						inputMode="decimal"
-						value={f.state.value}
-						onChange={(e) => f.handleChange(e.target.value)}
-					/>
-				)}
-			</form.Field>
-			<Button
-				type="button"
-				variant="ghost"
-				size="icon-sm"
-				aria-label={`Remove item ${i + 1}`}
-				onClick={onRemove}
-			>
-				<X />
-			</Button>
-		</div>
-	);
-}
-
-function LineItems({ form }: { form: ReviewForm }) {
-	const { fast, base } = useMotionTokens();
-	const [open, setOpen] = useState(false);
-	const focus = useItemFocus();
-	useEffect(() => {
-		if (focus?.from === "box") setOpen(true);
-	}, [focus]);
-	return (
-		<form.Field name="lineItems" mode="array">
-			{(items) => (
-				<Disclosure
-					label={`Line items (${items.state.value.length})`}
-					open={open}
-					onOpenChange={setOpen}
-				>
-					<div className="pt-3">
-						{items.state.value.length === 0 && (
-							<p className="pb-2 text-sm text-muted-foreground">
-								No line items.
-							</p>
-						)}
-						<AnimatePresence initial={false}>
-							{items.state.value.map((item, i) => (
-								<m.div
-									key={item.rowId}
-									id={itemDomId(item.rowId)}
-									{...{ [ITEM_ROW_ATTR]: item.rowId }}
-									className={cn(
-										"rounded-md transition-colors",
-										focus?.rowId === item.rowId && "bg-accent",
-									)}
-									onMouseEnter={() =>
-										setItemFocus({ rowId: item.rowId, from: "row" })
-									}
-									onMouseLeave={() => setItemFocus(null)}
-									onFocus={() =>
-										setItemFocus({ rowId: item.rowId, from: "row" })
-									}
-									onBlur={() => setItemFocus(null)}
-									initial={{ opacity: 0, y: -4 }}
-									animate={{
-										opacity: 1,
-										y: 0,
-										transition: { duration: base },
-									}}
-									exit={{
-										opacity: 0,
-										height: 0,
-										overflow: "hidden",
-										transition: { duration: fast },
-									}}
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-lg"
+								className="pointer-coarse:size-11"
+								aria-label="Previous receipt (k)"
+								title="Previous receipt (k)"
+								disabled={!nav.prevId}
+								onClick={() => nav.go(nav.prevId)}
+							>
+								<ChevronLeft strokeWidth={1.5} />
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								size="lg"
+								className="min-w-[5.5rem] pointer-coarse:h-11"
+								title="Next receipt (j)"
+								disabled={!nav.nextId}
+								onClick={() => nav.go(nav.nextId)}
+							>
+								{approved ? "Next" : "Skip"}
+							</Button>
+							{approved ? (
+								<Button
+									type="button"
+									size="lg"
+									aria-pressed
+									title="Approved. Click to mark it not approved."
+									className="min-w-[8.5rem] flex-1 sm:flex-none bg-accent text-accent-foreground hover:bg-accent/70 pointer-coarse:h-11"
+									onClick={unapprove}
 								>
-									<LineItemRow
-										form={form}
-										item={item}
-										index={i}
-										onRemove={() => items.removeValue(i)}
-									/>
-								</m.div>
-							))}
-						</AnimatePresence>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onClick={() =>
-								items.pushValue({
-									rowId: crypto.randomUUID(),
-									description: "",
-									quantity: "",
-									amount: "",
-									kind: null,
-								})
-							}
-						>
-							Add item
-						</Button>
+									<DrawnCheck draw={justApproved} />
+									Approved
+								</Button>
+							) : (
+								<Button
+									type="button"
+									size="lg"
+									className="min-w-[8.5rem] flex-1 sm:flex-none pointer-coarse:h-11"
+									disabled={busy || blocked}
+									aria-describedby={blocked ? "review-issues" : undefined}
+									ref={approveRef}
+									onClick={() => approve(false)}
+								>
+									Approve
+								</Button>
+							)}
+							<DropdownMenu>
+								<DropdownMenuTrigger asChild>
+									<Button
+										type="button"
+										variant="outline"
+										size="icon-lg"
+										className="pointer-coarse:size-11"
+										aria-label="More actions"
+									>
+										<Ellipsis strokeWidth={1.5} />
+									</Button>
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="end">
+									<DropdownMenuItem
+										className="text-destructive data-[highlighted]:bg-destructive-soft data-[highlighted]:text-destructive [&_svg]:text-destructive"
+										onSelect={() => setDeleting(true)}
+									>
+										<Trash2 strokeWidth={1.5} />
+										Delete receipt
+									</DropdownMenuItem>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						</div>
 					</div>
-				</Disclosure>
-			)}
-		</form.Field>
+
+					<Notices>
+						{autosave.status.kind === "error" && (
+							<Notice
+								key="save"
+								tone="error"
+								role="alert"
+								actions={
+									<Button
+										type="button"
+										variant="outline"
+										className={SMALL_BUTTON}
+										onClick={commit}
+									>
+										Try again
+									</Button>
+								}
+							>
+								Your last change was not saved. {autosave.status.message}
+							</Notice>
+						)}
+						{run?.status === "failed" && !busy && (
+							<Notice
+								key="failed"
+								tone="error"
+								actions={<ReadAgain {...readAgainProps} variant="default" />}
+							>
+								Could not read this photo
+								{run.error ? `: ${run.error.replace(/\.$/, "")}` : ""}.{" "}
+								{approved
+									? "The values you approved are unchanged."
+									: "Fill in the fields from the photo, or read it again."}
+							</Notice>
+						)}
+						{stuck && (
+							<Notice
+								key="stuck"
+								tone="muted"
+								actions={<ReadAgain {...readAgainProps} />}
+							>
+								This read is taking longer than it should. You can start it
+								again.
+							</Notice>
+						)}
+						{!approved &&
+							!busy &&
+							(confirming ? reasons : issues).length > 0 && (
+								<Notice
+									key="issues"
+									id="review-issues"
+									tone="warn"
+									role={confirming ? "alert" : "status"}
+									actions={
+										confirming && (
+											<>
+												<Button
+													type="button"
+													className={SMALL_BUTTON}
+													autoFocus
+													disabled={blocked}
+													onClick={() => approve(true)}
+												>
+													Approve anyway
+												</Button>
+												<Button
+													type="button"
+													variant="outline"
+													className={SMALL_BUTTON}
+													onClick={() => {
+														setConfirming(false);
+														approveRef.current?.focus();
+													}}
+												>
+													Keep editing
+												</Button>
+											</>
+										)
+									}
+								>
+									{(confirming ? reasons : issues.map((i) => i.text)).join(" ")}
+									{confirming && " Approve anyway?"}
+								</Notice>
+							)}
+						{showApprovedNotice && (
+							<Notice
+								key="approved"
+								tone="accent"
+								icon={<DrawnCheck draw />}
+								actions={
+									nav.nextId ? (
+										<Button
+											ref={nextRef}
+											type="button"
+											className={SMALL_BUTTON}
+											onClick={() => nav.go(nav.nextId)}
+										>
+											Next receipt
+										</Button>
+									) : (
+										<Button asChild className={SMALL_BUTTON}>
+											<Link
+												ref={nextRef}
+												to="/"
+												search={{ filter: nav.filter, selected: doc.id }}
+											>
+												Back to receipts
+											</Link>
+										</Button>
+									)
+								}
+							>
+								{tidy.pct(values.deductiblePct) === "0"
+									? "Approved. At 0% it adds nothing to your write-offs."
+									: `Approved. It now counts toward your ${year ? `${year} ` : ""}write-offs.`}
+							</Notice>
+						)}
+					</Notices>
+				</div>
+
+				<div className="grid items-start gap-10 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
+					<div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
+						<ReceiptImage
+							src={doc.fileUrl}
+							alt={`Photo of ${title}`}
+							fields={fields}
+							items={itemMap}
+							active={active}
+							onActive={setActive}
+							onPick={pick}
+							overlay={<ReadingOverlay show={busy} />}
+						/>
+					</div>
+
+					<form
+						className="min-w-0"
+						onSubmit={(e) => {
+							e.preventDefault();
+							commit();
+						}}
+						onKeyDown={(e) => {
+							if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+								e.preventDefault();
+								commit();
+							}
+						}}
+					>
+						<fieldset
+							disabled={busy}
+							aria-busy={busy}
+							className={cn("flex min-w-0 flex-col gap-6", busy && "rerunning")}
+						>
+							<section
+								aria-label="Receipt fields"
+								className="-mx-2.5 grid grid-cols-2 gap-x-3 gap-y-1"
+							>
+								{GROUNDED_ORDER.filter((n) => fields[n].primary).map((name) => {
+									const f = fields[name];
+									return (
+										<FieldCell
+											key={name}
+											name={f.key}
+											id={fieldDomId(name)}
+											label={f.label}
+											kind={f.input}
+											active={active === name}
+											hardToRead={f.hardToRead}
+											onActive={(on) => setActive(on ? name : null)}
+											className={
+												name === "merchant" ? "max-sm:col-span-2" : undefined
+											}
+										/>
+									);
+								})}
+							</section>
+							<LineItems />
+							<WriteOff />
+							<Details
+								run={run}
+								fields={fields}
+								issues={issues}
+								active={active}
+								onActive={setActive}
+								open={detailsOpen}
+								onOpenChange={setDetailsOpen}
+								readAgain={readAgainProps}
+							/>
+						</fieldset>
+					</form>
+				</div>
+			</div>
+			<DeleteReceiptDialog
+				id={doc.id}
+				title={title}
+				open={deleting}
+				onOpenChange={setDeleting}
+				onDeleted={() => nav.go(nav.nextId)}
+			/>
+		</ReviewProvider>
 	);
 }
 
-function RunDetails({ run }: { run: RunDto | null }) {
-	if (!run)
-		return (
-			<p className="text-sm text-muted-foreground">
-				No extraction has run for this receipt.
-			</p>
-		);
-	const tokens =
-		run.inputTokens === null && run.outputTokens === null
-			? null
-			: `${run.inputTokens ?? 0} in, ${run.outputTokens ?? 0} out`;
-	const rows: [string, ReactNode][] = [
-		["Model", run.model],
-		["Effort", run.effort],
-		["Tokens", tokens ?? "Pending"],
-		["Cost", run.costUsd === null ? "Pending" : `$${run.costUsd.toFixed(4)}`],
-		[
-			"Failed checks",
-			run.failedChecks.map((c) => c.replaceAll("_", " ")).join(", ") || "None",
-		],
-	];
+/** Notices under the header open their own space instead of pushing the page in one frame. */
+function Notices({ children }: { children: ReactNode }) {
+	const { fast, base } = useMotionTokens();
 	return (
-		<Disclosure label="Details">
-			<div className="space-y-4 pt-3">
-				<dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5 text-sm">
-					{rows.map(([k, v]) => (
-						<div key={k} className="contents">
-							<dt className="text-muted-foreground">{k}</dt>
-							<dd>{v}</dd>
-						</div>
-					))}
-				</dl>
-				{run.error && <p className="text-sm text-destructive">{run.error}</p>}
-			</div>
-		</Disclosure>
+		<div className="flex flex-col">
+			<AnimatePresence initial={false}>
+				{Children.toArray(children).map((child) => (
+					<m.div
+						key={isValidElement(child) ? child.key : undefined}
+						initial={{ height: 0, opacity: 0 }}
+						animate={{
+							height: "auto",
+							opacity: 1,
+							transition: { duration: base },
+							transitionEnd: { overflow: "visible" },
+						}}
+						exit={{
+							height: 0,
+							opacity: 0,
+							overflow: "hidden",
+							transition: { duration: fast },
+						}}
+						style={{ overflow: "hidden" }}
+					>
+						<div className="pt-3">{child}</div>
+					</m.div>
+				))}
+			</AnimatePresence>
+		</div>
 	);
 }

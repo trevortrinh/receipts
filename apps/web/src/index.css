@@ -144,8 +144,7 @@
 	}
 }
 
-.shimmer,
-.rerunning :is(input, button, [role="combobox"]):disabled {
+.shimmer {
 	background-image: linear-gradient(
 		100deg,
 		transparent 30%,
@@ -159,7 +158,7 @@
 	opacity: 0.75;
 }
 .sweep {
-	animation: sweep 1.2s var(--ease-out) infinite;
+	animation: sweep 1.2s linear infinite;
 }
 .flash {
 	animation: flash 1400ms ease-out;
@@ -288,8 +287,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
 	.shimmer,
-	.sweep,
-	.rerunning :is(input, button, [role="combobox"]):disabled {
+	.sweep {
 		animation: soft-fade 1.6s ease-in-out infinite;
 		background-image: none;
 	}
