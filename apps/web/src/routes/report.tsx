@@ -1,7 +1,11 @@
 import type { ReportCurrencyDto } from "@receipts/schemas";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { EmptyState } from "@/components/EmptyState";
+import { GrowingChart } from "@/components/MotionIcons";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
 	Select,
 	SelectContent,
@@ -67,9 +71,17 @@ export function ReportPage() {
 				</p>
 			)}
 			{data?.currencies.length === 0 && (
-				<p className="py-12 text-center text-muted-foreground">
-					No receipts for {data.year}.
-				</p>
+				<EmptyState
+					icon={<GrowingChart />}
+					title={`No write-offs in ${data.year}`}
+					action={
+						<Link to="/" className={buttonVariants({ variant: "outline" })}>
+							Go to receipts
+						</Link>
+					}
+				>
+					Receipts you approve with a {data.year} date add up here.
+				</EmptyState>
 			)}
 			{data?.currencies.map((c) => (
 				<CurrencySection key={c.currency ?? "none"} year={data.year} {...c} />

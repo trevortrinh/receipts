@@ -7,11 +7,12 @@ import {
 	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
-import { Receipt, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { m } from "motion/react";
 import { useRef, useState } from "react";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { EmptyState } from "@/components/EmptyState";
+import { PrintingReceipt, Viewfinder } from "@/components/MotionIcons";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -286,7 +287,6 @@ export function DocumentsPage() {
 			aria-label="Receipts. Drop receipt images anywhere here to upload."
 			className={cn(
 				"relative -m-3 space-y-6 rounded-lg border border-transparent p-3",
-				over && "border-primary border-dashed bg-accent/40",
 			)}
 			onDragOver={(e) => {
 				e.preventDefault();
@@ -302,12 +302,14 @@ export function DocumentsPage() {
 			}}
 		>
 			{over && (
-				<div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-lg bg-background/90">
-					<Upload className="size-5 text-highlight" />
-					<p className="font-medium">Drop to upload</p>
-					<p className="text-sm text-muted-foreground">
-						JPEG, PNG or WebP photos of receipts
-					</p>
+				<div className="pointer-events-none absolute inset-0 z-10 flex min-h-80 rounded-lg bg-background/95 p-3">
+					<div className="pop-in flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-highlight bg-card text-center">
+						<Viewfinder />
+						<p className="mt-2 font-semibold">Drop to upload</p>
+						<p className="text-sm text-muted-foreground">
+							JPEG, PNG or WebP photos of receipts
+						</p>
+					</div>
 				</div>
 			)}
 			<div className="flex items-start justify-between gap-4">
@@ -372,7 +374,7 @@ export function DocumentsPage() {
 			)}
 			{data && data.length === 0 && (
 				<EmptyState
-					icon={Receipt}
+					icon={<PrintingReceipt />}
 					title="No receipts yet"
 					action={
 						<Button onClick={() => input.current?.click()}>

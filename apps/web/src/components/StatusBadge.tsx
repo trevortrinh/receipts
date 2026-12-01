@@ -1,7 +1,7 @@
 import type { RunStatus } from "@receipts/schemas";
-import { LoaderCircle } from "lucide-react";
 import { m } from "motion/react";
 import { useEffect, useRef } from "react";
+import { ReadingIcon } from "@/components/MotionIcons";
 import { Badge } from "@/components/ui/badge";
 import {
 	DISPLAY_STATUS_LABELS,
@@ -50,7 +50,7 @@ export function StatusBadge({
 				animate={{ opacity: 1, transition: { duration: fast } }}
 			>
 				{tone === "processing" ? (
-					<LoaderCircle className="spinner size-3" strokeWidth={1.5} />
+					<ReadingIcon />
 				) : (
 					<span className="size-1.5 rounded-full bg-current" />
 				)}

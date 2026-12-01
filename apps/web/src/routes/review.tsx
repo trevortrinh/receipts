@@ -29,6 +29,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { DrawnCheck, ReadingIcon } from "@/components/MotionIcons";
 import { ReceiptImage } from "@/components/ReceiptImage";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -158,7 +159,8 @@ function ReadingOverlay({ show }: { show: boolean }) {
 					<div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-highlight/15">
 						<div className="sweep h-full w-2/5 bg-highlight" />
 					</div>
-					<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
+					<span className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
+						<ReadingIcon />
 						Reading receipt
 					</span>
 				</m.div>
@@ -309,6 +311,14 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	const busy = awaiting || isActive(run?.status);
 	const reviewedAt = doc.receipt?.reviewedAt ?? null;
 	const approvedNow = reviewedAt !== null && !dirty;
+	// The check draws only when this session approves, never for a receipt that
+	// was already approved when the page loaded.
+	const [wasApproved, setWasApproved] = useState(approvedNow);
+	const [drawCheck, setDrawCheck] = useState(false);
+	if (approvedNow !== wasApproved) {
+		setWasApproved(approvedNow);
+		setDrawCheck(approvedNow);
+	}
 
 	function pick(name: GroundedField) {
 		if (!fields[name].primary) flushSync(() => setMoreOpen(true));
@@ -411,6 +421,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 							disabled={busy || save.isPending || approvedNow}
 							onClick={() => save.mutate(true)}
 						>
+							{approvedNow && <DrawnCheck draw={drawCheck} />}
 							{approvedNow ? "Approved" : "Approve"}
 						</Button>
 						<DropdownMenu>

@@ -1,10 +1,10 @@
 import type { InsightsCurrencyDto, InsightsDto } from "@receipts/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChartColumn } from "lucide-react";
 import { m } from "motion/react";
 import { useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
+import { GrowingChart } from "@/components/MotionIcons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
 	Select,
@@ -209,7 +209,7 @@ function Body({ data }: { data: InsightsDto }) {
 	if (data.currencies.length === 0)
 		return (
 			<EmptyState
-				icon={ChartColumn}
+				icon={<GrowingChart />}
 				title={`Nothing to show for ${data.year}`}
 				action={
 					<Link to="/" className={buttonVariants({ variant: "outline" })}>
