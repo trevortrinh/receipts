@@ -10,7 +10,7 @@ import {
 import { useLayoutEffect, useRef } from "react";
 import { Logo } from "./components/Logo";
 import { APP_NAME, REPO_URL } from "./lib/brand";
-import { DISPLAY_STATUS_LABELS, type DisplayStatus } from "./lib/format";
+import { type QueueSearch, validateQueueSearch } from "./lib/queue";
 import { Toaster } from "./lib/toast";
 import { DocumentsPage } from "./routes/documents";
 import { InsightsPage } from "./routes/insights";
@@ -154,18 +154,22 @@ const rootRoute = createRootRoute({
 	head: () => pageTitle(),
 });
 
-const isDisplayStatus = (v: unknown): v is DisplayStatus =>
-	typeof v === "string" && v in DISPLAY_STATUS_LABELS;
-
-/** `?filter=` picks a status chip on the list, so other pages can link to it. */
-export type DocumentsSearch = { filter?: DisplayStatus };
+/**
+ * `?filter=` picks a status chip on the list, so other pages can link to it.
+ * `?selected=` is the receipt shown in the preview beside the list.
+ */
+export type DocumentsSearch = QueueSearch & { selected?: string };
 
 export const documentsRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
 	component: DocumentsPage,
-	validateSearch: (search: Record<string, unknown>): DocumentsSearch =>
-		isDisplayStatus(search.filter) ? { filter: search.filter } : {},
+	validateSearch: (search: Record<string, unknown>): DocumentsSearch => ({
+		...validateQueueSearch(search),
+		...(typeof search.selected === "string"
+			? { selected: search.selected }
+			: {}),
+	}),
 	head: () => pageTitle(),
 });
 
