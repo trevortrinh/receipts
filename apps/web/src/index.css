@@ -74,6 +74,82 @@
 	--duration-number: 250ms;
 }
 
+/* Motion that is not a Tailwind utility. Each has a reduced-motion variant below. */
+@keyframes spinner {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes shimmer {
+	from {
+		background-position: 200% 0;
+	}
+	to {
+		background-position: -200% 0;
+	}
+}
+@keyframes sweep {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+@keyframes flash {
+	from {
+		background-color: color-mix(in srgb, var(--highlight) 22%, transparent);
+	}
+	to {
+		background-color: transparent;
+	}
+}
+@keyframes soft-fade {
+	50% {
+		opacity: 0.4;
+	}
+}
+
+.spinner {
+	animation: spinner 700ms linear infinite;
+}
+.shimmer,
+.rerunning :is(input, button, [role="combobox"]):disabled {
+	background-image: linear-gradient(
+		100deg,
+		transparent 30%,
+		color-mix(in srgb, var(--highlight) 14%, transparent) 50%,
+		transparent 70%
+	);
+	background-size: 200% 100%;
+	animation: shimmer 1.6s linear infinite;
+}
+.rerunning :is(input, button, [role="combobox"]):disabled {
+	opacity: 0.75;
+}
+.sweep {
+	animation: sweep 1.2s var(--ease-out) infinite;
+}
+.flash {
+	animation: flash 1400ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner,
+	.shimmer,
+	.sweep,
+	.rerunning :is(input, button, [role="combobox"]):disabled {
+		animation: soft-fade 1.6s ease-in-out infinite;
+		background-image: none;
+	}
+	.sweep {
+		transform: none;
+	}
+	.flash {
+		animation-duration: 600ms;
+	}
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring/50;

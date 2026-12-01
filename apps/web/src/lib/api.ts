@@ -1,6 +1,7 @@
 import type {
 	DocumentDetailDto,
 	DocumentSummaryDto,
+	InsightsDto,
 	ReceiptDto,
 	ReceiptPatch,
 	ReportDto,
@@ -75,4 +76,5 @@ export const api = {
 			json("PATCH", patch),
 		),
 	report: (year: number) => request<ReportDto>(`/report?year=${year}`),
+	insights: (year: number) => request<InsightsDto>(`/insights?year=${year}`),
 };

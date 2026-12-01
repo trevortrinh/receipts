@@ -7,11 +7,27 @@ import type {
 } from "@receipts/schemas";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getRouteApi, Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronLeft, X } from "lucide-react";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import {
+	Braces,
+	ChevronDown,
+	ChevronLeft,
+	ChevronUp,
+	Ellipsis,
+	RefreshCw,
+	X,
+} from "lucide-react";
 import { AnimatePresence, m, useIsPresent } from "motion/react";
-import { type ReactNode, useMemo, useState } from "react";
+import {
+	type ReactNode,
+	useEffect,
+	useEffectEvent,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { flushSync } from "react-dom";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { ReceiptImage } from "@/components/ReceiptImage";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +37,18 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -34,6 +62,7 @@ import { api } from "@/lib/api";
 import {
 	buildFieldMap,
 	type FieldView,
+	type FormValues,
 	fieldDomId,
 	GROUNDED_ORDER,
 	toFormValues,
@@ -50,16 +79,45 @@ import {
 	writeOffCents,
 } from "@/lib/format";
 import { useMotionTokens } from "@/lib/motion";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-const useReviewForm = (receipt: ReceiptDto | null) =>
-	useForm({ defaultValues: toFormValues(receipt) });
+const useReviewForm = (receipt: ReceiptDto | null) => {
+	// Defaults are read once. Later receipt changes reach the form through reset().
+	const [initial] = useState(() => toFormValues(receipt));
+	return useForm({ defaultValues: initial });
+};
 
 type ReviewForm = ReturnType<typeof useReviewForm>;
 
 const route = getRouteApi("/documents/$id");
 
 const NO_CATEGORY = "none";
+
+const FORM_KEYS = Object.keys(toFormValues(null)) as (keyof FormValues)[];
+
+const isTyping = (t: EventTarget | null) =>
+	t instanceof HTMLElement &&
+	(t.isContentEditable ||
+		["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) ||
+		t.getAttribute("role") === "combobox");
+
+function ReviewSkeleton() {
+	return (
+		<div role="status" aria-label="Loading receipt" className="space-y-6">
+			<div className="shimmer h-8 w-64 rounded bg-muted" />
+			<div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+				<div className="shimmer h-[28rem] rounded-lg bg-muted" />
+				<div className="space-y-3">
+					{Array.from({ length: 6 }, (_, i) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+						<div key={i} className="shimmer h-9 rounded-lg bg-muted" />
+					))}
+				</div>
+			</div>
+		</div>
+	);
+}
 
 export function ReviewPage() {
 	const { id } = route.useParams();
@@ -70,21 +128,51 @@ export function ReviewPage() {
 			isActive(q.state.data?.latestRun?.status) ? 1500 : false,
 	});
 
-	if (isPending)
-		return <p className="text-muted-foreground">Loading receipt...</p>;
+	if (isPending) return <ReviewSkeleton />;
 	if (error)
 		return (
 			<p className="text-destructive" role="alert">
 				Could not load this receipt: {error.message}
 			</p>
 		);
-	return <Review key={JSON.stringify(data.receipt)} doc={data} />;
+	// Keyed by id only: a save or rerun updates the form in place, so the save
+	// state and the user's scroll position survive it.
+	return <Review key={data.id} doc={data} />;
+}
+
+function ReadingOverlay({ show }: { show: boolean }) {
+	const { fast } = useMotionTokens();
+	return (
+		<AnimatePresence>
+			{show && (
+				<m.div
+					className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg bg-background/40"
+					initial={{ opacity: 0 }}
+					animate={{ opacity: 1 }}
+					exit={{ opacity: 0, transition: { duration: fast } }}
+				>
+					<div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-highlight/15">
+						<div className="sweep h-full w-2/5 bg-highlight" />
+					</div>
+					<span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
+						Reading receipt
+					</span>
+				</m.div>
+			)}
+		</AnimatePresence>
+	);
 }
 
 function Review({ doc }: { doc: DocumentDetailDto }) {
 	const queryClient = useQueryClient();
+	const navigate = useNavigate();
 	const [active, setActive] = useState<GroundedField | null>(null);
 	const [moreOpen, setMoreOpen] = useState(false);
+	const [jsonOpen, setJsonOpen] = useState(false);
+	const [confirmOpen, setConfirmOpen] = useState(false);
+	const [awaiting, setAwaiting] = useState(false);
+	const [rerunId, setRerunId] = useState<string | null>(null);
+	const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
 	const run = doc.latestRun;
 
 	const form = useReviewForm(doc.receipt);
@@ -98,26 +186,105 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	const refresh = () =>
 		queryClient.invalidateQueries({ queryKey: ["document", doc.id] });
 
+	const receiptJson = JSON.stringify(doc.receipt);
+	const syncedJson = useRef(receiptJson);
+
 	const save = useMutation({
 		mutationFn: (approve: boolean) =>
 			api.patchReceipt(doc.id, toPatch(form.state.values, approve)),
 		onSuccess: (receipt) => {
+			syncedJson.current = JSON.stringify(receipt);
+			form.reset(toFormValues(receipt));
 			queryClient.setQueryData<DocumentDetailDto>(["document", doc.id], (d) =>
 				d ? { ...d, receipt } : d,
 			);
 			queryClient.invalidateQueries({ queryKey: ["documents"] });
 			queryClient.invalidateQueries({ queryKey: ["report"] });
+			queryClient.invalidateQueries({ queryKey: ["insights"] });
 		},
 	});
 	const rerun = useMutation({
 		mutationFn: () => api.rerun(doc.id),
-		onSuccess: refresh,
+		onSuccess: (r) => {
+			setRerunId(r.id);
+			refresh();
+		},
+		onError: (e) => {
+			setAwaiting(false);
+			toast(`Extraction failed: ${e.message}`, "error");
+		},
 	});
+
+	function startRerun() {
+		setConfirmOpen(false);
+		setAwaiting(true);
+		rerun.mutate();
+	}
+
+	// A receipt that changed on the server (a finished rerun) replaces the form,
+	// and the fields whose values differ flash once.
+	useEffect(() => {
+		if (receiptJson === syncedJson.current) return;
+		syncedJson.current = receiptJson;
+		const next = toFormValues(doc.receipt);
+		const before = form.state.values;
+		setChanged(
+			new Set(
+				FORM_KEYS.filter(
+					(k) => JSON.stringify(before[k]) !== JSON.stringify(next[k]),
+				),
+			),
+		);
+		form.reset(next);
+	}, [receiptJson, doc.receipt, form]);
+
+	useEffect(() => {
+		if (changed.size === 0) return;
+		const t = setTimeout(() => setChanged(new Set()), 1600);
+		return () => clearTimeout(t);
+	}, [changed]);
+
+	useEffect(() => {
+		if (!awaiting || !rerunId || !run || run.id !== rerunId) return;
+		if (isActive(run.status)) return;
+		setAwaiting(false);
+		setRerunId(null);
+		if (run.status === "failed")
+			toast(`Extraction failed: ${run.error ?? "unknown error"}`, "error");
+		else toast("Extraction updated");
+	}, [awaiting, rerunId, run]);
+
+	const documents = useQuery({
+		queryKey: ["documents"],
+		queryFn: api.listDocuments,
+	});
+	const list = documents.data ?? [];
+	const index = list.findIndex((d) => d.id === doc.id);
+	const prevId = index > 0 ? list[index - 1]?.id : undefined;
+	const nextId = index >= 0 ? list[index + 1]?.id : undefined;
+
+	const go = useEffectEvent((to: string | undefined) => {
+		if (!to) return;
+		if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+		navigate({ to: "/documents/$id", params: { id: to } });
+	});
+
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+			if (document.querySelector("[role=dialog], [role=menu]")) return;
+			if (e.key === "j") go(nextId);
+			if (e.key === "k") go(prevId);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [nextId, prevId]);
 
 	const writeOff = writeOffCents(values.total, values.deductiblePct);
 	const currency = values.currency || "USD";
-	const running = isActive(run?.status);
+	const busy = awaiting || isActive(run?.status);
 	const reviewedAt = doc.receipt?.reviewedAt ?? null;
+	const approvedNow = reviewedAt !== null && !dirty;
 
 	function pick(name: GroundedField) {
 		if (!fields[name].primary) flushSync(() => setMoreOpen(true));
@@ -131,25 +298,28 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 			field={fields[name]}
 			hasGrounding={run?.grounding != null}
 			active={active === name}
+			flash={changed.has(fields[name].key)}
 			onActive={(on) => setActive(on ? name : null)}
 			form={form}
 		/>
 	);
 	const primary = GROUNDED_ORDER.filter((n) => fields[n].primary);
 	const secondary = GROUNDED_ORDER.filter((n) => !fields[n].primary);
+	const saveError = save.error ?? rerun.error;
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1.5">
-				<Link
-					to="/"
-					className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-				>
-					<ChevronLeft className="size-4" />
-					Receipts
-				</Link>
-				<div className="flex flex-wrap items-center gap-3">
-					<h1 className="text-2xl font-semibold tracking-tight">
+			<div className="sticky top-0 z-20 -mx-6 -mt-8 border-b bg-background/85 backdrop-blur-md">
+				<div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-6">
+					<Link
+						to="/"
+						className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground"
+					>
+						<ChevronLeft className="size-4" strokeWidth={1.5} />
+						<span className="max-sm:sr-only">Receipts</span>
+					</Link>
+					<div className="h-5 w-px shrink-0 bg-border" />
+					<h1 className="min-w-0 truncate text-[15px] font-semibold">
 						{receiptTitle({
 							merchant: values.merchant || null,
 							category: values.category || null,
@@ -157,18 +327,113 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 						}) ?? doc.filename}
 					</h1>
 					{run && (
-						<StatusBadge status={run.status} approved={reviewedAt !== null} />
+						<StatusBadge
+							status={run.status}
+							approved={reviewedAt !== null}
+							processing={busy}
+						/>
 					)}
-					{reviewedAt && (
-						<span className="text-sm text-muted-foreground">
-							Approved {formatDate(reviewedAt)}
+					<div className="ml-auto flex shrink-0 items-center gap-2">
+						<div className="flex items-center">
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label="Previous receipt (k)"
+								title="Previous receipt (k)"
+								disabled={!prevId}
+								onClick={() => go(prevId)}
+							>
+								<ChevronUp strokeWidth={1.5} />
+							</Button>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label="Next receipt (j)"
+								title="Next receipt (j)"
+								disabled={!nextId}
+								onClick={() => go(nextId)}
+							>
+								<ChevronDown strokeWidth={1.5} />
+							</Button>
+						</div>
+						<span
+							role="status"
+							className={cn(
+								"hidden min-w-[7.5rem] text-right text-sm sm:block",
+								dirty ? "text-warn" : "text-faint",
+							)}
+						>
+							{save.isPending ? "Saving" : dirty ? "Unsaved changes" : "Saved"}
 						</span>
-					)}
+						{dirty && (
+							<Button
+								type="submit"
+								form="review-form"
+								variant="outline"
+								size="sm"
+								disabled={save.isPending || busy}
+							>
+								Save
+							</Button>
+						)}
+						<Button
+							type="button"
+							disabled={busy || save.isPending || approvedNow}
+							onClick={() => save.mutate(true)}
+						>
+							{approvedNow ? "Approved" : "Approve"}
+						</Button>
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button
+									type="button"
+									variant="outline"
+									size="icon"
+									aria-label="More actions"
+								>
+									<Ellipsis strokeWidth={1.5} />
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="end">
+								<DropdownMenuItem
+									disabled={busy}
+									onSelect={() => (dirty ? setConfirmOpen(true) : startRerun())}
+								>
+									<RefreshCw strokeWidth={1.5} />
+									Rerun extraction
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									disabled={!run?.output}
+									onSelect={() => setJsonOpen(true)}
+								>
+									<Braces strokeWidth={1.5} />
+									View JSON
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
+					</div>
 				</div>
 			</div>
 
+			{(saveError || reviewedAt) && (
+				<div className="flex flex-wrap items-center gap-3 text-sm">
+					{reviewedAt && (
+						<span className="text-muted-foreground">
+							Approved {formatDate(reviewedAt)}
+						</span>
+					)}
+					{saveError && (
+						<span className="text-destructive" role="alert">
+							{saveError.message}
+						</span>
+					)}
+				</div>
+			)}
+
 			<div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-				<div className="lg:sticky lg:top-6">
+				<div className="relative lg:sticky lg:top-20">
 					<ReceiptImage
 						src={doc.fileUrl}
 						alt={`Photo of ${doc.filename}`}
@@ -177,153 +442,167 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 						onActive={setActive}
 						onPick={pick}
 					/>
+					<ReadingOverlay show={busy} />
 				</div>
 
 				<form
+					id="review-form"
 					className="space-y-6"
 					onSubmit={(e) => {
 						e.preventDefault();
-						save.mutate(false);
+						if (!busy && dirty) save.mutate(false);
 					}}
 				>
-					<div className="space-y-1">
-						{primary.map(row)}
-						<div className="grid grid-cols-[7rem_1fr] items-center gap-3 px-2 py-1">
-							<Label htmlFor="category" className="text-muted-foreground">
-								Category
-							</Label>
-							<form.Field name="category">
-								{(f) => (
-									<Select
-										value={f.state.value || NO_CATEGORY}
-										onValueChange={(v) =>
-											f.handleChange(v === NO_CATEGORY ? "" : (v as Category))
-										}
-									>
-										<SelectTrigger id="category" className="w-full">
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value={NO_CATEGORY}>Not set</SelectItem>
-											{CATEGORY_OPTIONS.map(([value, label]) => (
-												<SelectItem key={value} value={value}>
-													{label}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								)}
-							</form.Field>
-						</div>
-					</div>
-
-					<div className="rounded-lg bg-muted p-5">
-						<div className="flex items-end justify-between gap-4">
-							<div>
-								<p className="text-sm text-muted-foreground">Write-off</p>
-								<p className="mt-1 text-4xl font-semibold tracking-tight">
-									{writeOff === null ? (
-										<span className="text-base font-normal text-faint">
-											Set a total and a deductible percent
-										</span>
-									) : (
-										formatMoney(centsToString(writeOff), currency)
-									)}
-								</p>
-							</div>
-							<form.Field name="deductiblePct">
-								{(f) => (
-									<div className="space-y-1.5">
-										<Label
-											htmlFor="deductiblePct"
-											className="text-muted-foreground"
-										>
-											Deductible percent
-										</Label>
-										<div className="flex items-center gap-2">
-											<Input
-												id="deductiblePct"
-												className="w-24 bg-background text-right"
-												inputMode="decimal"
-												value={f.state.value}
-												onChange={(e) => f.handleChange(e.target.value)}
-												onBlur={f.handleBlur}
-											/>
-											<span className="text-muted-foreground">%</span>
-										</div>
-									</div>
-								)}
-							</form.Field>
-						</div>
-					</div>
-
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							disabled={save.isPending}
-							onClick={() => save.mutate(true)}
-						>
-							{reviewedAt ? "Save and approve again" : "Approve"}
-						</Button>
-						<Button
-							type="submit"
-							variant="outline"
-							disabled={!dirty || save.isPending}
-						>
-							Save
-						</Button>
-						<Button
-							type="button"
-							variant="ghost"
-							disabled={running || rerun.isPending}
-							onClick={() => rerun.mutate()}
-						>
-							Rerun extraction
-						</Button>
-						{save.isSuccess && !dirty && !save.isPending && (
-							<span className="text-sm text-primary" role="status">
-								Saved
-							</span>
-						)}
-						{(save.error || rerun.error) && (
-							<span className="text-sm text-destructive" role="alert">
-								{(save.error ?? rerun.error)?.message}
-							</span>
-						)}
-					</div>
-
-					<Disclosure
-						label="More fields"
-						open={moreOpen}
-						onOpenChange={setMoreOpen}
+					<fieldset
+						disabled={busy}
+						className={cn("min-w-0 space-y-6", busy && "rerunning")}
+						aria-busy={busy}
 					>
-						<div className="space-y-1 pt-2">
-							{secondary.map(row)}
-							<div className="grid grid-cols-[7rem_1fr] items-center gap-3 px-2 py-1">
-								<Label htmlFor="currency" className="text-muted-foreground">
-									Currency
+						<div className="space-y-1">
+							{primary.map(row)}
+							<div
+								className={cn(
+									"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1",
+									changed.has("category") && "flash",
+								)}
+							>
+								<Label htmlFor="category" className="text-muted-foreground">
+									Category
 								</Label>
-								<form.Field name="currency">
+								<form.Field name="category">
 									{(f) => (
-										<Input
-											id="currency"
-											className="w-24 uppercase"
-											maxLength={3}
-											value={f.state.value}
-											onChange={(e) => f.handleChange(e.target.value)}
-											onBlur={f.handleBlur}
-										/>
+										<Select
+											value={f.state.value || NO_CATEGORY}
+											onValueChange={(v) =>
+												f.handleChange(v === NO_CATEGORY ? "" : (v as Category))
+											}
+										>
+											<SelectTrigger id="category" className="w-full">
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value={NO_CATEGORY}>Not set</SelectItem>
+												{CATEGORY_OPTIONS.map(([value, label]) => (
+													<SelectItem key={value} value={value}>
+														<span className="flex items-center gap-2">
+															<CategoryIcon category={value} />
+															{label}
+														</span>
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
 									)}
 								</form.Field>
 							</div>
 						</div>
-					</Disclosure>
 
-					<LineItems form={form} />
+						<div className="rounded-lg bg-muted p-5">
+							<div className="flex items-end justify-between gap-4">
+								<div>
+									<p className="text-sm text-muted-foreground">Write-off</p>
+									<p className="mt-1 text-4xl font-semibold tracking-tight">
+										{writeOff === null ? (
+											<span className="text-base font-normal text-faint">
+												Set a total and a deductible percent
+											</span>
+										) : (
+											formatMoney(centsToString(writeOff), currency)
+										)}
+									</p>
+								</div>
+								<form.Field name="deductiblePct">
+									{(f) => (
+										<div className="space-y-1.5">
+											<Label
+												htmlFor="deductiblePct"
+												className="text-muted-foreground"
+											>
+												Deductible percent
+											</Label>
+											<div className="flex items-center gap-2">
+												<Input
+													id="deductiblePct"
+													className="w-24 bg-background text-right"
+													inputMode="decimal"
+													value={f.state.value}
+													onChange={(e) => f.handleChange(e.target.value)}
+													onBlur={f.handleBlur}
+												/>
+												<span className="text-muted-foreground">%</span>
+											</div>
+										</div>
+									)}
+								</form.Field>
+							</div>
+						</div>
+
+						<Disclosure
+							label="More fields"
+							open={moreOpen}
+							onOpenChange={setMoreOpen}
+						>
+							<div className="space-y-1 pt-2">
+								{secondary.map(row)}
+								<div
+									className={cn(
+										"grid grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1",
+										changed.has("currency") && "flash",
+									)}
+								>
+									<Label htmlFor="currency" className="text-muted-foreground">
+										Currency
+									</Label>
+									<form.Field name="currency">
+										{(f) => (
+											<Input
+												id="currency"
+												className="w-24 uppercase"
+												maxLength={3}
+												value={f.state.value}
+												onChange={(e) => f.handleChange(e.target.value)}
+												onBlur={f.handleBlur}
+											/>
+										)}
+									</form.Field>
+								</div>
+							</div>
+						</Disclosure>
+
+						<LineItems form={form} />
+					</fieldset>
 
 					<RunDetails run={run} />
 				</form>
 			</div>
+
+			<Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+				<DialogContent>
+					<DialogTitle>Rerun extraction?</DialogTitle>
+					<DialogDescription>
+						You have unsaved changes. A rerun replaces the extracted values, so
+						those changes will be lost.
+					</DialogDescription>
+					<div className="flex justify-end gap-2">
+						<Button variant="outline" onClick={() => setConfirmOpen(false)}>
+							Cancel
+						</Button>
+						<Button onClick={startRerun}>Rerun and replace</Button>
+					</div>
+				</DialogContent>
+			</Dialog>
+
+			<Dialog open={jsonOpen} onOpenChange={setJsonOpen}>
+				<DialogContent className="max-w-2xl">
+					<DialogTitle>Extraction JSON</DialogTitle>
+					<DialogDescription>
+						What the model returned for this run.
+					</DialogDescription>
+					<pre className="max-h-[60vh] overflow-auto rounded-lg bg-muted p-3 text-xs">
+						{JSON.stringify(run?.output, null, 2)}
+					</pre>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }
@@ -384,11 +663,13 @@ function GroundedRow({
 	field,
 	hasGrounding,
 	active,
+	flash = false,
 	onActive,
 	form,
 	currency,
 }: {
 	field: FieldView;
+	flash?: boolean;
 	currency: string;
 	hasGrounding: boolean;
 	active: boolean;
@@ -403,6 +684,7 @@ function GroundedRow({
 			className={cn(
 				"grid min-w-0 grid-cols-[7rem_1fr] items-center gap-3 rounded-lg px-2 py-1 transition-colors",
 				active && "bg-accent",
+				flash && "flash",
 			)}
 			onMouseEnter={() => onActive(true)}
 			onMouseLeave={() => onActive(false)}
@@ -595,7 +877,6 @@ function LineItems({ form }: { form: ReviewForm }) {
 }
 
 function RunDetails({ run }: { run: RunDto | null }) {
-	const [showJson, setShowJson] = useState(false);
 	if (!run)
 		return (
 			<p className="text-sm text-muted-foreground">
@@ -628,19 +909,6 @@ function RunDetails({ run }: { run: RunDto | null }) {
 					))}
 				</dl>
 				{run.error && <p className="text-sm text-destructive">{run.error}</p>}
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={() => setShowJson((v) => !v)}
-				>
-					{showJson ? "Hide JSON" : "Show JSON"}
-				</Button>
-				{showJson && (
-					<pre className="max-h-96 overflow-auto rounded-lg bg-muted p-3 text-xs">
-						{JSON.stringify(run.output, null, 2)}
-					</pre>
-				)}
 			</div>
 		</Disclosure>
 	);
