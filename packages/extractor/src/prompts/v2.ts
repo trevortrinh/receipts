@@ -2,7 +2,7 @@ import { CATEGORIES, ITEM_KINDS } from "@receipts/schemas";
 import type { PromptSpec } from "./types";
 import { buildUserContent } from "./v1";
 
-const KIND_GUIDE = `- coffee_tea: coffee, espresso drinks, tea, boba.
+export const KIND_GUIDE = `- coffee_tea: coffee, espresso drinks, tea, boba.
 - alcohol: beer, wine, spirits, cocktails.
 - soft_drinks: soda, juice, water, energy drinks, milk drinks that are not coffee.
 - breakfast: eggs, pancakes, breakfast sandwiches and plates.

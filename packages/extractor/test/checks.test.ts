@@ -20,7 +20,7 @@ const good: Receipt = {
 
 describe("runChecks", () => {
 	test("a consistent receipt fails nothing", () => {
-		expect(runChecks(good)).toEqual([]);
+		expect(runChecks(good, null)).toEqual([]);
 	});
 
 	test("floating point sums are compared in cents", () => {
@@ -35,38 +35,39 @@ describe("runChecks", () => {
 				{ description: "b", quantity: 1, amount: "0.20", kind: null },
 			],
 		};
-		expect(runChecks(r)).toEqual([]);
+		expect(runChecks(r, null)).toEqual([]);
 	});
 
 	test("flags line items that do not add to the subtotal", () => {
-		expect(runChecks({ ...good, subtotal: "13.01", total: "16.12" })).toEqual([
-			"line_items_match_subtotal",
-		]);
+		expect(
+			runChecks({ ...good, subtotal: "13.01", total: "16.12" }, null),
+		).toEqual(["line_items_match_subtotal"]);
 	});
 
 	test("flags a total that disagrees with subtotal, tax and tip", () => {
-		expect(runChecks({ ...good, total: "16.00" })).toEqual([
+		expect(runChecks({ ...good, total: "16.00" }, null)).toEqual([
 			"subtotal_tax_tip_match_total",
 		]);
 	});
 
 	test("a missing tip counts as zero", () => {
-		expect(runChecks({ ...good, tip: null, total: "14.11" })).toEqual([]);
+		expect(runChecks({ ...good, tip: null, total: "14.11" }, null)).toEqual([]);
 	});
 
 	test("flags a missing total and a missing date", () => {
-		expect(runChecks({ ...good, total: null, purchased_on: null })).toEqual([
-			"total_present",
-			"date_present",
-		]);
+		expect(
+			runChecks({ ...good, total: null, purchased_on: null }, null),
+		).toEqual(["total_present", "date_present"]);
 	});
 
 	test("skips arithmetic checks when there is nothing to compare", () => {
-		expect(runChecks({ ...good, subtotal: null, line_items: [] })).toEqual([]);
+		expect(
+			runChecks({ ...good, subtotal: null, line_items: [] }, null),
+		).toEqual([]);
 	});
 
 	test("an unparseable amount fails its check", () => {
-		expect(runChecks({ ...good, tax: "abc" })).toEqual([
+		expect(runChecks({ ...good, tax: "abc" }, null)).toEqual([
 			"subtotal_tax_tip_match_total",
 		]);
 	});

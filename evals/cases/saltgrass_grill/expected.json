@@ -1,0 +1,31 @@
+{
+	"merchant": "Saltgrass Grill",
+	"purchased_on": "2026-06-27",
+	"currency": "USD",
+	"subtotal": "39.50",
+	"tax": "3.16",
+	"tip": null,
+	"total": "42.66",
+	"payment_last4": "8240",
+	"category": "meals",
+	"line_items": [
+		{
+			"description": "Fish Tacos",
+			"quantity": null,
+			"amount": "15.00",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Bacon Burger",
+			"quantity": null,
+			"amount": "17.50",
+			"kind": "main_dish"
+		},
+		{
+			"description": "Lemonade",
+			"quantity": 2,
+			"amount": "7.00",
+			"kind": "soft_drinks"
+		}
+	]
+}
