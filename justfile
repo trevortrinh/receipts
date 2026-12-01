@@ -56,6 +56,13 @@ upload file:
 upload-samples:
     for f in samples/receipts/*; do just upload "$f"; done
 
+# Queue a rerun for every document with the API's current model and prompt (the API must be running)
+rerun-all:
+    curl -sf localhost:${PORT:-3000}/api/documents | jq -r '.[].id' | while read -r id; do \
+        printf '%s ' "$id"; \
+        curl -sf -X POST localhost:${PORT:-3000}/api/documents/$id/rerun | jq -r '.status'; \
+    done
+
 # Generate a migration after editing apps/api/src/db/schema.ts
 db-generate:
     cd apps/api && bunx drizzle-kit generate

@@ -71,6 +71,9 @@ Model, effort, and prompt version are config values, and each is part of a run's
 
 - Keep cases in the repo as `evals/cases/<name>/image.png` plus `expected.json`. Real customer documents never go in git. Use synthetic images, or real ones with consent and with location data stripped.
 - Compare numbers, dates, and IDs exactly in code. Use an LLM judge only for fuzzy text such as merchant names.
+- Compare an enum such as `kind` exactly, and report it as its own field. Report two numbers: whether every kind in a case matched, and the share of items whose kind matched. The second moves when one item is wrong, so it separates prompts sooner.
+- Give each case an unambiguous label. A grocery receipt with `meals` as its category failed on a correct model answer of `supplies`, and the judge was right to fail it. Pick fixtures whose expected value one reasonable reader would also pick.
+- Two agents running `just test` at once on one database corrupt each other, since the harness runs `truncate documents cascade`. Point each at its own database with `TEST_DATABASE_URL`.
 - Synthetic cases saturate fast: 5 of 5 on the first run. The eval set only separates models and prompts once it includes real photos with tilt, glare, handwriting, and creases.
 
 ## Pitfalls
@@ -113,6 +116,14 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 - **OCR drops spaces between words,** as in `BLUE DOORCAFE`. Let a word of four or more letters match inside the line with spaces removed.
 - **Accents break word matching.** Strip them with Unicode NFD normalization, so Café compares as cafe.
 - **A cropped photo has no merchant name to find.** That is a capture problem, not a grounding bug. Leave the field ungrounded.
+
+### Extraction schema and prompts
+
+- **A new field on a JSON column's shape reaches old rows as `undefined`.** `receipts.line_items` is a JSON column, so adding `kind` needed no migration, but rows saved earlier have no `kind` key. TypeScript types say the key exists. Read it with `?? null` at the edge, and count a missing kind as unclassified in reports.
+- **Rerunning a document does not backfill a reviewed receipt.** The worker never overwrites a row with `reviewed_at` set, so a rerun after a prompt change leaves reviewed receipts without the new field. The new answer sits in `extraction_runs.output`.
+- **A `max_tokens` of 4096 risks cutting off a long receipt once each line item carries a kind.** A kind adds about ten tokens per item, so a fifty-line grocery trip nears the limit. This is an estimate, not a measured failure. The extractor raises `ExtractionError` on `max_tokens` rather than saving a partial list. The limit is 16000 now.
+- **A prompt told to copy item text "as printed" copied the quantity prefix too,** as in `12 x 2x4 Stud 8ft`, and the count then sat in two fields. Tell the model to leave a leading count out of the description and put it in `quantity`.
+- **Say "every printed line" and give a count.** A bare "list each item" lets a model stop early on a long receipt. The v2 prompt says that a receipt with fifty or more lines still lists every line. A 40-line synthetic grocery case passed 40 of 40 on Haiku at effort `low`.
 
 ### API and worker
 

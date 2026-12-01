@@ -1,6 +1,6 @@
 import type { CheckName, Effort, RunStatus } from "./extraction";
 import type { Grounding, OcrResult } from "./ocr";
-import type { Category, LineItem, Receipt } from "./receipt";
+import type { Category, ItemKind, LineItem, Receipt } from "./receipt";
 
 export type RunDto = {
 	id: string;
@@ -75,6 +75,43 @@ export type ReportDto = {
 	totalWriteOff: string;
 };
 
+export type InsightKindRowDto = {
+	kind: ItemKind | "unclassified";
+	itemCount: number;
+	spend: string;
+};
+
+export type InsightItemDto = {
+	/** Normalized description: lowercase, whitespace collapsed, trailing punctuation removed. */
+	name: string;
+	count: number;
+	spend: string;
+};
+
+export type InsightMerchantDto = {
+	merchant: string;
+	receiptCount: number;
+	spend: string;
+};
+
+/** Every figure in this block is in one currency. Currencies are never summed together. */
+export type InsightsCurrencyDto = {
+	/** ISO 4217 code, or null for receipts whose currency was not read. */
+	currency: string | null;
+	receiptCount: number;
+	itemCount: number;
+	spend: string;
+	byKind: InsightKindRowDto[];
+	topItemsByCount: InsightItemDto[];
+	topItemsBySpend: InsightItemDto[];
+	topMerchants: InsightMerchantDto[];
+};
+
+export type InsightsDto = {
+	year: number;
+	currencies: InsightsCurrencyDto[];
+};
+
 export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
 
 /**
@@ -86,6 +123,7 @@ export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
  *   POST   /documents/:id/rerun    -> RunDto (queued)
  *   PATCH  /documents/:id/receipt  body ReceiptPatch -> ReceiptDto
  *   GET    /report?year=2026       -> ReportDto
+ *   GET    /insights?year=2026     -> InsightsDto
  *   GET    /health                 -> { ok: true }
  */
 export const API_PREFIX = "/api";
