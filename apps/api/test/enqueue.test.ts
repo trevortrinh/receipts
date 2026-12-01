@@ -3,7 +3,11 @@ import type { UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { documents, extractionRuns } from "../src/db/schema";
 import { extractConfigOf } from "../src/deps";
-import { EXTRACT_QUEUE, requeueQueuedRuns } from "../src/worker";
+import {
+	EXTRACT_QUEUE,
+	requeueQueuedRuns,
+	sendExtractJob,
+} from "../src/worker";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
 const open: Harness[] = [];
@@ -28,6 +32,18 @@ test("an upload retried after a failed enqueue still schedules extraction", asyn
 	const runs = await h.db.select().from(extractionRuns);
 	expect(runs.map((r) => r.id)).toHaveLength(1);
 	expect(await h.queuedRunIds()).toEqual([runs[0]?.id as string]);
+});
+
+test("a job sent in a transaction that rolls back is never queued", async () => {
+	const runId = crypto.randomUUID();
+	const rolledBack = h.db.transaction(async (tx) => {
+		await sendExtractJob(h.boss, tx, runId);
+		throw new Error("abort after send");
+	});
+	await expect(rolledBack).rejects.toThrow("abort after send");
+
+	const jobs = await h.boss.findJobs(EXTRACT_QUEUE, { data: { runId } });
+	expect(jobs).toEqual([]);
 });
 
 test("reruns converge on one queued job per run", async () => {
