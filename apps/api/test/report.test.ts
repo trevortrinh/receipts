@@ -97,6 +97,76 @@ test("report groups by category with write-off math", async () => {
 	expect((await h.app.request("/api/report?year=abc")).status).toBe(400);
 });
 
+test.failing("report totals each currency separately", async () => {
+	await addReceipt(10, {
+		currency: "CAD",
+		category: "meals",
+		purchasedOn: "2024-03-01",
+		total: "100.00",
+		deductiblePct: 50,
+	});
+	await addReceipt(11, {
+		currency: "USD",
+		category: "meals",
+		purchasedOn: "2024-04-01",
+		total: "100.00",
+		deductiblePct: 100,
+	});
+	await addReceipt(12, {
+		currency: null,
+		category: "software",
+		purchasedOn: "2024-05-01",
+		total: "5.00",
+		deductiblePct: 100,
+	});
+
+	const res = await h.app.request("/api/report?year=2024");
+	expect(await res.json()).toEqual({
+		year: 2024,
+		currencies: [
+			{
+				currency: "CAD",
+				rows: [
+					{
+						category: "meals",
+						count: 1,
+						total: "100.00",
+						writeOff: "50.00",
+						undecidedCount: 0,
+					},
+				],
+				totalWriteOff: "50.00",
+			},
+			{
+				currency: "USD",
+				rows: [
+					{
+						category: "meals",
+						count: 1,
+						total: "100.00",
+						writeOff: "100.00",
+						undecidedCount: 0,
+					},
+				],
+				totalWriteOff: "100.00",
+			},
+			{
+				currency: null,
+				rows: [
+					{
+						category: "software",
+						count: 1,
+						total: "5.00",
+						writeOff: "5.00",
+						undecidedCount: 0,
+					},
+				],
+				totalWriteOff: "5.00",
+			},
+		],
+	});
+});
+
 test("patch validation rejects bad input", async () => {
 	const res = await h.app.request(
 		`/api/documents/${crypto.randomUUID()}/receipt`,
