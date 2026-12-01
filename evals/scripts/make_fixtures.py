@@ -1,0 +1,204 @@
+"""Generates synthetic receipt PNGs and expected.json files under evals/cases.
+
+Run with any Python that has Pillow:  python evals/scripts/make_fixtures.py
+"""
+
+import json
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+CASES_DIR = Path(__file__).resolve().parent.parent / "cases"
+FONT_PATHS = [
+    "/System/Library/Fonts/Menlo.ttc",
+    "/System/Library/Fonts/Supplemental/Courier New.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+]
+WIDTH = 560
+MARGIN = 28
+CENTS = Decimal("0.01")
+
+
+def load_font(size):
+    for path in FONT_PATHS:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
+def money(value):
+    return str(value.quantize(CENTS, rounding=ROUND_HALF_UP))
+
+
+CASES = [
+    {
+        "name": "blue_door_cafe",
+        "merchant": "BLUE DOOR CAFE",
+        "address": ["214 Maple Street", "Portland, OR 97205"],
+        "printed_date": "03/14/2026  08:42 AM",
+        "iso_date": "2026-03-14",
+        "items": [("Latte", 2, "4.50"), ("Croissant", 1, "4.00"), ("Egg Sandwich", 1, "8.75")],
+        "tax_rate": "0.085",
+        "tip": "3.00",
+        "card": "4242",
+        "category": "meals",
+        "currency": "USD",
+        "show_qty": True,
+    },
+    {
+        "name": "hartley_hardware",
+        "merchant": "Hartley Hardware & Supply",
+        "address": ["88 Industrial Way", "Tacoma, WA 98402"],
+        "printed_date": "2026-02-09",
+        "iso_date": "2026-02-09",
+        "items": [
+            ("2x4 Stud 8ft", 12, "3.98"),
+            ("Deck Screws 5lb", 2, "27.49"),
+            ("Work Gloves", 1, "14.99"),
+            ("Utility Knife", 1, "9.49"),
+        ],
+        "tax_rate": "0.102",
+        "tip": None,
+        "card": "0087",
+        "category": "supplies",
+        "currency": "USD",
+        "show_qty": True,
+    },
+    {
+        "name": "pacific_fuel_stop",
+        "merchant": "PACIFIC FUEL STOP",
+        "address": ["Hwy 99 & Exit 14"],
+        "printed_date": "11/03/2026 17:05",
+        "iso_date": "2026-11-03",
+        "items": [("Regular Unleaded 14.2 gal", 1, "52.30")],
+        "printed_quantities": {"Regular Unleaded 14.2 gal": 14.2},
+        "tax_rate": "0",
+        "tip": None,
+        "card": "1881",
+        "category": "vehicle",
+        "currency": "USD",
+        "show_qty": False,
+    },
+    {
+        "name": "harbor_inn",
+        "merchant": "The Harbor Inn",
+        "address": ["1 Wharf Road", "Astoria, OR 97103"],
+        "printed_date": "Jul 22, 2026",
+        "iso_date": "2026-07-22",
+        "items": [("Room 214 - 2 nights", 2, "129.00"), ("Parking", 2, "15.00")],
+        "tax_rate": "0.11",
+        "tip": None,
+        "card": None,
+        "category": "lodging",
+        "currency": "USD",
+        "show_qty": True,
+    },
+    {
+        "name": "cloudbase_hosting",
+        "merchant": "Cloudbase Hosting Inc.",
+        "address": ["Invoice paid online"],
+        "printed_date": "05/01/2026",
+        "iso_date": "2026-05-01",
+        "items": [("Pro plan (monthly)", 1, "24.00"), ("Extra bandwidth 100GB", 1, "6.00")],
+        "tax_rate": "0",
+        "tip": None,
+        "card": "9005",
+        "category": "software",
+        "currency": "USD",
+        "show_qty": False,
+    },
+]
+
+
+def build(case):
+    items = []
+    subtotal = Decimal("0")
+    for desc, qty, unit in case["items"]:
+        amount = Decimal(unit) * qty
+        subtotal += amount
+        items.append((desc, qty, amount))
+    tax = (subtotal * Decimal(case["tax_rate"])).quantize(CENTS, rounding=ROUND_HALF_UP)
+    tip = Decimal(case["tip"]) if case["tip"] else None
+    total = subtotal + tax + (tip or Decimal("0"))
+    return items, subtotal, tax, tip, total
+
+
+def draw_receipt(case, items, subtotal, tax, tip, total):
+    body, bold = load_font(20), load_font(26)
+    lines = []  # (left, right, font, gap_before)
+    lines.append((case["merchant"], None, bold, 0))
+    for row in case["address"]:
+        lines.append((row, None, body, 0))
+    lines.append((case["printed_date"], None, body, 14))
+    for desc, qty, amount in items:
+        left = f"{qty} x {desc}" if case["show_qty"] and qty > 1 else desc
+        lines.append((left, money(amount), body, 6 if lines[-1][1] else 22))
+    lines.append(("SUBTOTAL", money(subtotal), body, 20))
+    if tax > 0:
+        lines.append(("TAX", money(tax), body, 6))
+    if tip is not None:
+        lines.append(("TIP", money(tip), body, 6))
+    lines.append(("TOTAL", money(total), bold, 14))
+    if case["card"]:
+        lines.append((f"VISA ************{case['card']}", None, body, 26))
+    else:
+        lines.append(("PAID IN CASH", None, body, 26))
+    lines.append(("THANK YOU", None, body, 26))
+
+    height = MARGIN * 2 + sum(f.size + 8 + gap for _, _, f, gap in lines) + 20
+    image = Image.new("RGB", (WIDTH, height), "white")
+    draw = ImageDraw.Draw(image)
+    y = MARGIN
+    for left, right, font, gap in lines:
+        y += gap
+        if right is None:
+            width = draw.textlength(left, font=font)
+            draw.text(((WIDTH - width) / 2, y), left, font=font, fill="black")
+        else:
+            draw.text((MARGIN, y), left, font=font, fill="black")
+            width = draw.textlength(right, font=font)
+            draw.text((WIDTH - MARGIN - width, y), right, font=font, fill="black")
+        y += font.size + 8
+    return image
+
+
+def expected(case, items, subtotal, tax, tip, total):
+    return {
+        "merchant": case["merchant"].title() if case["merchant"].isupper() else case["merchant"],
+        "purchased_on": case["iso_date"],
+        "currency": case["currency"],
+        "subtotal": money(subtotal),
+        "tax": money(tax) if tax > 0 else None,
+        "tip": money(tip) if tip is not None else None,
+        "total": money(total),
+        "payment_last4": case["card"],
+        "category": case["category"],
+        "line_items": [
+            {
+                "description": desc,
+                "quantity": case.get("printed_quantities", {}).get(desc)
+                or (qty if case["show_qty"] and qty > 1 else None),
+                "amount": money(amount),
+            }
+            for desc, qty, amount in items
+        ],
+    }
+
+
+def main():
+    for case in CASES:
+        items, subtotal, tax, tip, total = build(case)
+        out = CASES_DIR / case["name"]
+        out.mkdir(parents=True, exist_ok=True)
+        draw_receipt(case, items, subtotal, tax, tip, total).save(out / "image.png")
+        (out / "expected.json").write_text(
+            json.dumps(expected(case, items, subtotal, tax, tip, total), indent=2) + "\n"
+        )
+        print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,23 @@
+{
+	"merchant": "The Harbor Inn",
+	"purchased_on": "2026-07-22",
+	"currency": "USD",
+	"subtotal": "288.00",
+	"tax": "31.68",
+	"tip": null,
+	"total": "319.68",
+	"payment_last4": null,
+	"category": "lodging",
+	"line_items": [
+		{
+			"description": "Room 214 - 2 nights",
+			"quantity": 2,
+			"amount": "258.00"
+		},
+		{
+			"description": "Parking",
+			"quantity": 2,
+			"amount": "30.00"
+		}
+	]
+}
