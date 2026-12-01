@@ -1,23 +1,67 @@
-import { afterAll, describe, expect, test } from "bun:test";
-import type { DocumentDetailDto, Grounding } from "@receipts/schemas";
-import { eq } from "drizzle-orm";
-import { extractionRuns, receipts } from "../src/db/schema";
-import { fakeReceipt } from "../src/fake-extractor";
-import { processExtract } from "../src/worker";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { ExtractionError } from "@receipts/extractor";
+import type {
+	DocumentDetailDto,
+	Grounding,
+	Receipt,
+	RunDto,
+} from "@receipts/schemas";
+import { eq, inArray } from "drizzle-orm";
+import { documents, extractionRuns, receipts } from "../src/db/schema";
+import { extractConfigOf } from "../src/deps";
+import { createFakeExtractor, fakeReceipt } from "../src/fake-extractor";
+import { queueRun } from "../src/runs";
+import {
+	processExtract,
+	receiptValues,
+	requeueStrandedRuns,
+} from "../src/worker";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
-const open: Harness[] = [];
-afterAll(() => Promise.all(open.map((h) => h.close())));
+let shared: Harness;
+beforeAll(async () => {
+	shared = await createTestHarness();
+});
+afterAll(() => shared.close());
 
-async function setup(extractor?: Parameters<typeof createTestHarness>[0]) {
-	const h = await createTestHarness(extractor);
-	open.push(h);
+async function setup(extractor?: Parameters<Harness["useExtractor"]>[0]) {
+	const h = shared;
+	h.useExtractor(extractor);
 	const res = await upload(h, pngBlob(crypto.randomUUID()));
 	const { document } = (await res.json()) as {
 		document: { id: string };
 	};
-	const [runId] = (await h.queuedRunIds()) as [string];
-	return { h, docId: document.id, runId };
+	const [run] = await h.db
+		.select({ id: extractionRuns.id })
+		.from(extractionRuns)
+		.where(eq(extractionRuns.documentId, document.id));
+	return { h, docId: document.id, runId: (run as { id: string }).id };
+}
+
+function reading(output: Partial<Receipt>) {
+	const base = createFakeExtractor();
+	return {
+		extract: async (...args: Parameters<typeof base.extract>) => {
+			const result = await base.extract(...args);
+			return { ...result, output: { ...result.output, ...output } };
+		},
+	};
+}
+
+function patch(h: Harness, docId: string, body: object) {
+	return h.app.request(`/api/documents/${docId}/receipt`, {
+		method: "PATCH",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+
+async function rerun(h: Harness, docId: string) {
+	const res = await h.app.request(`/api/documents/${docId}/rerun`, {
+		method: "POST",
+	});
+	expect(res.status).toBe(200);
+	return (await res.json()) as RunDto;
 }
 
 async function detail(h: Harness, docId: string) {
@@ -174,6 +218,210 @@ describe("extract job", () => {
 			.from(extractionRuns)
 			.where(eq(extractionRuns.id, runId));
 		expect(run?.status).toBe("succeeded");
+	});
+});
+
+describe("value cleaning", () => {
+	const clean = (output: Partial<Receipt>) =>
+		receiptValues({ ...fakeReceipt, ...output });
+
+	test.each([
+		["17.11", "17.11"],
+		["$ 17.11", "17.11"],
+		["-3.50", "-3.50"],
+		["1,234.56", "1234.56"],
+		["$12,345,678.90", "12345678.90"],
+		["12,50", null],
+		["1.234,56", null],
+		["1,234", null],
+		["12.345", null],
+		["99999999999.99", null],
+		["9999999999.99", "9999999999.99"],
+		["N/A", null],
+	])("amount %p is stored as %p", (raw, stored) => {
+		const values = clean({
+			total: raw,
+			line_items: [
+				{ description: "Thing", quantity: 1, amount: raw, kind: "other" },
+			],
+		});
+		expect(values.total).toBe(stored);
+		expect(values.lineItems[0]?.amount).toBe(stored);
+	});
+
+	test.each([
+		["2026-03-14", "2026-03-14"],
+		["2024-02-29", "2024-02-29"],
+		["2026-02-30", null],
+		["2026-13-01", null],
+		["03/14/2026", null],
+	])("date %p is stored as %p", (raw, stored) => {
+		expect(clean({ purchased_on: raw }).purchasedOn).toBe(stored);
+	});
+
+	test.each([
+		["4242", "4242"],
+		["****4242", "4242"],
+		["Visa ending 4242", "4242"],
+		["42", null],
+		["****", null],
+	])("card %p is stored as %p", (raw, stored) => {
+		expect(clean({ payment_last4: raw }).paymentLast4).toBe(stored);
+	});
+
+	test("an impossible date is stored as null instead of failing the run", async () => {
+		const { h, docId, runId } = await setup(
+			reading({ purchased_on: "2026-02-30" }),
+		);
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		const d = await detail(h, docId);
+		expect(d.latestRun?.status).not.toBe("failed");
+		expect(d.receipt?.purchasedOn).toBeNull();
+	});
+
+	test('a card read as "Visa ending 1234" saves back through PATCH', async () => {
+		const { h, docId, runId } = await setup(
+			reading({ payment_last4: "Visa ending 1234" }),
+		);
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		const { receipt } = await detail(h, docId);
+		expect(receipt?.paymentLast4).toBe("1234");
+		const res = await patch(h, docId, {
+			paymentLast4: receipt?.paymentLast4,
+			total: receipt?.total,
+			lineItems: receipt?.lineItems,
+		});
+		expect(res.status).toBe(200);
+	});
+});
+
+describe("reruns", () => {
+	test("the latest run is the one queued last, even when its config ran before", async () => {
+		const { h, docId, runId: haiku } = await setup();
+		const config = h.deps.config;
+		const model = config.EXTRACT_MODEL;
+		try {
+			await processExtract(h.deps, haiku, { finalAttempt: false });
+			config.EXTRACT_MODEL = "claude-opus-5-5";
+			const opus = await rerun(h, docId);
+			await processExtract(h.deps, opus.id, { finalAttempt: false });
+			expect((await detail(h, docId)).latestRun?.id).toBe(opus.id);
+
+			config.EXTRACT_MODEL = model;
+			const again = await rerun(h, docId);
+			expect(again.id).toBe(haiku);
+			const latest = (await detail(h, docId)).latestRun;
+			expect(latest?.id).toBe(haiku);
+			expect(latest?.status).toBe("queued");
+			expect(latest?.output).toBeNull();
+			expect(latest?.grounding).toBeNull();
+			expect(latest?.itemGrounding).toBeNull();
+
+			const [summary] = (
+				(await (await h.app.request("/api/documents")).json()) as {
+					id: string;
+					status: string;
+				}[]
+			).filter((d) => d.id === docId);
+			expect(summary?.status).toBe("queued");
+		} finally {
+			config.EXTRACT_MODEL = model;
+		}
+	});
+
+	test("a saved edit survives a background rerun", async () => {
+		const { h, docId, runId } = await setup();
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		const saved = await patch(h, docId, { merchant: "Lowe's" });
+		expect(saved.status).toBe(200);
+		expect(
+			((await saved.json()) as { editedAt: string }).editedAt,
+		).toBeTruthy();
+
+		await h.db.transaction((tx) => queueRun(tx, h.deps, docId));
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		expect((await detail(h, docId)).receipt?.merchant).toBe("Lowe's");
+	});
+
+	test("rerunning one unapproved document replaces its edits", async () => {
+		const { h, docId, runId } = await setup();
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		await patch(h, docId, { merchant: "Lowe's" });
+
+		await rerun(h, docId);
+		expect((await detail(h, docId)).receipt?.editedAt).toBeNull();
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		expect((await detail(h, docId)).receipt?.merchant).toBe("Home Depot");
+	});
+
+	test("rerunning an approved document keeps its edits", async () => {
+		const { h, docId, runId } = await setup();
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		await patch(h, docId, { merchant: "Lowe's", approve: true });
+
+		await rerun(h, docId);
+		expect((await detail(h, docId)).receipt?.editedAt).not.toBeNull();
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		expect((await detail(h, docId)).receipt?.merchant).toBe("Lowe's");
+	});
+});
+
+describe("failures", () => {
+	test("an extraction error fails the run on the first attempt, without a retry", async () => {
+		let calls = 0;
+		const { h, docId, runId } = await setup({
+			extract: async () => {
+				calls++;
+				throw new ExtractionError("refusal", "Model refused");
+			},
+		});
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		const run = (await detail(h, docId)).latestRun;
+		expect(run?.status).toBe("failed");
+		expect(run?.error).toBe("Model refused");
+		await processExtract(h.deps, runId, { finalAttempt: false });
+		expect(calls).toBe(1);
+	});
+
+	test("worker start requeues a run left running past the job expiry", async () => {
+		const h = shared;
+		h.useExtractor();
+		async function runningSince(minutesAgo: number) {
+			const [doc] = await h.db
+				.insert(documents)
+				.values({
+					sha256: crypto.randomUUID(),
+					filename: "r.png",
+					mimeType: "image/png",
+					sizeBytes: 1,
+				})
+				.returning();
+			const [run] = await h.db
+				.insert(extractionRuns)
+				.values({
+					documentId: (doc as { id: string }).id,
+					...extractConfigOf(h.deps.config),
+					status: "running",
+					startedAt: new Date(Date.now() - minutesAgo * 60_000),
+				})
+				.returning();
+			return (run as { id: string }).id;
+		}
+		const stale = await runningSince(20);
+		const live = await runningSince(1);
+
+		await requeueStrandedRuns(h.deps);
+
+		const statuses = await h.db
+			.select({ id: extractionRuns.id, status: extractionRuns.status })
+			.from(extractionRuns)
+			.where(inArray(extractionRuns.id, [stale, live]));
+		const statusOf = (id: string) => statuses.find((r) => r.id === id)?.status;
+		expect(statusOf(stale)).toBe("queued");
+		expect(statusOf(live)).toBe("running");
+		const queued = await h.queuedRunIds();
+		expect(queued).toContain(stale);
+		expect(queued).not.toContain(live);
 	});
 });
 

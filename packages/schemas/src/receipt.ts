@@ -49,6 +49,9 @@ const amount = z
 	.string()
 	.describe("Decimal amount as printed, without currency symbol, e.g. 17.11");
 
+/** The amount format the receipts table stores: numeric(12, 2), so at most 10 integer digits. */
+export const StoredAmount = z.string().regex(/^-?\d{1,10}(\.\d{1,2})?$/);
+
 export const LineItem = z.object({
 	description: z.string(),
 	quantity: z.number().nullable(),

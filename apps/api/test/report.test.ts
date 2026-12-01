@@ -172,7 +172,32 @@ test("report totals each currency separately", async () => {
 				totalWriteOff: "5.00",
 			},
 		],
+		undatedCount: 0,
 	});
+});
+
+test("report counts receipts with no date, which no year includes", async () => {
+	await addReceipt(20, {
+		currency: "USD",
+		category: "meals",
+		purchasedOn: null,
+		total: "40.00",
+		deductiblePct: 100,
+	});
+	await addReceipt(21, {
+		currency: "EUR",
+		category: null,
+		purchasedOn: null,
+		total: null,
+		deductiblePct: null,
+	});
+
+	for (const year of [2024, 2026, 2031]) {
+		const report = (await (
+			await h.app.request(`/api/report?year=${year}`)
+		).json()) as ReportDto;
+		expect(report.undatedCount).toBe(2);
+	}
 });
 
 test("patch validation rejects bad input", async () => {

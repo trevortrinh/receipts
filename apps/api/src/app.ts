@@ -8,10 +8,11 @@ import {
 	type ImageMimeType,
 	LineItem,
 	type ReceiptPatch,
+	StoredAmount,
 	SUPPORTED_MIME_TYPES,
 	type UploadResponse,
 } from "@receipts/schemas";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { documents, extractionRuns, receipts } from "./db/schema";
@@ -24,30 +25,49 @@ import { OI_SPAN_KIND, withSpan } from "./telemetry";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
-const amount = z.string().regex(/^-?\d+(\.\d{1,2})?$/);
+const summaryDocumentColumns = {
+	id: documents.id,
+	filename: documents.filename,
+	createdAt: documents.createdAt,
+};
+type SummaryDocument = Pick<
+	typeof documents.$inferSelect,
+	keyof typeof summaryDocumentColumns
+>;
+
+const summaryReceiptColumns = {
+	documentId: receipts.documentId,
+	merchant: receipts.merchant,
+	purchasedOn: receipts.purchasedOn,
+	currency: receipts.currency,
+	total: receipts.total,
+	category: receipts.category,
+	editedAt: receipts.editedAt,
+	reviewedAt: receipts.reviewedAt,
+};
 
 const PatchSchema = z
 	.object({
 		merchant: z.string().nullable(),
-		purchasedOn: z
-			.string()
-			.regex(/^\d{4}-\d{2}-\d{2}$/)
-			.nullable(),
+		purchasedOn: z.iso.date().nullable(),
 		currency: z
 			.string()
 			.regex(/^[A-Z]{3}$/)
 			.nullable(),
-		subtotal: amount.nullable(),
-		tax: amount.nullable(),
-		tip: amount.nullable(),
-		total: amount.nullable(),
+		subtotal: StoredAmount.nullable(),
+		tax: StoredAmount.nullable(),
+		tip: StoredAmount.nullable(),
+		total: StoredAmount.nullable(),
 		paymentLast4: z
 			.string()
 			.regex(/^\d{4}$/)
 			.nullable(),
 		category: Category.nullable(),
 		lineItems: z.array(
-			LineItem.extend({ kind: LineItem.shape.kind.default(null) }),
+			LineItem.extend({
+				amount: StoredAmount.nullable(),
+				kind: LineItem.shape.kind.default(null),
+			}),
 		),
 		deductiblePct: z.number().int().min(0).max(100).nullable(),
 		approve: z.boolean(),
@@ -56,6 +76,8 @@ const PatchSchema = z
 	.strict();
 
 const YearSchema = z.coerce.number().int().min(1900).max(2200);
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const isSupportedMime = (mime: string): mime is ImageMimeType =>
 	(SUPPORTED_MIME_TYPES as readonly string[]).includes(mime);
@@ -67,8 +89,11 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	const app = new Hono();
 	const api = new Hono();
 
-	const fail = (c: Context, status: 400 | 404 | 413 | 415, error: string) =>
-		c.json({ error }, status);
+	const fail = (
+		c: Context,
+		status: 400 | 403 | 404 | 413 | 415,
+		error: string,
+	) => c.json({ error }, status);
 
 	api.use("*", (c, next) =>
 		withSpan(
@@ -90,29 +115,49 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		return c.json({ error: "internal error" }, 500);
 	});
 
+	// A multipart upload is a CORS simple request, so without this check any
+	// page the user visits could post receipts and spend model calls.
+	api.use("*", async (c, next) => {
+		const origin = c.req.header("origin");
+		if (
+			SAFE_METHODS.has(c.req.method) ||
+			origin === undefined ||
+			origin === deps.config.WEB_ORIGIN ||
+			URL.parse(origin)?.host === c.req.header("host")
+		)
+			return next();
+		return fail(c, 403, "cross-origin request refused");
+	});
+
 	api.get("/health", (c) => c.json({ ok: true }));
 
-	async function loadSummaries(docs: (typeof documents.$inferSelect)[]) {
+	async function loadSummaries(docs: SummaryDocument[]) {
 		if (docs.length === 0) return [];
 		const ids = docs.map((d) => d.id);
 		const [runs, rcpts] = await Promise.all([
 			db
-				.select()
+				.selectDistinctOn([extractionRuns.documentId], {
+					documentId: extractionRuns.documentId,
+					status: extractionRuns.status,
+				})
 				.from(extractionRuns)
 				.where(inArray(extractionRuns.documentId, ids))
-				.orderBy(desc(extractionRuns.createdAt)),
-			db.select().from(receipts).where(inArray(receipts.documentId, ids)),
+				.orderBy(extractionRuns.documentId, desc(extractionRuns.queuedAt)),
+			db
+				.select(summaryReceiptColumns)
+				.from(receipts)
+				.where(inArray(receipts.documentId, ids)),
 		]);
 		return docs.map((doc) =>
 			toSummaryDto(
 				doc,
-				runs.find((r) => r.documentId === doc.id),
+				runs.find((r) => r.documentId === doc.id)?.status,
 				rcpts.find((r) => r.documentId === doc.id),
 			),
 		);
 	}
 
-	async function duplicate(c: Context, doc: typeof documents.$inferSelect) {
+	async function duplicate(c: Context, doc: SummaryDocument) {
 		const [summary] = await loadSummaries([doc]);
 		const body: UploadResponse = {
 			document: summary as NonNullable<typeof summary>,
@@ -137,7 +182,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		const sha256 = createHash("sha256").update(bytes).digest("hex");
 
 		const existing = await db
-			.select()
+			.select(summaryDocumentColumns)
 			.from(documents)
 			.where(eq(documents.sha256, sha256));
 		if (existing[0]) return duplicate(c, existing[0]);
@@ -160,14 +205,14 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 
 		if (!created) {
 			const [winner] = await db
-				.select()
+				.select(summaryDocumentColumns)
 				.from(documents)
 				.where(eq(documents.sha256, sha256));
 			return duplicate(c, winner as NonNullable<typeof winner>);
 		}
 
 		const body: UploadResponse = {
-			document: toSummaryDto(created.inserted, created.run, undefined),
+			document: toSummaryDto(created.inserted, created.run.status, undefined),
 			created: true,
 		};
 		return c.json(body, 201);
@@ -175,7 +220,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 
 	api.get("/documents", async (c) => {
 		const docs = await db
-			.select()
+			.select(summaryDocumentColumns)
 			.from(documents)
 			.orderBy(desc(documents.createdAt));
 		return c.json(await loadSummaries(docs));
@@ -191,7 +236,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 				.select()
 				.from(extractionRuns)
 				.where(eq(extractionRuns.documentId, id))
-				.orderBy(desc(extractionRuns.createdAt))
+				.orderBy(desc(extractionRuns.queuedAt))
 				.limit(1),
 			db.select().from(receipts).where(eq(receipts.documentId, id)),
 		]);
@@ -227,7 +272,17 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
 		const [doc] = await db.select().from(documents).where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
-		const run = await db.transaction((tx) => queueRun(tx, deps, doc.id));
+		const run = await db.transaction(async (tx) => {
+			// Rerunning one document asks for a fresh read, so unapproved edits
+			// give way to it. Approved receipts stay as reviewed.
+			await tx
+				.update(receipts)
+				.set({ editedAt: null })
+				.where(
+					and(eq(receipts.documentId, doc.id), isNull(receipts.reviewedAt)),
+				);
+			return queueRun(tx, deps, doc.id);
+		});
 		return c.json(toRunDto(run, extractor.estimateCostUsd));
 	});
 
@@ -242,18 +297,36 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		const [doc] = await db.select().from(documents).where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
 
+		if (approve) {
+			const [current] = await db
+				.select({ purchasedOn: receipts.purchasedOn, total: receipts.total })
+				.from(receipts)
+				.where(eq(receipts.documentId, id));
+			const next = { purchasedOn: null, total: null, ...current, ...fields };
+			const missing = [
+				next.purchasedOn === null && "a date",
+				next.total === null && "a total",
+			].filter(Boolean);
+			if (missing.length > 0)
+				return fail(
+					c,
+					400,
+					`cannot approve a receipt without ${missing.join(" or ")}`,
+				);
+		}
+
+		const now = new Date();
 		const values = {
 			...fields,
-			...(approve === undefined
-				? {}
-				: { reviewedAt: approve ? new Date() : null }),
+			...(Object.keys(fields).length > 0 ? { editedAt: now } : {}),
+			...(approve === undefined ? {} : { reviewedAt: approve ? now : null }),
 		};
 		const [row] = await db
 			.insert(receipts)
 			.values({ documentId: id, ...values })
 			.onConflictDoUpdate({
 				target: receipts.documentId,
-				set: { ...values, updatedAt: new Date() },
+				set: { ...values, updatedAt: now },
 			})
 			.returning();
 		return c.json(toReceiptDto(row as NonNullable<typeof row>));
