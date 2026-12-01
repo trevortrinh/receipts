@@ -9,6 +9,7 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronLeft, X } from "lucide-react";
+import { AnimatePresence, m, useIsPresent } from "motion/react";
 import { type ReactNode, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { ReceiptImage } from "@/components/ReceiptImage";
@@ -46,6 +47,7 @@ import {
 	isActive,
 	writeOffCents,
 } from "@/lib/format";
+import { useMotionTokens } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 const useReviewForm = (receipt: ReceiptDto | null) =>
@@ -321,7 +323,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 
 function Disclosure({
 	label,
-	open,
+	open: controlled,
 	onOpenChange,
 	children,
 }: {
@@ -330,17 +332,43 @@ function Disclosure({
 	onOpenChange?: (open: boolean) => void;
 	children: ReactNode;
 }) {
+	const [inner, setInner] = useState(false);
+	const open = controlled ?? inner;
+	const { fast, base } = useMotionTokens();
 	return (
 		<Collapsible
 			open={open}
-			onOpenChange={onOpenChange}
+			onOpenChange={onOpenChange ?? setInner}
 			className="border-t pt-3"
 		>
 			<CollapsibleTrigger className="group flex w-full items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground">
 				{label}
 				<ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
 			</CollapsibleTrigger>
-			<CollapsibleContent>{children}</CollapsibleContent>
+			<AnimatePresence initial={false}>
+				{open && (
+					<CollapsibleContent forceMount asChild>
+						<m.div
+							initial={{ height: 0, opacity: 0 }}
+							animate={{
+								height: "auto",
+								opacity: 1,
+								transition: { duration: base },
+								transitionEnd: { overflow: "visible" },
+							}}
+							exit={{
+								height: 0,
+								opacity: 0,
+								overflow: "hidden",
+								transition: { duration: fast },
+							}}
+							style={{ overflow: "hidden" }}
+						>
+							{children}
+						</m.div>
+					</CollapsibleContent>
+				)}
+			</AnimatePresence>
 		</Collapsible>
 	);
 }
@@ -404,59 +432,122 @@ function GroundedRow({
 	);
 }
 
+type LineItem = ReviewForm["state"]["values"]["lineItems"][number];
+
+function LineItemRow({
+	form,
+	item,
+	index: i,
+	onRemove,
+}: {
+	form: ReviewForm;
+	item: LineItem;
+	index: number;
+	onRemove: () => void;
+}) {
+	const present = useIsPresent();
+	const label = (what: string) => `Item ${i + 1} ${what}`;
+	// An exiting row keeps its old index, which now points at a different item,
+	// so it shows the values it had when removed instead of reading the form.
+	if (!present)
+		return (
+			<div className="flex items-center gap-2 pb-2">
+				<Input
+					aria-label={label("description")}
+					value={item.description}
+					readOnly
+				/>
+				<Input className="w-16 text-right" value={item.quantity} readOnly />
+				<Input className="w-28 text-right" value={item.amount} readOnly />
+				<Button type="button" variant="ghost" size="icon-sm" disabled>
+					<X />
+				</Button>
+			</div>
+		);
+	return (
+		<div className="flex items-center gap-2 pb-2">
+			<form.Field name={`lineItems[${i}].description`}>
+				{(f) => (
+					<Input
+						aria-label={label("description")}
+						value={f.state.value}
+						onChange={(e) => f.handleChange(e.target.value)}
+					/>
+				)}
+			</form.Field>
+			<form.Field name={`lineItems[${i}].quantity`}>
+				{(f) => (
+					<Input
+						aria-label={label("quantity")}
+						className="w-16 text-right"
+						inputMode="decimal"
+						value={f.state.value}
+						onChange={(e) => f.handleChange(e.target.value)}
+					/>
+				)}
+			</form.Field>
+			<form.Field name={`lineItems[${i}].amount`}>
+				{(f) => (
+					<Input
+						aria-label={label("amount")}
+						className="w-28 text-right"
+						inputMode="decimal"
+						value={f.state.value}
+						onChange={(e) => f.handleChange(e.target.value)}
+					/>
+				)}
+			</form.Field>
+			<Button
+				type="button"
+				variant="ghost"
+				size="icon-sm"
+				aria-label={`Remove item ${i + 1}`}
+				onClick={onRemove}
+			>
+				<X />
+			</Button>
+		</div>
+	);
+}
+
 function LineItems({ form }: { form: ReviewForm }) {
+	const { fast, base } = useMotionTokens();
 	return (
 		<form.Field name="lineItems" mode="array">
 			{(items) => (
 				<Disclosure label={`Line items (${items.state.value.length})`}>
-					<div className="space-y-2 pt-3">
+					<div className="pt-3">
 						{items.state.value.length === 0 && (
-							<p className="text-sm text-muted-foreground">No line items.</p>
+							<p className="pb-2 text-sm text-muted-foreground">
+								No line items.
+							</p>
 						)}
-						{items.state.value.map((item, i) => (
-							<div key={item.rowId} className="flex items-center gap-2">
-								<form.Field name={`lineItems[${i}].description`}>
-									{(f) => (
-										<Input
-											aria-label={`Item ${i + 1} description`}
-											value={f.state.value}
-											onChange={(e) => f.handleChange(e.target.value)}
-										/>
-									)}
-								</form.Field>
-								<form.Field name={`lineItems[${i}].quantity`}>
-									{(f) => (
-										<Input
-											aria-label={`Item ${i + 1} quantity`}
-											className="w-16 text-right"
-											inputMode="decimal"
-											value={f.state.value}
-											onChange={(e) => f.handleChange(e.target.value)}
-										/>
-									)}
-								</form.Field>
-								<form.Field name={`lineItems[${i}].amount`}>
-									{(f) => (
-										<Input
-											aria-label={`Item ${i + 1} amount`}
-											className="w-28 text-right"
-											inputMode="decimal"
-											value={f.state.value}
-											onChange={(e) => f.handleChange(e.target.value)}
-										/>
-									)}
-								</form.Field>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon-sm"
-									aria-label={`Remove item ${i + 1}`}
-									onClick={() => items.removeValue(i)}
+						<AnimatePresence initial={false}>
+							{items.state.value.map((item, i) => (
+								<m.div
+									key={item.rowId}
+									initial={{ opacity: 0, y: -4 }}
+									animate={{
+										opacity: 1,
+										y: 0,
+										transition: { duration: base },
+									}}
+									exit={{
+										opacity: 0,
+										height: 0,
+										overflow: "hidden",
+										transition: { duration: fast },
+									}}
 								>
-									<X />
-								</Button>
-							</div>
-						))}
+									<LineItemRow
+										form={form}
+										item={item}
+										index={i}
+										onRemove={() => items.removeValue(i)}
+									/>
+								</m.div>
+							))}
+						</AnimatePresence>
 						<Button
 							type="button"
 							variant="outline"

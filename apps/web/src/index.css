@@ -63,6 +63,17 @@
 	--radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Motion tokens. CSS reads them directly and lib/motion.tsx reads them for Motion. */
+@theme static {
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root {
+	--duration-fast: 150ms;
+	--duration-base: 200ms;
+	--duration-number: 250ms;
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring/50;

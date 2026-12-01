@@ -125,6 +125,9 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 - **Random ids in form defaults cause an infinite render loop.** TanStack Form treats new `defaultValues` as a change, so `crypto.randomUUID()` inside the function that builds them re-renders forever. Derive ids for saved rows from their position, and use random ids only for rows the user adds.
 - **A worker told to use another port changed `vite.config.ts`.** Tell workers to pass ports on the command line, and check config diffs when merging.
 
+- **Exiting rows never unmount with Motion's `usePresence`.** It requires you to call `safeToRemove` yourself. Use `useIsPresent` for exit-aware rendering instead.
+- **Tailwind v4 gives buttons the default cursor.** Its preflight no longer sets `cursor: pointer`, so set it once in the base layer for every clickable element.
+
 ### Privacy
 
 - **Phone photos carry GPS coordinates** of where they were taken. Keep real samples in a gitignored folder, and strip EXIF before committing any.
