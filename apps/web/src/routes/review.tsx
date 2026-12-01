@@ -175,7 +175,8 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	const [jsonOpen, setJsonOpen] = useState(false);
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const [awaiting, setAwaiting] = useState(false);
-	const [rerunId, setRerunId] = useState<string | null>(null);
+	// A rerun reuses the run row, so "finished" means finishedAt moved, not a new id.
+	const rerunFrom = useRef<string | null>(null);
 	const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
 	const run = doc.latestRun;
 
@@ -222,10 +223,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	});
 	const rerun = useMutation({
 		mutationFn: () => api.rerun(doc.id),
-		onSuccess: (r) => {
-			setRerunId(r.id);
-			refresh();
-		},
+		onSuccess: refresh,
 		onError: (e) => {
 			setAwaiting(false);
 			toast(`Extraction failed: ${e.message}`, "error");
@@ -234,6 +232,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 
 	function startRerun() {
 		setConfirmOpen(false);
+		rerunFrom.current = run?.finishedAt ?? null;
 		setAwaiting(true);
 		rerun.mutate();
 	}
@@ -268,17 +267,16 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	}, [changed]);
 
 	useEffect(() => {
-		if (!awaiting || !rerunId || !run || run.id !== rerunId) return;
-		if (isActive(run.status)) return;
+		if (!awaiting || !run || isActive(run.status)) return;
+		if (!run.finishedAt || run.finishedAt === rerunFrom.current) return;
 		setAwaiting(false);
-		setRerunId(null);
 		// The user confirmed that a rerun replaces unsaved edits, even when the
 		// server's receipt came back unchanged.
 		if (form.state.isDirty) applyReceipt(doc.receipt);
 		if (run.status === "failed")
 			toast(`Extraction failed: ${run.error ?? "unknown error"}`, "error");
 		else toast("Extraction updated");
-	}, [awaiting, rerunId, run, form, applyReceipt, doc.receipt]);
+	}, [awaiting, run, form, applyReceipt, doc.receipt]);
 
 	const documents = useQuery({
 		queryKey: ["documents"],
