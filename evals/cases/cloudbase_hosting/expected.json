@@ -12,12 +12,14 @@
 		{
 			"description": "Pro plan (monthly)",
 			"quantity": null,
-			"amount": "24.00"
+			"amount": "24.00",
+			"kind": "software_service"
 		},
 		{
 			"description": "Extra bandwidth 100GB",
 			"quantity": null,
-			"amount": "6.00"
+			"amount": "6.00",
+			"kind": "software_service"
 		}
 	]
 }

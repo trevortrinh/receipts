@@ -13,8 +13,8 @@ const good: Receipt = {
 	payment_last4: "4242",
 	category: "meals",
 	line_items: [
-		{ description: "Latte", quantity: 2, amount: "9.00" },
-		{ description: "Croissant", quantity: 1, amount: "4.00" },
+		{ description: "Latte", quantity: 2, amount: "9.00", kind: null },
+		{ description: "Croissant", quantity: 1, amount: "4.00", kind: null },
 	],
 };
 
@@ -31,8 +31,8 @@ describe("runChecks", () => {
 			tip: null,
 			total: "0.30",
 			line_items: [
-				{ description: "a", quantity: 1, amount: "0.10" },
-				{ description: "b", quantity: 1, amount: "0.20" },
+				{ description: "a", quantity: 1, amount: "0.10", kind: null },
+				{ description: "b", quantity: 1, amount: "0.20", kind: null },
 			],
 		};
 		expect(runChecks(r)).toEqual([]);

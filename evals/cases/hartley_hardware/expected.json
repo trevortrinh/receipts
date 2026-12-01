@@ -12,22 +12,26 @@
 		{
 			"description": "2x4 Stud 8ft",
 			"quantity": 12,
-			"amount": "47.76"
+			"amount": "47.76",
+			"kind": "tools_materials"
 		},
 		{
 			"description": "Deck Screws 5lb",
 			"quantity": 2,
-			"amount": "54.98"
+			"amount": "54.98",
+			"kind": "tools_materials"
 		},
 		{
 			"description": "Work Gloves",
 			"quantity": null,
-			"amount": "14.99"
+			"amount": "14.99",
+			"kind": "tools_materials"
 		},
 		{
 			"description": "Utility Knife",
 			"quantity": null,
-			"amount": "9.49"
+			"amount": "9.49",
+			"kind": "tools_materials"
 		}
 	]
 }

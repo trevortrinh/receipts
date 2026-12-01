@@ -55,7 +55,7 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `ANTHROPIC_API_KEY`                         | none                                                   | Claude API key                                           |
 | `EXTRACT_MODEL`                             | `claude-haiku-5-5`                                     | Model for extraction                                     |
 | `EXTRACT_EFFORT`                            | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max` |
-| `PROMPT_VERSION`                            | `v1`                                                   | Prompt in `packages/extractor/src/prompts/`              |
+| `PROMPT_VERSION`                            | `v2`                                                   | Prompt in `packages/extractor/src/prompts/`              |
 | `DATABASE_URL`                              | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                 |
 | `S3_ENDPOINT`                               | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                   |
 | `S3_BUCKET`                                 | `receipts`                                             | Bucket for uploaded photos, created on startup           |

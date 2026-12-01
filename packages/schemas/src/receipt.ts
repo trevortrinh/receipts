@@ -16,6 +16,35 @@ export const CATEGORIES = [
 export const Category = z.enum(CATEGORIES);
 export type Category = z.infer<typeof Category>;
 
+export const ITEM_KINDS = [
+	"coffee_tea",
+	"alcohol",
+	"soft_drinks",
+	"breakfast",
+	"main_dish",
+	"side_appetizer",
+	"dessert_bakery",
+	"snack",
+	"produce",
+	"meat_seafood",
+	"dairy_eggs",
+	"pantry",
+	"household",
+	"personal_care",
+	"clothing",
+	"electronics",
+	"tools_materials",
+	"fuel",
+	"travel_transport",
+	"lodging",
+	"software_service",
+	"service_fee",
+	"tax_tip_discount",
+	"other",
+] as const;
+export const ItemKind = z.enum(ITEM_KINDS);
+export type ItemKind = z.infer<typeof ItemKind>;
+
 const amount = z
 	.string()
 	.describe("Decimal amount as printed, without currency symbol, e.g. 17.11");
@@ -24,6 +53,7 @@ export const LineItem = z.object({
 	description: z.string(),
 	quantity: z.number().nullable(),
 	amount: amount.nullable(),
+	kind: ItemKind.nullable(),
 });
 export type LineItem = z.infer<typeof LineItem>;
 

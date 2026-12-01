@@ -12,12 +12,14 @@
 		{
 			"description": "Room 214 - 2 nights",
 			"quantity": 2,
-			"amount": "258.00"
+			"amount": "258.00",
+			"kind": "lodging"
 		},
 		{
 			"description": "Parking",
 			"quantity": 2,
-			"amount": "30.00"
+			"amount": "30.00",
+			"kind": "travel_transport"
 		}
 	]
 }

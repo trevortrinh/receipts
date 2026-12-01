@@ -45,6 +45,7 @@ CASES = [
         "tip": "3.00",
         "card": "4242",
         "category": "meals",
+        "kinds": {"Latte": "coffee_tea", "Croissant": "dessert_bakery", "Egg Sandwich": "breakfast"},
         "currency": "USD",
         "show_qty": True,
     },
@@ -64,6 +65,7 @@ CASES = [
         "tip": None,
         "card": "0087",
         "category": "supplies",
+        "kinds": {"2x4 Stud 8ft": "tools_materials", "Deck Screws 5lb": "tools_materials", "Work Gloves": "tools_materials", "Utility Knife": "tools_materials"},
         "currency": "USD",
         "show_qty": True,
     },
@@ -79,6 +81,7 @@ CASES = [
         "tip": None,
         "card": "1881",
         "category": "vehicle",
+        "kinds": {"Regular Unleaded 14.2 gal": "fuel"},
         "currency": "USD",
         "show_qty": False,
     },
@@ -93,6 +96,7 @@ CASES = [
         "tip": None,
         "card": None,
         "category": "lodging",
+        "kinds": {"Room 214 - 2 nights": "lodging", "Parking": "travel_transport"},
         "currency": "USD",
         "show_qty": True,
     },
@@ -107,6 +111,7 @@ CASES = [
         "tip": None,
         "card": "9005",
         "category": "software",
+        "kinds": {"Pro plan (monthly)": "software_service", "Extra bandwidth 100GB": "software_service"},
         "currency": "USD",
         "show_qty": False,
     },
@@ -182,6 +187,7 @@ def expected(case, items, subtotal, tax, tip, total):
                 "quantity": case.get("printed_quantities", {}).get(desc)
                 or (qty if case["show_qty"] and qty > 1 else None),
                 "amount": money(amount),
+                "kind": case["kinds"][desc],
             }
             for desc, qty, amount in items
         ],

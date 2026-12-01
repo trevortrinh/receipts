@@ -2,6 +2,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { Receipt } from "@receipts/schemas";
 import {
 	compareDeterministic,
+	compareKinds,
+	type KindScore,
 	lineItemShapeMatches,
 	SCORED_FIELDS,
 	type ScoredField,
@@ -11,6 +13,7 @@ import { type JudgeUsage, judge } from "./judge";
 export type FieldResult = { match: boolean; reason?: string };
 export type CaseScore = {
 	fields: Record<ScoredField, FieldResult>;
+	kindItems: KindScore;
 	judgeUsage: JudgeUsage;
 };
 
@@ -31,6 +34,10 @@ export async function scoreCase(
 		),
 	]);
 	const shapeOk = lineItemShapeMatches(expected, actual);
+	const kindItems = compareKinds(expected, actual);
+	const kindsOk =
+		kindItems.matched === kindItems.total &&
+		expected.line_items.length === actual.line_items.length;
 
 	const fields = {
 		...Object.fromEntries(
@@ -50,6 +57,10 @@ export async function scoreCase(
 				? descriptions.verdict.reason
 				: "line item count, quantity or amount differs",
 		},
+		kind: {
+			match: kindsOk,
+			reason: `${kindItems.matched}/${kindItems.total} item kinds match`,
+		},
 	} as Record<ScoredField, FieldResult>;
 
 	const judgeUsage = [merchant, category, descriptions].reduce<JudgeUsage>(
@@ -59,7 +70,7 @@ export async function scoreCase(
 		}),
 		{ inputTokens: 0, outputTokens: 0 },
 	);
-	return { fields, judgeUsage };
+	return { fields, kindItems, judgeUsage };
 }
 
 export function casePassed(fields: Record<ScoredField, FieldResult>): boolean {
