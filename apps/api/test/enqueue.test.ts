@@ -3,6 +3,7 @@ import type { RunStatus, UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { documents, extractionRuns } from "../src/db/schema";
 import { extractConfigOf } from "../src/deps";
+import { createFakeExtractor } from "../src/fake-extractor";
 import {
 	EXTRACT_QUEUE,
 	LEGACY_EXTRACT_QUEUE,
@@ -65,6 +66,34 @@ test("reruns converge on one queued job per run", async () => {
 	expect((await h.queuedRunIds()).sort()).toEqual(
 		[first.id, otherRunId as string].sort(),
 	);
+});
+
+test("a worker runs WORKER_CONCURRENCY jobs at once", async () => {
+	const concurrency = 3;
+	const base = createFakeExtractor();
+	const allStarted = Promise.withResolvers<void>();
+	let inFlight = 0;
+	let peak = 0;
+	h.deps.config = { ...h.deps.config, WORKER_CONCURRENCY: concurrency };
+	h.deps.extractor = createFakeExtractor({
+		async ocr(...args) {
+			peak = Math.max(peak, ++inFlight);
+			if (inFlight === concurrency) allStarted.resolve();
+			await Promise.race([allStarted.promise, Bun.sleep(1000)]);
+			inFlight--;
+			return base.ocr(...args);
+		},
+	});
+	const runs = await Promise.all(
+		["a", "b", "c"].map((seed) => strandedRun(`concurrent-${seed}`)),
+	);
+	try {
+		await startWorker(h.boss, h.deps);
+		for (const run of runs) expect(await settledStatus(run)).toBe("succeeded");
+		expect(peak).toBe(concurrency);
+	} finally {
+		await h.close();
+	}
 });
 
 async function strandedRun(sha256: string, status: RunStatus = "queued") {

@@ -22,7 +22,7 @@ await boss.start();
 await createExtractQueue(boss);
 
 const extractor: Extractor = config.FAKE_EXTRACTOR
-	? createFakeExtractor()
+	? createFakeExtractor({ ocr: runOcr })
 	: {
 			extract: (input, cfg) => extractReceipt(input, cfg),
 			ocr: runOcr,

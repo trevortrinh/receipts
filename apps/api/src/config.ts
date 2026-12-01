@@ -17,6 +17,7 @@ const ConfigSchema = z.object({
 	PROMPT_VERSION: z.string().default("v2"),
 	ROLE: z.enum(["all", "api", "worker"]).default("all"),
 	PORT: z.coerce.number().int().positive().default(3000),
+	WORKER_CONCURRENCY: z.coerce.number().int().positive().default(4),
 	FAKE_EXTRACTOR: z.stringbool().default(false),
 });
 
