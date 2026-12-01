@@ -7,7 +7,9 @@ import type {
 	LineItem,
 	ReceiptDto,
 	ReceiptPatch,
+	RunDto,
 } from "@receipts/schemas";
+import { useSyncExternalStore } from "react";
 
 export type FormValues = {
 	merchant: string;
@@ -102,6 +104,70 @@ export function buildFieldMap(
 }
 
 export const fieldDomId = (name: GroundedField) => `field-${name}`;
+
+export type ItemView = {
+	rowId: string;
+	label: string;
+	box: Box | null;
+	matchedText: string | null;
+};
+
+export type ItemMap = Record<string, ItemView>;
+
+/**
+ * Saved rows get the id `saved-<index>` (see toFormValues), and that index is
+ * also the item's position in the run's output. A human edit can reshuffle the
+ * saved items, so a row keeps its box only while both lists agree on it.
+ */
+export function buildItemMap(
+	run: RunDto | null,
+	saved: ReceiptDto | null,
+	rows: FormValues["lineItems"],
+): ItemMap {
+	const entries = rows.map((row, n) => {
+		const index = /^saved-(\d+)$/.exec(row.rowId)?.[1];
+		const at = index === undefined ? -1 : Number(index);
+		const same =
+			at >= 0 &&
+			run?.output?.line_items[at]?.description ===
+				saved?.lineItems[at]?.description;
+		const g = same ? (run?.itemGrounding?.[at] ?? null) : null;
+		const view: ItemView = {
+			rowId: row.rowId,
+			label: row.description || `Item ${n + 1}`,
+			box: g?.box ?? null,
+			matchedText: g?.matched_text ?? null,
+		};
+		return [row.rowId, view] as const;
+	});
+	return Object.fromEntries(entries);
+}
+
+export const ITEM_ROW_ATTR = "data-item-row";
+export const itemDomId = (rowId: string) => `item-${rowId}`;
+
+/** Which line item is hovered or focused, and whether the row or its box said so. */
+export type ItemFocus = { rowId: string; from: "row" | "box" } | null;
+
+let itemFocus: ItemFocus = null;
+const itemFocusListeners = new Set<() => void>();
+
+export function setItemFocus(next: ItemFocus) {
+	if (next?.rowId === itemFocus?.rowId && next?.from === itemFocus?.from)
+		return;
+	itemFocus = next;
+	for (const listener of itemFocusListeners) listener();
+}
+
+export function useItemFocus(): ItemFocus {
+	return useSyncExternalStore(
+		(listener) => {
+			itemFocusListeners.add(listener);
+			return () => itemFocusListeners.delete(listener);
+		},
+		() => itemFocus,
+	);
+}
 
 const str = (v: string | null | undefined) => v ?? "";
 const orNull = (v: string) => (v.trim() === "" ? null : v.trim());

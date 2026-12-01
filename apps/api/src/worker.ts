@@ -7,17 +7,59 @@ import {
 	type RunStatus,
 	SUPPORTED_MIME_TYPES,
 } from "@receipts/schemas";
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import type { PgBoss } from "pg-boss";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
+import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
 import type { Deps } from "./deps";
 import { currentTraceId, OI_SPAN_KIND, withSpan } from "./telemetry";
 
-export const EXTRACT_QUEUE = "extract";
+// The first queue, "extract", has the standard policy, and pg-boss cannot
+// change a queue's policy after creation. Runs left queued on it are picked up
+// by requeueQueuedRuns when a worker starts.
+export const EXTRACT_QUEUE = "extract-run";
+// Jobs that were active or in retry on the old queue at the rename belong to
+// runs marked running, which requeueQueuedRuns skips, so a worker still drains
+// it. Remove this once the old queue holds no jobs.
+export const LEGACY_EXTRACT_QUEUE = "extract";
+const EXTRACT_QUEUE_POLICY = "short";
 export const RETRY_LIMIT = 2;
+
+export async function createExtractQueue(boss: PgBoss) {
+	await boss.createQueue(EXTRACT_QUEUE, { policy: EXTRACT_QUEUE_POLICY });
+	const queue = await boss.getQueue(EXTRACT_QUEUE);
+	if (queue?.policy !== EXTRACT_QUEUE_POLICY)
+		throw new Error(
+			`queue ${EXTRACT_QUEUE} has policy ${queue?.policy}, expected ${EXTRACT_QUEUE_POLICY}`,
+		);
+}
+
+// The short policy keeps at most one created job per singletonKey, so a
+// retried upload, a rerun, or a requeue adds no second job while the first
+// waits. It does not dedupe against a job already active or in retry, so a
+// rerun or requeue then adds a second live job for the run (issue #11).
+export async function sendExtractJob(boss: PgBoss, tx: Tx, runId: string) {
+	await boss.send(
+		EXTRACT_QUEUE,
+		{ runId },
+		{ retryLimit: RETRY_LIMIT, singletonKey: runId, db: fromDrizzle(tx, sql) },
+	);
+}
+
+export async function requeueQueuedRuns(deps: Deps) {
+	await deps.db.transaction(async (tx) => {
+		const queued = await tx
+			.select({ id: extractionRuns.id })
+			.from(extractionRuns)
+			.where(eq(extractionRuns.status, "queued"))
+			.orderBy(extractionRuns.id);
+		for (const run of queued) await deps.enqueueExtract(tx, run.id);
+	});
+}
 
 const AMOUNT = /^-?\d+(\.\d+)?$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CURRENCY_CODE = /^[A-Z]{3}$/;
 
 function numeric(value: string | null): string | null {
 	if (value === null) return null;
@@ -30,11 +72,16 @@ function isoDate(value: string | null): string | null {
 	return Number.isNaN(Date.parse(value)) ? null : value;
 }
 
+function currencyCode(value: string | null): string | null {
+	const code = value?.trim().toUpperCase();
+	return code && CURRENCY_CODE.test(code) ? code : null;
+}
+
 export function receiptValues(output: Receipt) {
 	return {
 		merchant: output.merchant,
 		purchasedOn: isoDate(output.purchased_on),
-		currency: output.currency,
+		currency: currencyCode(output.currency),
 		subtotal: numeric(output.subtotal),
 		tax: numeric(output.tax),
 		tip: numeric(output.tip),
@@ -145,6 +192,7 @@ export async function processExtract(
 					status,
 					output: result.output,
 					grounding: result.grounding,
+					itemGrounding: result.itemGrounding,
 					failedChecks: result.failedChecks,
 					inputTokens: result.usage.inputTokens,
 					outputTokens: result.usage.outputTokens,
@@ -181,23 +229,25 @@ export async function processExtract(
 }
 
 export async function startWorker(boss: PgBoss, deps: Deps) {
-	await boss.work<{ runId: string }>(
-		EXTRACT_QUEUE,
-		{ batchSize: 1 },
-		async ([job]) => {
-			if (!job) return;
-			await withSpan(
-				"job extract",
-				{
-					[OI_SPAN_KIND]: "CHAIN",
-					"job.id": job.id,
-					"run.id": job.data.runId,
-				},
-				() =>
-					processExtract(deps, job.data.runId, {
-						finalAttempt: job.retryCount >= RETRY_LIMIT,
-					}),
-			);
-		},
-	);
+	await requeueQueuedRuns(deps);
+	const handle = async ([job]: Job<{ runId: string }>[]) => {
+		if (!job) return;
+		await withSpan(
+			"job extract",
+			{
+				[OI_SPAN_KIND]: "CHAIN",
+				"job.id": job.id,
+				"run.id": job.data.runId,
+			},
+			() =>
+				processExtract(deps, job.data.runId, {
+					finalAttempt: job.retryCount >= RETRY_LIMIT,
+				}),
+		);
+	};
+	await boss.work(EXTRACT_QUEUE, { batchSize: 1 }, handle);
+	// A database created after the rename never had the old queue, and working
+	// a missing queue raises an error on every poll.
+	if (await boss.getQueue(LEGACY_EXTRACT_QUEUE))
+		await boss.work(LEGACY_EXTRACT_QUEUE, { batchSize: 1 }, handle);
 }

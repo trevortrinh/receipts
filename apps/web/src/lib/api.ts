@@ -1,6 +1,7 @@
 import type {
 	DocumentDetailDto,
 	DocumentSummaryDto,
+	InsightsDto,
 	ReceiptDto,
 	ReceiptPatch,
 	ReportDto,
@@ -19,11 +20,30 @@ export class ApiError extends Error {
 	}
 }
 
+function readableError(status: number, body: string): string {
+	let message = body;
+	try {
+		message = (JSON.parse(body) as { error?: string }).error ?? body;
+	} catch {}
+	const field = message.match(/→ at (\S+)/)?.[1];
+	if (status === 400) {
+		return field
+			? `One value isn't valid: ${field}.`
+			: "Some values aren't valid.";
+	}
+	if (status === 404) return "This receipt no longer exists.";
+	if (status >= 500) return "Something went wrong on the server. Try again.";
+	return message.replace(/^✖\s*/, "");
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	const res = await fetch(PREFIX + path, init);
 	if (!res.ok) {
 		const body = await res.text().catch(() => "");
-		throw new ApiError(res.status, body || res.statusText);
+		throw new ApiError(
+			res.status,
+			readableError(res.status, body || res.statusText),
+		);
 	}
 	return res.json() as Promise<T>;
 }
@@ -56,4 +76,5 @@ export const api = {
 			json("PATCH", patch),
 		),
 	report: (year: number) => request<ReportDto>(`/report?year=${year}`),
+	insights: (year: number) => request<InsightsDto>(`/insights?year=${year}`),
 };

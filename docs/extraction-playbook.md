@@ -117,6 +117,11 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 - **OCR drops spaces between words,** as in `BLUE DOORCAFE`. Let a word of four or more letters match inside the line with spaces removed.
 - **Accents break word matching.** Strip them with Unicode NFD normalization, so Café compares as cafe.
 - **A cropped photo has no merchant name to find.** That is a capture problem, not a grounding bug. Leave the field ungrounded.
+- **A line item is a printed row, not one OCR line.** The description and its amount arrive as separate segments. Match the description by token overlap, then add the segment on the same row that carries the item's amount, and box their union. Reuse `sameRow` and the page tilt from `ground.ts`, or amounts pair with the wrong row on a tilted photo.
+- **Repeated items fight over one OCR line.** Two "Sparkling Water" items match the same text. Prefer the candidate whose row carries the item's amount, mark every matched segment as used, and break ties in reading order. Items with equal amounts are interchangeable, so a test should not pin which row each gets.
+- **A long description wraps onto the next row.** A single line can cover 60 percent of the item's words and still be the wrong box. Score a two-row candidate alongside the single-line ones, and let coverage and the amount decide.
+- **Item grounding aligns to the run's `line_items` by index, and a human edit breaks the alignment.** The review form names a saved row `saved-<index>`. Trust a row's box only while the saved receipt and the run output agree on that index's description. Rows the user adds have no box.
+- **Runs saved before item grounding existed have a null `itemGrounding`.** They show no item boxes until the document is rerun, and a reviewed receipt keeps its saved items. The column is nullable for that reason, so read it with `?? null`.
 
 ### Extraction schema and prompts
 
@@ -134,6 +139,10 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 - **pg-boss works on Bun.** Verified with pg-boss 12.40.1 on Bun 1.4.5. It brings its own `pg` driver.
 - **Retries that mark the run failed become no-ops.** If a worker sets `failed` on every error, the next pg-boss retry finds a terminal run and skips it. Keep the run `running` until the final attempt.
 - **Model output can hold values the column types reject,** such as an impossible date. Clean values before they reach `numeric` and `date` columns, and store null instead.
+- **A failed enqueue left uploads stuck in Queued.** The upload saved the document and the run, then sent the pg-boss job as a separate step. When the send failed, the client got a 500, and its retry matched the saved document by hash and returned 200 with no job. Insert the document, the run, and the job in one transaction: pass `db: fromDrizzle(tx, sql)` to `boss.send`. Send with `singletonKey` set to the run id on a queue with the `short` policy, so a retry, a rerun, or a requeue adds no second job while the first one waits in `created`. The policy does not dedupe against a job that is `active` or in `retry`, so a rerun or a requeue at that point gives the run two live jobs, and both can extract it. Issue #11 tracks a per-run generation number that makes the stale job a no-op. On a `standard` queue pg-boss ignores the key unless you also set `singletonSeconds`. A worker re-enqueues every run in `queued` on start, which recovers runs stranded before the fix.
+- **pg-boss cannot change a queue's policy after creation,** and `createQueue` on an existing queue keeps the old policy without an error. Give the queue a new name to change its policy, and check the policy with `getQueue` at startup. Keep a worker on the old queue until it is empty: a job that was active or in retry at the rename belongs to a run marked running, which the startup requeue skips.
+- **The write-off report added different currencies together.** It grouped by category only, so CAD 100 and USD 100 showed as one 200.00 total formatted as USD. Group every money sum by currency as well, and never convert. `ReportDto` has one block per currency, each with its own rows and total. Receipts with no currency get their own block with `currency: null`, and the page labels it instead of formatting it as dollars.
+- **Grouping by currency split `usd` from `USD`.** The worker stored the model's currency text as written, and the report and insights group by exact text. The worker now trims and upper-cases the code and stores null unless it is three letters. Migration `0002_normalize_currency` applies the same rule to rows saved earlier.
 
 ### Web
 
@@ -142,6 +151,9 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 
 - **Exiting rows never unmount with Motion's `usePresence`.** It requires you to call `safeToRemove` yourself. Use `useIsPresent` for exit-aware rendering instead.
 - **Tailwind v4 gives buttons the default cursor.** Its preflight no longer sets `cursor: pointer`, so set it once in the base layer for every clickable element.
+- **A zoomed photo needs the boxes inside the transformed element.** Put the image and the SVG in one stage and transform the stage, so the boxes stay aligned at every scale. `vector-effect: non-scaling-stroke` keeps their strokes thin under a CSS scale. Write the transform straight to the element during a drag, because a React state update per pointer move drops frames.
+- **`focus()` fires no focus events while the browser pane lacks OS focus.** A test that calls `input.focus()` from script sees no `focusin`, so focus-driven behavior looks broken. Click the field with a real input action instead.
+- **A scripted pan reads the old transform while a CSS transition runs in a hidden pane.** Read `style.transform`, which holds the target, or wait for the pane to render.
 
 ### Privacy
 

@@ -1,5 +1,5 @@
 import type { CheckName, Effort, RunStatus } from "./extraction";
-import type { Grounding, OcrResult } from "./ocr";
+import type { Grounding, ItemGrounding, OcrResult } from "./ocr";
 import type { Category, ItemKind, LineItem, Receipt } from "./receipt";
 
 export type RunDto = {
@@ -10,6 +10,7 @@ export type RunDto = {
 	status: RunStatus;
 	output: Receipt | null;
 	grounding: Grounding | null;
+	itemGrounding: ItemGrounding | null;
 	failedChecks: CheckName[];
 	error: string | null;
 	inputTokens: number | null;
@@ -69,10 +70,17 @@ export type ReportRowDto = {
 	undecidedCount: number;
 };
 
-export type ReportDto = {
-	year: number;
+/** Every figure in this block is in one currency. Currencies are never summed together. */
+export type ReportCurrencyDto = {
+	/** ISO 4217 code, or null for receipts whose currency was not read. */
+	currency: string | null;
 	rows: ReportRowDto[];
 	totalWriteOff: string;
+};
+
+export type ReportDto = {
+	year: number;
+	currencies: ReportCurrencyDto[];
 };
 
 export type InsightKindRowDto = {

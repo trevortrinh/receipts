@@ -1,3 +1,4 @@
+import type { ReportCurrencyDto } from "@receipts/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -29,12 +30,15 @@ export function ReportPage() {
 		queryKey: ["report", year],
 		queryFn: () => api.report(year),
 	});
-	const undecided = data?.rows.reduce((n, r) => n + r.undecidedCount, 0) ?? 0;
+	const undecided =
+		data?.currencies
+			.flatMap((c) => c.rows)
+			.reduce((n, r) => n + r.undecidedCount, 0) ?? 0;
 
 	return (
-		<div className="max-w-3xl space-y-10">
+		<div className="max-w-3xl space-y-8">
 			<div className="flex items-center justify-between gap-4">
-				<h1 className="text-3xl font-semibold tracking-tight">Write-offs</h1>
+				<h1 className="text-2xl font-semibold tracking-tight">Write-offs</h1>
 				<Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
 					<SelectTrigger aria-label="Year" className="w-28">
 						<SelectValue />
@@ -56,77 +60,89 @@ export function ReportPage() {
 				</p>
 			)}
 
-			{data && (
-				<>
-					<div>
-						<p className="text-sm text-muted-foreground">
-							Total write-off, {data.year}
-						</p>
-						<p className="mt-1 text-6xl font-semibold tracking-tight">
-							<AnimatedNumber
-								value={Number(data.totalWriteOff)}
-								format={(n) => formatMoney(n.toFixed(2))}
-							/>
-						</p>
-						{undecided > 0 && (
-							<p className="mt-3 text-sm text-warn">
-								{undecided} {undecided === 1 ? "receipt has" : "receipts have"}{" "}
-								no deductible percent yet.
-							</p>
-						)}
-					</div>
-
-					<Table>
-						<TableHeader>
-							<TableRow className="hover:bg-transparent">
-								<TableHead className="h-10 font-medium text-muted-foreground">
-									Category
-								</TableHead>
-								<TableHead className="h-10 text-right font-medium text-muted-foreground">
-									Receipts
-								</TableHead>
-								<TableHead className="h-10 text-right font-medium text-muted-foreground">
-									Total
-								</TableHead>
-								<TableHead className="h-10 text-right font-medium text-muted-foreground">
-									Write-off
-								</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{data.rows.length === 0 && (
-								<TableRow className="hover:bg-transparent">
-									<TableCell
-										colSpan={4}
-										className="py-12 text-center text-muted-foreground"
-									>
-										No receipts for {data.year}.
-									</TableCell>
-								</TableRow>
-							)}
-							{data.rows.map((r) => (
-								<TableRow key={r.category} className="h-14">
-									<TableCell className="font-medium">
-										{categoryLabel(r.category)}
-										{r.undecidedCount > 0 && (
-											<Badge className="ml-2 bg-warn-soft font-medium text-warn">
-												{r.undecidedCount} undecided
-											</Badge>
-										)}
-									</TableCell>
-									<TableCell className="text-right">{r.count}</TableCell>
-									<TableCell className="text-right">
-										{formatMoney(r.total)}
-									</TableCell>
-									<TableCell className="text-right font-medium">
-										{formatMoney(r.writeOff)}
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
-				</>
+			{undecided > 0 && (
+				<p className="text-sm text-warn">
+					{undecided} {undecided === 1 ? "receipt has" : "receipts have"} no
+					deductible percent yet.
+				</p>
 			)}
+			{data?.currencies.length === 0 && (
+				<p className="py-12 text-center text-muted-foreground">
+					No receipts for {data.year}.
+				</p>
+			)}
+			{data?.currencies.map((c) => (
+				<CurrencySection key={c.currency ?? "none"} year={data.year} {...c} />
+			))}
 		</div>
+	);
+}
+
+function currencyMoney(amount: string, currency: string | null) {
+	return currency === null
+		? Number(amount).toFixed(2)
+		: formatMoney(amount, currency);
+}
+
+function CurrencySection({
+	year,
+	currency,
+	rows,
+	totalWriteOff,
+}: ReportCurrencyDto & { year: number }) {
+	return (
+		<section className="space-y-6">
+			<div>
+				<p className="text-sm text-muted-foreground">
+					Total write-off, {year}, {currency || "receipts with no currency"}
+				</p>
+				<p className="mt-1 text-6xl font-semibold tracking-tight">
+					<AnimatedNumber
+						value={Number(totalWriteOff)}
+						format={(n) => currencyMoney(n.toFixed(2), currency)}
+					/>
+				</p>
+			</div>
+
+			<Table>
+				<TableHeader>
+					<TableRow className="hover:bg-transparent">
+						<TableHead className="h-10 font-medium text-muted-foreground">
+							Category
+						</TableHead>
+						<TableHead className="h-10 text-right font-medium text-muted-foreground">
+							Receipts
+						</TableHead>
+						<TableHead className="h-10 text-right font-medium text-muted-foreground">
+							Total
+						</TableHead>
+						<TableHead className="h-10 text-right font-medium text-muted-foreground">
+							Write-off
+						</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{rows.map((r) => (
+						<TableRow key={r.category} className="h-14">
+							<TableCell className="font-medium">
+								{categoryLabel(r.category)}
+								{r.undecidedCount > 0 && (
+									<Badge className="ml-2 bg-warn-soft font-medium text-warn">
+										{r.undecidedCount} undecided
+									</Badge>
+								)}
+							</TableCell>
+							<TableCell className="text-right">{r.count}</TableCell>
+							<TableCell className="text-right">
+								{currencyMoney(r.total, currency)}
+							</TableCell>
+							<TableCell className="text-right font-medium">
+								{currencyMoney(r.writeOff, currency)}
+							</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</section>
 	);
 }

@@ -8,6 +8,7 @@ import {
 } from "@receipts/schemas";
 import { runChecks } from "./checks";
 import { groundReceipt } from "./ground";
+import { groundItems } from "./ground-items";
 import { getPrompt } from "./prompts";
 
 // A long grocery receipt with a kind per line item outgrows 4096 tokens.
@@ -65,6 +66,7 @@ export async function extractReceipt(
 	return {
 		output,
 		grounding: groundReceipt(output, input.ocr),
+		itemGrounding: groundItems(output.line_items, input.ocr),
 		failedChecks: runChecks(output, input.ocr),
 		usage: {
 			inputTokens: response.usage.input_tokens,
