@@ -1,52 +1,75 @@
-@import "@fontsource-variable/ibm-plex-sans";
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/figtree";
 
-@theme {
-	--font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
-	--color-paper: #f2f4f1;
-	--color-surface: #ffffff;
-	--color-ink: #19211f;
-	--color-muted: #5f6b67;
-	--color-rule: #d6dbd6;
-	--color-rule-soft: #e7eae6;
-	--color-accent: #1d5c4b;
-	--color-accent-soft: #e1eee9;
-	--color-mark: #d98e04;
-	--color-mark-soft: #fbeccb;
-	--color-warn: #9a3412;
-	--color-warn-soft: #fdebdc;
-	--color-bad: #a11d33;
-	--color-bad-soft: #fbe3e7;
+@custom-variant dark (&:is(.dark *));
+
+/* Design tokens. Restyling the app means editing this block only. */
+:root {
+	--background: #fcfcfc;
+	--foreground: #222222;
+	--card: #fcfcfc;
+	--card-foreground: #222222;
+	--popover: #fcfcfc;
+	--popover-foreground: #222222;
+	--primary: #7c34a7;
+	--primary-foreground: #ffffff;
+	--secondary: #f4f4f4;
+	--secondary-foreground: #222222;
+	--muted: #f4f4f4;
+	--muted-foreground: #525252;
+	--faint: #737373;
+	--accent: #f3eaf8;
+	--accent-foreground: #7c34a7;
+	--destructive: #a11d33;
+	--destructive-soft: #fbe3e7;
+	--warn: #9a3412;
+	--warn-soft: #fdebdc;
+	--border: #e2e2e2;
+	--input: #e2e2e2;
+	--ring: #7c34a7;
+	--radius: 0.5rem;
 }
 
-html {
-	background: var(--color-paper);
-	color: var(--color-ink);
-	font-family: var(--font-sans);
-	font-size: 14px;
-	font-variant-numeric: tabular-nums;
+@theme inline {
+	--font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-faint: var(--faint);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-soft: var(--destructive-soft);
+	--color-warn: var(--warn);
+	--color-warn-soft: var(--warn-soft);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
 }
 
-body {
-	min-height: 100vh;
-}
-
-:focus-visible {
-	outline: 2px solid var(--color-accent);
-	outline-offset: 1px;
-}
-
-@layer components {
-	.field-input {
-		@apply w-full rounded-sm border border-rule bg-surface px-2 py-1.5 text-ink;
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
 	}
-	.field-input:hover {
-		border-color: #aab3ae;
+	html {
+		font-size: 15px;
 	}
-	.btn {
-		@apply inline-flex items-center gap-1.5 rounded-sm border border-rule bg-surface px-3 py-1.5 font-medium text-ink hover:bg-paper disabled:opacity-50;
-	}
-	.btn-primary {
-		@apply border-accent bg-accent text-white hover:bg-[#164a3c];
+	body {
+		@apply bg-background font-sans text-foreground antialiased;
+		font-variant-numeric: tabular-nums;
 	}
 }

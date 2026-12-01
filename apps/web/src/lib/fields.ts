@@ -32,6 +32,8 @@ type FieldDef = {
 	key: GroundedFormKey;
 	label: string;
 	input: "text" | "date" | "money" | "last4";
+	/** Secondary fields sit behind "More fields" on the review page. */
+	primary: boolean;
 };
 
 /**
@@ -40,13 +42,33 @@ type FieldDef = {
  * the contract is a compile error here and nowhere else.
  */
 export const GROUNDED_DEFS: Record<GroundedField, FieldDef> = {
-	merchant: { key: "merchant", label: "Merchant", input: "text" },
-	purchased_on: { key: "purchasedOn", label: "Date", input: "date" },
-	subtotal: { key: "subtotal", label: "Subtotal", input: "money" },
-	tax: { key: "tax", label: "Tax", input: "money" },
-	tip: { key: "tip", label: "Tip", input: "money" },
-	total: { key: "total", label: "Total", input: "money" },
-	payment_last4: { key: "paymentLast4", label: "Card last 4", input: "last4" },
+	merchant: {
+		key: "merchant",
+		label: "Merchant",
+		input: "text",
+		primary: true,
+	},
+	purchased_on: {
+		key: "purchasedOn",
+		label: "Date",
+		input: "date",
+		primary: true,
+	},
+	subtotal: {
+		key: "subtotal",
+		label: "Subtotal",
+		input: "money",
+		primary: false,
+	},
+	tax: { key: "tax", label: "Tax", input: "money", primary: false },
+	tip: { key: "tip", label: "Tip", input: "money", primary: false },
+	total: { key: "total", label: "Total", input: "money", primary: true },
+	payment_last4: {
+		key: "paymentLast4",
+		label: "Card last 4",
+		input: "last4",
+		primary: false,
+	},
 };
 
 export const GROUNDED_ORDER = Object.keys(GROUNDED_DEFS) as GroundedField[];

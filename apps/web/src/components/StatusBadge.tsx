@@ -1,23 +1,34 @@
 import type { RunStatus } from "@receipts/schemas";
-import { STATUS_LABELS } from "../lib/format";
+import { Badge } from "@/components/ui/badge";
+import { STATUS_LABELS } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-const TONE: Record<RunStatus, string> = {
-	queued: "bg-rule-soft text-muted",
-	running: "bg-rule-soft text-ink",
-	succeeded: "bg-accent-soft text-accent",
+const TONE: Record<RunStatus | "approved", string> = {
+	queued: "bg-muted text-muted-foreground",
+	running: "bg-muted text-foreground",
+	succeeded: "bg-muted text-muted-foreground",
 	needs_review: "bg-warn-soft text-warn",
-	failed: "bg-bad-soft text-bad",
+	failed: "bg-destructive-soft text-destructive",
+	approved: "bg-accent text-accent-foreground",
 };
 
-export function StatusBadge({ status }: { status: RunStatus }) {
+export function StatusBadge({
+	status,
+	approved = false,
+}: {
+	status: RunStatus;
+	approved?: boolean;
+}) {
+	const tone = approved ? "approved" : status;
 	return (
-		<span
-			className={`inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs font-medium ${TONE[status]}`}
-		>
+		<Badge className={cn("font-medium", TONE[tone])}>
 			<span
-				className={`size-1.5 rounded-full bg-current ${status === "running" ? "animate-pulse" : ""}`}
+				className={cn(
+					"size-1.5 rounded-full bg-current",
+					status === "running" && !approved && "animate-pulse",
+				)}
 			/>
-			{STATUS_LABELS[status]}
-		</span>
+			{approved ? "Approved" : STATUS_LABELS[status]}
+		</Badge>
 	);
 }

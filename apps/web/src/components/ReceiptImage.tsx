@@ -1,5 +1,5 @@
 import type { GroundedField } from "@receipts/schemas";
-import { type FieldMap, GROUNDED_ORDER } from "../lib/fields";
+import { type FieldMap, GROUNDED_ORDER } from "@/lib/fields";
 
 type Props = {
 	src: string;
@@ -20,7 +20,7 @@ export function ReceiptImage({
 	onPick,
 }: Props) {
 	return (
-		<div className="relative overflow-hidden rounded-sm border border-rule bg-surface">
+		<div className="relative overflow-hidden rounded-lg border bg-card">
 			<img src={src} alt={alt} className="block w-full" />
 			<svg
 				viewBox="0 0 1 1"
@@ -59,9 +59,9 @@ export function ReceiptImage({
 								y={y0}
 								width={x1 - x0}
 								height={y1 - y0}
-								fill="var(--color-mark)"
+								fill="var(--color-primary)"
 								fillOpacity={on ? 0.3 : 0.1}
-								stroke="var(--color-mark)"
+								stroke="var(--color-primary)"
 								strokeOpacity={active && !on ? 0.4 : 1}
 								strokeWidth={on ? 2.5 : 1.5}
 								vectorEffect="non-scaling-stroke"

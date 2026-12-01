@@ -10,36 +10,33 @@ import { ReportPage } from "./routes/report";
 import { ReviewPage } from "./routes/review";
 
 const navClass =
-	"border-b-2 border-transparent px-1 py-3 text-muted hover:text-ink";
+	"rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
+const navActive = { className: "!bg-accent !text-accent-foreground" };
 
 function Shell() {
 	return (
 		<>
-			<header className="border-b border-rule bg-surface">
-				<div className="mx-auto flex max-w-[1400px] items-center gap-8 px-5">
-					<Link to="/" className="py-3 text-base font-semibold tracking-tight">
+			<header className="border-b">
+				<div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
+					<Link to="/" className="text-base font-semibold tracking-tight">
 						Receipts
 					</Link>
-					<nav className="flex gap-5">
+					<nav className="flex gap-1">
 						<Link
 							to="/"
 							className={navClass}
 							activeOptions={{ exact: true }}
-							activeProps={{ className: "!border-accent !text-ink" }}
+							activeProps={navActive}
 						>
 							Documents
 						</Link>
-						<Link
-							to="/report"
-							className={navClass}
-							activeProps={{ className: "!border-accent !text-ink" }}
-						>
+						<Link to="/report" className={navClass} activeProps={navActive}>
 							Write-offs
 						</Link>
 					</nav>
 				</div>
 			</header>
-			<main className="mx-auto max-w-[1400px] px-5 py-5">
+			<main className="mx-auto max-w-6xl px-6 py-10">
 				<Outlet />
 			</main>
 		</>
