@@ -133,5 +133,5 @@ All found on real receipt photos. Each has a regression test in `packages/extrac
 ## Repository hygiene
 
 - Squash-merge only, with the PR title as the commit title. Branches are deleted on merge.
-- A ruleset on `main` requires a pull request, the `verify` CI job, resolved review threads, and linear history. It blocks force-pushes and deletion.
+- A ruleset on `main` requires a pull request and blocks force-pushes and deletion. Nothing else is required, so a pull request can merge before CI finishes.
 - CI runs a frozen install, Biome, typecheck, tests against a Postgres service container, and the web build. Evals stay out of CI because they cost money.

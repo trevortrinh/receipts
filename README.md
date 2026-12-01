@@ -112,4 +112,4 @@ Results go to `evals/results/`, which git ignores.
 
 ## Contributing
 
-`main` is protected. Open a pull request, and it merges by squash once the `verify` CI job passes.
+`main` only accepts pull requests, merged by squash. CI runs the `verify` job on every pull request, but a failing run does not block the merge.
