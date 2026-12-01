@@ -16,6 +16,7 @@ const ConfigSchema = z.object({
 	EXTRACT_EFFORT: Effort.default("low"),
 	PROMPT_VERSION: z.string().default("v3"),
 	ROLE: z.enum(["all", "api", "worker"]).default("all"),
+	HOST: z.string().default("127.0.0.1"),
 	PORT: z.coerce.number().int().positive().default(3000),
 	FAKE_EXTRACTOR: z.stringbool().default(false),
 });

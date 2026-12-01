@@ -84,6 +84,8 @@ Each entry is something that broke during this build, with its cause and fix.
 ### Environment and tooling
 
 - **The agent cannot write `.env`.** A Claude Code deny rule on `.env*` blocks it. Put a default for every non-secret setting in code, matching Docker Compose, so only the API key goes in `.env`. Document the variables in the README.
+- **Published ports and `Bun.serve` listen on every interface by default.** Postgres, the object store, and the API were reachable from the local network. Bind compose ports as `127.0.0.1:host:container` and default the API `HOST` to `127.0.0.1`; set `HOST=0.0.0.0` only for deploys.
+- **`COPY . .` in the API Dockerfile baked private photos into the image.** The ignore file lacked `samples` (receipt photos with GPS data) and `evals/cases`. List every local-only folder in `Dockerfile.dockerignore`, and check with `docker run --rm <image> ls /app`.
 - **MinIO publishes no free images since late 2025.** Use RustFS (`rustfs/rustfs`) for local S3.
 - **Phoenix rejects trace exports with 401.** Recent Phoenix images turn auth on. Set `PHOENIX_ENABLE_AUTH: "false"` for local development. The exporter fails silently otherwise.
 - **`git worktree add` can be blocked by a hook.** Spawn workers with the Agent tool's worktree isolation instead. Those worktrees branch from the remote default branch, so each worker first runs `git merge --ff-only <build-branch>`.

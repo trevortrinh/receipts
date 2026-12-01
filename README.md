@@ -64,6 +64,7 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `OCR_URL`                                   | `http://localhost:8866`                                | OCR service                                              |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`               | `http://localhost:6006`                                | Phoenix, for traces                                      |
 | `ROLE`                                      | `all`                                                  | `api`, `worker`, or `all` in one process                 |
+| `HOST`                                      | `127.0.0.1`                                            | API bind address; set `0.0.0.0` when deploying (Railway) |
 | `PORT`                                      | `3000`                                                 | API port                                                 |
 
 To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each model, effort, and prompt combination is stored as its own run, so you can compare them.
