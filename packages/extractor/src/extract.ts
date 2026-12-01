@@ -67,7 +67,7 @@ export async function extractReceipt(
 		output,
 		grounding: groundReceipt(output, input.ocr),
 		itemGrounding: groundItems(output.line_items, input.ocr),
-		failedChecks: runChecks(output),
+		failedChecks: runChecks(output, input.ocr),
 		usage: {
 			inputTokens: response.usage.input_tokens,
 			outputTokens: response.usage.output_tokens,
