@@ -1,0 +1,23 @@
+{
+	"merchant": "Cloudbase Hosting Inc.",
+	"purchased_on": "2026-05-01",
+	"currency": "USD",
+	"subtotal": "30.00",
+	"tax": null,
+	"tip": null,
+	"total": "30.00",
+	"payment_last4": "9005",
+	"category": "software",
+	"line_items": [
+		{
+			"description": "Pro plan (monthly)",
+			"quantity": null,
+			"amount": "24.00"
+		},
+		{
+			"description": "Extra bandwidth 100GB",
+			"quantity": null,
+			"amount": "6.00"
+		}
+	]
+}

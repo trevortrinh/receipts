@@ -1,0 +1,33 @@
+{
+	"merchant": "Hartley Hardware & Supply",
+	"purchased_on": "2026-02-09",
+	"currency": "USD",
+	"subtotal": "127.22",
+	"tax": "12.98",
+	"tip": null,
+	"total": "140.20",
+	"payment_last4": "0087",
+	"category": "supplies",
+	"line_items": [
+		{
+			"description": "2x4 Stud 8ft",
+			"quantity": 12,
+			"amount": "47.76"
+		},
+		{
+			"description": "Deck Screws 5lb",
+			"quantity": 2,
+			"amount": "54.98"
+		},
+		{
+			"description": "Work Gloves",
+			"quantity": null,
+			"amount": "14.99"
+		},
+		{
+			"description": "Utility Knife",
+			"quantity": null,
+			"amount": "9.49"
+		}
+	]
+}
