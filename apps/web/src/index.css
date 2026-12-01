@@ -172,5 +172,6 @@
 	body {
 		@apply bg-background font-sans text-foreground antialiased;
 		font-variant-numeric: tabular-nums;
+		overflow-x: clip;
 	}
 }

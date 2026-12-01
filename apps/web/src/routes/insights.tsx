@@ -54,7 +54,7 @@ function BarList({
 			{rows.map((r, i) => (
 				<li
 					key={r.key}
-					className="grid grid-cols-[minmax(0,12rem)_1fr_auto] items-center gap-x-4 gap-y-1 max-sm:grid-cols-[1fr_auto]"
+					className="grid grid-cols-[minmax(0,11rem)_1fr_5.5rem] items-center gap-x-4 gap-y-1 max-sm:grid-cols-[1fr_5.5rem]"
 				>
 					<span className="min-w-0">
 						<span className={cn("block truncate", capitalize && "capitalize")}>

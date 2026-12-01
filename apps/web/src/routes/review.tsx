@@ -20,6 +20,7 @@ import {
 import { AnimatePresence, m, useIsPresent } from "motion/react";
 import {
 	type ReactNode,
+	useCallback,
 	useEffect,
 	useEffectEvent,
 	useMemo,
@@ -72,7 +73,6 @@ import {
 	CATEGORY_OPTIONS,
 	centsToString,
 	currencySymbol,
-	formatDate,
 	formatMoney,
 	isActive,
 	receiptTitle,
@@ -82,11 +82,10 @@ import { useMotionTokens } from "@/lib/motion";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-const useReviewForm = (receipt: ReceiptDto | null) => {
-	// Defaults are read once. Later receipt changes reach the form through reset().
-	const [initial] = useState(() => toFormValues(receipt));
-	return useForm({ defaultValues: initial });
-};
+// The ref holds the defaults useForm sees on every render. reset() alone would
+// be undone by the next render, which passes the old defaults back in.
+const useReviewForm = (defaults: { current: FormValues }) =>
+	useForm({ defaultValues: defaults.current });
 
 type ReviewForm = ReturnType<typeof useReviewForm>;
 
@@ -175,7 +174,15 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 	const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
 	const run = doc.latestRun;
 
-	const form = useReviewForm(doc.receipt);
+	const defaults = useRef(toFormValues(doc.receipt));
+	const form = useReviewForm(defaults);
+	const resetForm = useCallback(
+		(next: FormValues) => {
+			defaults.current = next;
+			form.reset(next);
+		},
+		[form],
+	);
 	const values = useStore(form.store, (s) => s.values);
 	const dirty = useStore(form.store, (s) => s.isDirty);
 	const fields = useMemo(
@@ -194,7 +201,7 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 			api.patchReceipt(doc.id, toPatch(form.state.values, approve)),
 		onSuccess: (receipt) => {
 			syncedJson.current = JSON.stringify(receipt);
-			form.reset(toFormValues(receipt));
+			resetForm(toFormValues(receipt));
 			queryClient.setQueryData<DocumentDetailDto>(["document", doc.id], (d) =>
 				d ? { ...d, receipt } : d,
 			);
@@ -221,22 +228,28 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 		rerun.mutate();
 	}
 
-	// A receipt that changed on the server (a finished rerun) replaces the form,
-	// and the fields whose values differ flash once.
+	// Puts the server's receipt in the form. Fields whose values differ flash once.
+	const applyReceipt = useCallback(
+		(receipt: ReceiptDto | null) => {
+			const next = toFormValues(receipt);
+			const before = form.state.values;
+			setChanged(
+				new Set(
+					FORM_KEYS.filter(
+						(k) => JSON.stringify(before[k]) !== JSON.stringify(next[k]),
+					),
+				),
+			);
+			resetForm(next);
+		},
+		[form, resetForm],
+	);
+
 	useEffect(() => {
 		if (receiptJson === syncedJson.current) return;
 		syncedJson.current = receiptJson;
-		const next = toFormValues(doc.receipt);
-		const before = form.state.values;
-		setChanged(
-			new Set(
-				FORM_KEYS.filter(
-					(k) => JSON.stringify(before[k]) !== JSON.stringify(next[k]),
-				),
-			),
-		);
-		form.reset(next);
-	}, [receiptJson, doc.receipt, form]);
+		applyReceipt(doc.receipt);
+	}, [receiptJson, doc.receipt, applyReceipt]);
 
 	useEffect(() => {
 		if (changed.size === 0) return;
@@ -249,10 +262,13 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 		if (isActive(run.status)) return;
 		setAwaiting(false);
 		setRerunId(null);
+		// The user confirmed that a rerun replaces unsaved edits, even when the
+		// server's receipt came back unchanged.
+		if (form.state.isDirty) applyReceipt(doc.receipt);
 		if (run.status === "failed")
 			toast(`Extraction failed: ${run.error ?? "unknown error"}`, "error");
 		else toast("Extraction updated");
-	}, [awaiting, rerunId, run]);
+	}, [awaiting, rerunId, run, form, applyReceipt, doc.receipt]);
 
 	const documents = useQuery({
 		queryKey: ["documents"],
@@ -309,8 +325,12 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 
 	return (
 		<div className="space-y-6">
-			<div className="sticky top-0 z-20 -mx-6 -mt-8 border-b bg-background/85 backdrop-blur-md">
-				<div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-6">
+			<div className="sticky top-0 z-20 -mt-8">
+				<div
+					aria-hidden
+					className="absolute inset-y-0 left-1/2 w-screen -translate-x-1/2 border-b bg-background/85 backdrop-blur-md"
+				/>
+				<div className="relative flex h-14 items-center gap-3">
 					<Link
 						to="/"
 						className="inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors duration-(--duration-fast) hover:text-foreground"
@@ -417,19 +437,10 @@ function Review({ doc }: { doc: DocumentDetailDto }) {
 				</div>
 			</div>
 
-			{(saveError || reviewedAt) && (
-				<div className="flex flex-wrap items-center gap-3 text-sm">
-					{reviewedAt && (
-						<span className="text-muted-foreground">
-							Approved {formatDate(reviewedAt)}
-						</span>
-					)}
-					{saveError && (
-						<span className="text-destructive" role="alert">
-							{saveError.message}
-						</span>
-					)}
-				</div>
+			{saveError && (
+				<p className="text-sm text-destructive" role="alert">
+					{saveError.message}
+				</p>
 			)}
 
 			<div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
