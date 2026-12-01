@@ -29,7 +29,10 @@
 	--border: #e6e3dc;
 	--input: #d3cfc6;
 	--ring: #5038c8;
-	--radius: 0.5rem;
+	/* Cards and panels. Controls take radius-md (6px); nothing goes rounder. */
+	--radius: 8px;
+	/* The sticky app header, hairline included. Bars that stick below it start here. */
+	--header-height: 57px;
 }
 
 @theme inline {
@@ -60,7 +63,7 @@
 	--radius-sm: calc(var(--radius) - 4px);
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 4px);
+	--radius-xl: var(--radius);
 }
 
 /* Motion tokens. CSS reads them directly and lib/motion.tsx reads them for Motion. */
@@ -236,6 +239,19 @@
 		opacity: 0;
 	}
 }
+
+/* Logo: the shaded folds settle onto the paper once, on first load. */
+.logo-fold .fold {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: fold-in var(--duration-grow) var(--ease-out) var(--fold-delay) both;
+}
+@keyframes fold-in {
+	from {
+		opacity: 0;
+		transform: scale(0.85);
+	}
+}
 @keyframes scan-glow {
 	from {
 		opacity: 0.35;
@@ -277,6 +293,9 @@
 	.print-in,
 	.grow-in {
 		animation: fade-in var(--duration-reduced) ease-out;
+	}
+	.logo-fold .fold {
+		animation: none;
 	}
 }
 

@@ -1,68 +1,57 @@
-import { createElement, useId } from "react";
+import type { CSSProperties } from "react";
 import { LOGO_KEY } from "@/lib/brand";
-import { type Grid, MARKS, maskId } from "@/lib/logo";
+import { type Facet, type Grid, MARKS, TONES } from "@/lib/logo";
+import { cn } from "@/lib/utils";
+
+/** Start times of the shaded facets, in order. The gaps shrink so the folds land as one motion. */
+const FOLD_DELAYS_MS = [0, 40, 70, 90, 105];
 
 export function Logo({
 	size = 24,
 	grid = 24,
+	fold = false,
 	className,
 }: {
 	size?: number;
 	grid?: Grid;
+	/** Shade the folds in once on mount. Only the header sets it. */
+	fold?: boolean;
 	className?: string;
 }) {
-	const uid = useId().replace(/:/g, "");
-	const mark = MARKS[LOGO_KEY];
+	const facets: readonly Facet[] = MARKS[LOGO_KEY].facets[grid];
+	const shaded = facets.filter(([, tone]) => tone !== 1);
+	const delay = (f: Facet) =>
+		FOLD_DELAYS_MS[Math.min(shaded.indexOf(f), FOLD_DELAYS_MS.length - 1)];
 	return (
 		<svg
 			width={size}
 			height={size}
 			viewBox={`0 0 ${grid} ${grid}`}
 			aria-hidden="true"
-			className={className}
+			className={cn(fold && "logo-fold", className)}
 		>
-			{mark.kind === "stroke" ? (
-				<g
-					fill="none"
-					stroke="currentColor"
-					strokeWidth={mark.strokeWidth}
-					strokeLinecap="round"
-					strokeLinejoin="round"
-				>
-					{mark.paths[grid].map((d) => (
-						<path key={d} d={d} />
-					))}
-				</g>
-			) : (
-				<>
-					<defs>
-						{mark.layers[grid].map((layer, i) => (
-							<mask
-								key={layer.d}
-								id={maskId(uid, grid, i)}
-								maskUnits="userSpaceOnUse"
-								x={0}
-								y={0}
-								width={grid}
-								height={grid}
-							>
-								<rect width={grid} height={grid} fill="#fff" />
-								{layer.holes.map(([tag, attrs]) =>
-									createElement(tag, { key: JSON.stringify(attrs), ...attrs }),
-								)}
-							</mask>
-						))}
-					</defs>
-					{mark.layers[grid].map((layer, i) => (
-						<path
-							key={layer.d}
-							d={layer.d}
-							fill="currentColor"
-							mask={`url(#${maskId(uid, grid, i)})`}
-						/>
-					))}
-				</>
-			)}
+			<g fill={TONES.light[1]}>
+				{facets.map(([points]) => (
+					<polygon key={points} points={points} />
+				))}
+			</g>
+			{facets.map((f) => {
+				const [points, tone] = f;
+				const folds = tone !== 1;
+				return (
+					<polygon
+						key={points}
+						points={points}
+						fill={TONES.light[tone]}
+						className={folds ? "fold" : undefined}
+						style={
+							folds
+								? ({ "--fold-delay": `${delay(f)}ms` } as CSSProperties)
+								: undefined
+						}
+					/>
+				);
+			})}
 		</svg>
 	);
 }

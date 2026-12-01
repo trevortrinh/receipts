@@ -4,19 +4,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import { APP_NAME, LOGO_KEY } from "../src/lib/brand";
-import { logoSvg } from "../src/lib/logo";
+import { logoSvg, TONES } from "../src/lib/logo";
 
 const PAPER = "#f7f6f2";
-const ACCENT = "#5038c8";
-const ACCENT_DARK = "#a08ff5";
+const ACCENT = TONES.light[1];
 const INK = "#17161c";
 const MUTED = "#56535d";
 
 /** The logo's 24 drawing on a square of `size`, placed at (x, y). */
-function mark(size: number, x = 0, y = 0, uid = "m") {
+function mark(size: number, x = 0, y = 0) {
 	return logoSvg(LOGO_KEY, 24, size, {
-		color: ACCENT,
-		uid,
 		extra: `x="${x}" y="${y}" aria-hidden="true"`,
 	});
 }
@@ -25,18 +22,17 @@ function mark(size: number, x = 0, y = 0, uid = "m") {
 function tile(size: number, x = 0, y = 0, radius = size * 0.22) {
 	const m = size * 0.6;
 	const off = (size - m) / 2;
-	return `<g><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}" fill="${PAPER}"/>${mark(m, x + off, y + off, `t${size}`)}</g>`;
+	return `<g><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${radius}" fill="${PAPER}"/>${mark(m, x + off, y + off)}</g>`;
 }
 
-// The 16 drawing sits on whole pixels for the tab. The colour comes from CSS,
-// so a dark tab gets the lighter accent.
+// The 16 drawing sits on whole pixels for the tab. A dark tab swaps in the
+// lighter tones through each shape's tone class.
+const darkTones = TONES.dark.map((c, t) => `.t${t}{fill:${c}}`).join("");
 const favicon = `${logoSvg(LOGO_KEY, 16, 16, {
-	color: "currentColor",
-	uid: "fav",
 	extra: 'xmlns="http://www.w3.org/2000/svg"',
 }).replace(
 	/^(<svg[^>]*>)/,
-	`$1<title>${APP_NAME}</title><style>svg{color:${ACCENT}}@media (prefers-color-scheme: dark){svg{color:${ACCENT_DARK}}}</style>`,
+	`$1<title>${APP_NAME}</title><style>@media (prefers-color-scheme: dark){${darkTones}}</style>`,
 )}
 `;
 
@@ -46,7 +42,7 @@ const share = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
 <title>${APP_NAME}</title>
 <rect width="1200" height="630" fill="${PAPER}"/>
 <rect x="0" y="618" width="1200" height="12" fill="${ACCENT}"/>
-${mark(120, 96, 96, "og")}
+${mark(120, 96, 96)}
 <text x="96" y="352" font-family="${FONT}" font-size="104" font-weight="700" letter-spacing="-3" fill="${INK}">${APP_NAME}</text>
 <text x="96" y="428" font-family="${FONT}" font-size="40" fill="${MUTED}">Snap a receipt. See what you can write off.</text>
 </svg>
