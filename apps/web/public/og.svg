@@ -1,11 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <title>Receipts</title>
-<rect width="1200" height="630" fill="#fafaf9"/>
-<rect x="0" y="618" width="1200" height="12" fill="#2f6b54"/>
-<g transform="translate(96 96)">
-<rect width="120" height="120" rx="26.4" fill="#1c1917"/>
-<g transform="translate(25.200000000000003 25.200000000000003) scale(2.9)" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></g>
-</g>
-<text x="96" y="352" font-family="Figtree, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-3" fill="#1c1917">Receipts</text>
-<text x="96" y="428" font-family="Figtree, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40" fill="#57534e">Snap a receipt. See what you can write off.</text>
+<rect width="1200" height="630" fill="#f7f6f2"/>
+<rect x="0" y="618" width="1200" height="12" fill="#5038c8"/>
+<svg width="120" height="120" viewBox="0 0 24 24" x="96" y="96" aria-hidden="true"><defs><mask id="og-24-0" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M18 2A4 4 0 0 0 18 10" stroke="#000" stroke-width="1.25" fill="none"/><circle cx="18" cy="6" r="1.25" fill="#000"/></mask><mask id="og-24-1" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M6.5 13.75c.8-1 1.6-1 2.3 0s1.5 1 2.3 0 1.5-1 2.4 0M6.5 17c.8-1 1.6-1 2.3 0s1.5 1 2.2 0" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></mask></defs><path d="M6 2H18A4 4 0 0 1 18 10H6A4 4 0 0 1 6 2Z" fill="#5038c8" mask="url(#og-24-0)"/><path d="M4 10.5H16V21L14 19.5L12 21L10 19.5L8 21L6 19.5L4 21Z" fill="#5038c8" mask="url(#og-24-1)"/></svg>
+<text x="96" y="352" font-family="Figtree, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-3" fill="#17161c">Receipts</text>
+<text x="96" y="428" font-family="Figtree, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40" fill="#56535d">Snap a receipt. See what you can write off.</text>
 </svg>

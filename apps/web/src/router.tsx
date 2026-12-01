@@ -5,7 +5,7 @@ import {
 	Link,
 	Outlet,
 } from "@tanstack/react-router";
-import { ReceiptText } from "lucide-react";
+import { Logo } from "./components/Logo";
 import { APP_NAME, REPO_URL } from "./lib/brand";
 import { Toaster } from "./lib/toast";
 import { DocumentsPage } from "./routes/documents";
@@ -25,9 +25,9 @@ function Shell() {
 					<Link
 						to="/"
 						aria-label="Home"
-						className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground transition-transform duration-(--duration-fast) active:scale-[0.97]"
+						className="flex size-7 items-center justify-center rounded-md text-highlight transition-transform duration-(--duration-fast) active:scale-[0.97]"
 					>
-						<ReceiptText className="size-4" strokeWidth={1.5} />
+						<Logo />
 					</Link>
 					<nav className="flex gap-1">
 						<Link

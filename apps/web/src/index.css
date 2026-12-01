@@ -6,29 +6,29 @@
 
 /* Design tokens. Restyling the app means editing this block only. */
 :root {
-	--background: #fafaf9;
-	--foreground: #1c1917;
-	--card: #ffffff;
-	--card-foreground: #1c1917;
-	--popover: #ffffff;
-	--popover-foreground: #1c1917;
-	--primary: #1c1917;
-	--primary-foreground: #fafaf9;
-	--secondary: #f5f5f4;
-	--secondary-foreground: #1c1917;
-	--muted: #f5f5f4;
-	--muted-foreground: #57534e;
-	--faint: #78716c;
-	--accent: #e6efea;
-	--accent-foreground: #24533f;
-	--highlight: #2f6b54;
-	--destructive: #b42318;
-	--destructive-soft: #fde8e6;
+	--background: #f7f6f2;
+	--foreground: #17161c;
+	--card: #fffefb;
+	--card-foreground: #17161c;
+	--popover: #fffefb;
+	--popover-foreground: #17161c;
+	--primary: #17161c;
+	--primary-foreground: #f7f6f2;
+	--secondary: #efede7;
+	--secondary-foreground: #17161c;
+	--muted: #efede7;
+	--muted-foreground: #56535d;
+	--faint: #706c77;
+	--accent: #ebe7fa;
+	--accent-foreground: #3f2aa8;
+	--highlight: #5038c8;
+	--destructive: #b3261e;
+	--destructive-soft: #fbe9e6;
 	--warn: #8a4b08;
 	--warn-soft: #fbefd9;
-	--border: #e7e5e4;
-	--input: #d6d3d1;
-	--ring: #2f6b54;
+	--border: #e6e3dc;
+	--input: #d3cfc6;
+	--ring: #5038c8;
 	--radius: 0.5rem;
 }
 
@@ -66,20 +66,25 @@
 /* Motion tokens. CSS reads them directly and lib/motion.tsx reads them for Motion. */
 @theme static {
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 :root {
 	--duration-fast: 150ms;
 	--duration-base: 200ms;
 	--duration-number: 250ms;
+	--duration-read: 1500ms;
+	--duration-read-reduced: 2400ms;
+	--stagger-read: 250ms;
+	--duration-scan: 1600ms;
+	--duration-draw: 300ms;
+	--duration-print: 280ms;
+	--duration-grow: 260ms;
+	--delay-intro: 120ms;
+	--duration-reduced: 150ms;
 }
 
 /* Motion that is not a Tailwind utility. Each has a reduced-motion variant below. */
-@keyframes spinner {
-	to {
-		transform: rotate(360deg);
-	}
-}
 @keyframes shimmer {
 	from {
 		background-position: 200% 0;
@@ -110,9 +115,6 @@
 	}
 }
 
-.spinner {
-	animation: spinner 700ms linear infinite;
-}
 .shimmer,
 .rerunning :is(input, button, [role="combobox"]):disabled {
 	background-image: linear-gradient(
@@ -134,8 +136,115 @@
 	animation: flash 1400ms ease-out;
 }
 
+/* Reading indicator: the three lines of a receipt light in turn. */
+.read-line {
+	opacity: 0.4;
+	animation: read-line var(--duration-read) ease infinite;
+}
+.read-line-2 {
+	animation-delay: var(--stagger-read);
+}
+.read-line-3 {
+	animation-delay: calc(var(--stagger-read) * 2);
+}
+@keyframes read-line {
+	0%,
+	52%,
+	100% {
+		opacity: 0.4;
+	}
+	12%,
+	36% {
+		opacity: 1;
+		stroke: var(--highlight);
+	}
+}
+@keyframes read-line-soft {
+	0%,
+	52%,
+	100% {
+		opacity: 0.4;
+	}
+	12%,
+	36% {
+		opacity: 0.8;
+	}
+}
+
+/* Self-drawing check, once, on approve. Without .draw it renders already drawn. */
+.check-draw :is(circle, path) {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 0;
+}
+.check-draw.draw :is(circle, path) {
+	stroke-dashoffset: 1;
+	animation: draw-stroke calc(var(--duration-draw) * 0.8) var(--ease-out)
+		forwards;
+}
+.check-draw.draw path {
+	animation-duration: calc(var(--duration-draw) * 0.6);
+	animation-delay: var(--delay-intro);
+}
+@keyframes draw-stroke {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+/* Viewfinder drop overlay. */
+.scan-line {
+	animation: scan var(--duration-scan) var(--ease-in-out) infinite alternate;
+}
+@keyframes scan {
+	to {
+		transform: translateY(46px);
+	}
+}
+.pop-in {
+	animation: pop-in var(--duration-base) var(--ease-out);
+}
+@keyframes pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.98);
+	}
+}
+
+/* Empty states play once, when they first appear. */
+.print-in {
+	animation: print-in var(--duration-print) var(--ease-out) var(--delay-intro)
+		both;
+}
+@keyframes print-in {
+	from {
+		clip-path: inset(0 0 100% 0);
+	}
+}
+.grow-in {
+	transform-box: fill-box;
+	transform-origin: 50% 100%;
+	animation: grow-in var(--duration-grow) var(--ease-out) var(--delay-intro)
+		both;
+}
+@keyframes grow-in {
+	from {
+		transform: scaleY(0.3);
+	}
+}
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes scan-glow {
+	from {
+		opacity: 0.35;
+	}
+	to {
+		opacity: 0.9;
+	}
+}
 @media (prefers-reduced-motion: reduce) {
-	.spinner,
 	.shimmer,
 	.sweep,
 	.rerunning :is(input, button, [role="combobox"]):disabled {
@@ -147,6 +256,27 @@
 	}
 	.flash {
 		animation-duration: 600ms;
+	}
+	.read-line {
+		animation-name: read-line-soft;
+		animation-duration: var(--duration-read-reduced);
+	}
+	.check-draw.draw :is(circle, path) {
+		stroke-dashoffset: 0;
+		animation: fade-in var(--duration-reduced) ease-out;
+	}
+	.check-draw.draw path {
+		animation-duration: var(--duration-reduced);
+		animation-delay: 0s;
+	}
+	.scan-line {
+		transform: translateY(38px);
+		animation: scan-glow var(--duration-scan) ease infinite alternate;
+	}
+	.pop-in,
+	.print-in,
+	.grow-in {
+		animation: fade-in var(--duration-reduced) ease-out;
 	}
 }
 
@@ -160,7 +290,7 @@
 	) {
 		cursor: pointer;
 	}
-	/* Controls without their own ring (links, SVG photo boxes) get the evergreen one. */
+	/* Controls without their own ring (links, SVG photo boxes) get the accent one. */
 	:where(a[href], [role="button"]:not(button)):focus-visible {
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
