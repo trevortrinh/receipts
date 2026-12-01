@@ -45,7 +45,7 @@ Line items:
 - A line printed twice is two entries. A "2 @ 3.00" or "x2" line is one entry with quantity 2.
 - A modifier or note printed under an item without its own amount belongs to that item's description. Do not make it an entry.
 - Subtotal, tax, tip, total and tender lines are not entries. A discount, coupon or fee line that has its own amount is an entry.
-- description is the item text as printed, quantity is the printed count or weight, amount is the line amount as printed.
+- description is the item name as printed, without a leading count such as "2 x" or "3 @". Put that count in quantity. amount is the line amount as printed.
 - kind classifies what the item is. Choose exactly one of ${ITEM_KINDS.join(", ")}, judged from the item and the merchant, or null when the line is unreadable.
 ${KIND_GUIDE}
 
