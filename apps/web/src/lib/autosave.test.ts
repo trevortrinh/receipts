@@ -1,30 +1,33 @@
 import { expect, test } from "bun:test";
 import type { ReceiptDto, ReceiptPatch } from "@receipts/schemas";
 import { createAutosave, type SaveStatus } from "./autosave";
+import { type FormValues, toFormValues } from "./fields";
 
-/** A server holding one merchant, and a form the test types into. */
+const receipt = (fields: Partial<ReceiptDto>) => fields as ReceiptDto;
+
+/** A server holding one receipt, and a form the test types into. */
 function harness() {
-	const server = { merchant: "Cafe" };
-	const form = { merchant: "Cafe" };
+	const server: Partial<ReceiptDto> = { merchant: "Cafe" };
+	const form: FormValues = toFormValues(receipt({ merchant: "Cafe" }));
 	const sent: ReceiptPatch[] = [];
 	const statuses: SaveStatus["kind"][] = [];
 	const gates: (() => void)[] = [];
 	let fail = false;
-	const saver = createAutosave(() => ({
-		diff: () =>
-			form.merchant === server.merchant ? {} : { merchant: form.merchant },
+	const saver = createAutosave({ ...form }, () => ({
+		form: () => form,
 		send: (patch) => {
 			sent.push(patch);
 			return new Promise<ReceiptDto>((resolve, reject) =>
 				gates.push(() => {
 					if (fail) return reject(new Error("offline"));
 					Object.assign(server, patch);
-					resolve({ merchant: server.merchant } as ReceiptDto);
+					resolve(receipt({ ...server }));
 				}),
 			);
 		},
-		onSaved: (r) => {
-			server.merchant = r.merchant ?? "";
+		onSaved: (_, merged) => {
+			for (const key of merged.changed)
+				Object.assign(form, { [key]: merged.values[key] });
 		},
 		onStatus: (s) => statuses.push(s.kind),
 	}));
@@ -109,4 +112,42 @@ test("extra fields such as approve ride with the pending edits", async () => {
 	await h.release();
 	expect(await done).toBe(true);
 	expect(h.sent).toEqual([{ merchant: "Blue", approve: true }]);
+});
+
+test("an edit taken back while its save is in flight is saved as taken back", async () => {
+	const h = harness();
+	h.form.merchant = "Other Cafe";
+	const first = h.saver.save();
+	await new Promise((r) => setTimeout(r, 0));
+	h.form.merchant = "Cafe";
+	const second = h.saver.save();
+	await h.release();
+	await h.release();
+	expect([await first, await second]).toEqual([true, true]);
+	expect(h.sent).toEqual([{ merchant: "Other Cafe" }, { merchant: "Cafe" }]);
+	expect(h.form.merchant).toBe("Cafe");
+	expect(h.server.merchant).toBe("Cafe");
+});
+
+test("a value the server changed during a save reaches a field the person left alone", async () => {
+	const h = harness();
+	h.form.merchant = "Blue";
+	const saved = h.saver.save();
+	await new Promise((r) => setTimeout(r, 0));
+	Object.assign(h.server, { total: "14.00" });
+	await h.release();
+	expect(await saved).toBe(true);
+	expect(h.form.merchant).toBe("Blue");
+	expect(h.form.total).toBe("14.00");
+});
+
+test("an entry that cannot be saved yet survives a save of another field", async () => {
+	const h = harness();
+	h.form.total = "twelve";
+	h.form.merchant = "Blue";
+	const saved = h.saver.save();
+	await h.release();
+	expect(await saved).toBe(true);
+	expect(h.sent).toEqual([{ merchant: "Blue" }]);
+	expect(h.form.total).toBe("twelve");
 });
