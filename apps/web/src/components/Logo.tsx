@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { LOGO_KEY } from "@/lib/brand";
-import { type Facet, type Grid, MARKS, TONES } from "@/lib/logo";
+import { type Facet, type Grid, MARKS } from "@/lib/logo";
 import { cn } from "@/lib/utils";
 
 /** Start times of the shaded facets, in order. The gaps shrink so the folds land as one motion. */
@@ -30,7 +30,7 @@ export function Logo({
 			aria-hidden="true"
 			className={cn(fold && "logo-fold", className)}
 		>
-			<g fill={TONES.light[1]}>
+			<g fill="var(--logo-1)">
 				{facets.map(([points]) => (
 					<polygon key={points} points={points} />
 				))}
@@ -42,7 +42,7 @@ export function Logo({
 					<polygon
 						key={points}
 						points={points}
-						fill={TONES.light[tone]}
+						fill={`var(--logo-${tone})`}
 						className={folds ? "fold" : undefined}
 						style={
 							folds

@@ -1,7 +1,7 @@
 import type { CheckName, DocumentSummaryDto } from "@receipts/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Ellipsis, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, Ellipsis, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { DeleteReceiptDialog } from "@/components/DeleteReceiptDialog";
@@ -159,10 +159,16 @@ export function ReceiptPreview({
 			<Link
 				{...reviewLink}
 				aria-label={`Open ${title} for review`}
-				className="flex justify-center rounded-lg bg-muted p-5"
+				className="group relative flex justify-center overflow-hidden rounded-lg bg-muted p-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 			>
-				<span className="flex aspect-[3/4] max-h-[min(40vh,420px)] w-full items-center justify-center">
+				<span className="flex aspect-[3/4] max-h-[min(40vh,420px)] w-full items-center justify-center transition-transform duration-(--duration-base) ease-out group-hover:scale-[1.02] group-active:scale-[0.99]">
 					<PreviewPhoto key={doc.id} id={doc.id} />
+				</span>
+				<span className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+					<span className="flex translate-y-1 items-center gap-1.5 rounded-md bg-background/95 px-3 py-1.5 text-[13px] font-medium opacity-0 shadow-sm transition-[opacity,translate] duration-(--duration-fast) ease-out group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 pointer-coarse:translate-y-0 pointer-coarse:opacity-100">
+						Open review
+						<ArrowRight className="size-3.5" strokeWidth={1.75} />
+					</span>
 				</span>
 			</Link>
 

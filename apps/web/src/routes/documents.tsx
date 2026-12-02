@@ -627,7 +627,12 @@ export function DocumentsPage() {
 						</p>
 					</section>
 					{selected && (
-						<div className="max-lg:hidden lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
+						<m.div
+							key={selected.id}
+							initial={{ opacity: 0, y: 6 }}
+							animate={{ opacity: 1, y: 0 }}
+							className="max-lg:hidden lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]"
+						>
 							<ReceiptPreview
 								doc={selected}
 								title={titleOf(selected)}
@@ -638,7 +643,7 @@ export function DocumentsPage() {
 									select((rows[i + 1] ?? rows[i - 1])?.id);
 								}}
 							/>
-						</div>
+						</m.div>
 					)}
 				</div>
 			)}
