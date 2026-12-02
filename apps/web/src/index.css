@@ -45,30 +45,31 @@
 /* Dark mode. Neutrals here, accents per palette below. lib/theme.ts sets the class. */
 :root.dark {
 	color-scheme: dark;
-	--background: #1b1a20;
-	--foreground: #ecebf0;
-	--card: #232229;
-	--card-foreground: #ecebf0;
-	--popover: #26252c;
-	--popover-foreground: #ecebf0;
-	--primary: #ecebf0;
-	--primary-foreground: #1b1a20;
-	--secondary: #2c2b32;
-	--secondary-foreground: #ecebf0;
-	--muted: #2a2930;
-	--muted-foreground: #aeabb6;
-	--faint: #8f8c98;
-	--destructive: #f07167;
-	--destructive-soft: #3b201e;
-	--warn: #f0b35c;
-	--warn-soft: #3a2c16;
-	--border: #35333c;
-	--input: #4a4752;
-	--accent: #2d2752;
-	--accent-foreground: #cbc1fb;
-	--highlight: #a08ff5;
+	/* Warm charcoal, the paper theme with the lights off. */
+	--background: #191816;
+	--foreground: #edebe5;
+	--card: #201f1c;
+	--card-foreground: #edebe5;
+	--popover: #252420;
+	--popover-foreground: #edebe5;
+	--primary: #e7e4dc;
+	--primary-foreground: #191816;
+	--secondary: #2a2925;
+	--secondary-foreground: #edebe5;
+	--muted: #262521;
+	--muted-foreground: #aaa69c;
+	--faint: #8a867c;
+	--destructive: #ee7a6f;
+	--destructive-soft: #33201c;
+	--warn: #e3ac5e;
+	--warn-soft: #2a2318;
+	--border: #32302b;
+	--input: #45423b;
+	--accent: #2a2547;
+	--accent-foreground: #cdc4fb;
+	--highlight: #a194f4;
 	--logo-0: #7a66e8;
-	--logo-1: #a08ff5;
+	--logo-1: #a194f4;
 	--logo-2: #d2c9fc;
 }
 
@@ -82,7 +83,7 @@
 	--logo-2: #4fb3a6;
 }
 :root.dark[data-palette="teal"] {
-	--accent: #17362f;
+	--accent: #183230;
 	--accent-foreground: #9fe3d8;
 	--highlight: #45c4b3;
 	--logo-0: #1f8f82;
@@ -114,12 +115,12 @@
 	--logo-2: #8a8792;
 }
 :root.dark[data-palette="graphite"] {
-	--accent: #34333a;
-	--accent-foreground: #ecebf0;
-	--highlight: #c9c7d0;
-	--logo-0: #8a8792;
-	--logo-1: #c9c7d0;
-	--logo-2: #f0eff3;
+	--accent: #312f2a;
+	--accent-foreground: #edebe5;
+	--highlight: #cfcbc1;
+	--logo-0: #8a867c;
+	--logo-1: #cfcbc1;
+	--logo-2: #f1efe9;
 }
 
 @theme inline {
@@ -427,11 +428,11 @@
 	) {
 		cursor: pointer;
 	}
-	/* Controls without their own ring (links, SVG photo boxes) get the accent one. */
-	:where(a[href], [role="button"]:not(button)):focus-visible {
+	/* One keyboard focus mark for every control: a crisp accent outline.
+	   Text fields are the exception and light their border instead (ui/input). */
+	:where(:focus-visible):not(input, textarea, [role="combobox"]) {
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
-		border-radius: var(--radius-sm);
 	}
 	html {
 		font-size: 15px;

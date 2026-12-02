@@ -125,7 +125,7 @@ export function WriteOff() {
 													aria-pressed={on}
 													onClick={() => pick(p)}
 													className={cn(
-														"h-9 min-w-[60px] rounded-md border px-3.5 text-sm transition-[color,background-color,border-color,transform] duration-(--duration-fast) ease-out outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.97] pointer-coarse:h-11",
+														"h-9 min-w-[60px] rounded-md border px-3.5 text-sm transition-[color,background-color,border-color,transform] duration-(--duration-fast) ease-out hover:bg-accent/60 active:scale-[0.97] pointer-coarse:h-11",
 														on &&
 															"border-foreground bg-accent font-medium text-accent-foreground hover:bg-accent",
 														!on &&

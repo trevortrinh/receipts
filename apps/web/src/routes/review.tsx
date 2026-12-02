@@ -149,8 +149,8 @@ function ReviewSkeleton() {
 				<div className="shimmer h-4 w-20 rounded bg-muted" />
 				<div className="shimmer h-9 w-72 max-w-full rounded bg-muted" />
 			</div>
-			<div className="grid gap-10 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-8 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
-				<div className="shimmer h-[32rem] rounded-lg bg-muted" />
+			<div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,300px)] md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-10">
+				<div className="shimmer h-[32rem] rounded-lg bg-muted md:order-2" />
 				<div className="grid grid-cols-2 content-start gap-3">
 					{Array.from({ length: 6 }, (_, i) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
@@ -181,7 +181,8 @@ export function ReviewPage() {
 		if (loaded && !titled) router.invalidate();
 	}, [loaded, titled, router]);
 	// Which way the queue moved, so the next receipt slides in from that side.
-	const step = useRef(0);
+	// Null for j and k: keyboard moves are repeated often and land instantly.
+	const step = useRef<number | null>(0);
 	const go = useCallback(
 		(to: string | undefined) => {
 			step.current = to === nextId ? 1 : to === prevId ? -1 : 0;
@@ -215,8 +216,10 @@ export function ReviewPage() {
 		if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
 		if (document.querySelector("[role=dialog], [role=menu], [role=listbox]"))
 			return;
-		if (e.key === "j" && nextId) go(nextId);
-		if (e.key === "k" && prevId) go(prevId);
+		const to = e.key === "j" ? nextId : e.key === "k" ? prevId : undefined;
+		if (!to) return;
+		go(to);
+		step.current = null;
 	});
 	useEffect(() => {
 		const handler = (e: KeyboardEvent) => onKey(e);
@@ -237,7 +240,11 @@ export function ReviewPage() {
 			{/* Keyed by id only: a save or a read updates the form in place. */}
 			<m.div
 				key={query.data.id}
-				initial={{ opacity: 0, x: step.current * 16, y: step.current ? 0 : 8 }}
+				initial={
+					step.current === null
+						? false
+						: { opacity: 0, x: step.current * 16, y: step.current ? 0 : 8 }
+				}
 				animate={{ opacity: 1, x: 0, y: 0 }}
 			>
 				<Review doc={query.data} nav={nav} />
@@ -691,8 +698,8 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 					</Notices>
 				</div>
 
-				<div className="grid items-start gap-10 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-8 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
-					<div className="md:sticky md:top-[calc(var(--header-height)+1.5rem)]">
+				<div className="grid items-start gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,300px)] md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-10">
+					<div className="md:sticky md:top-[calc(var(--header-height)+1.5rem)] md:order-2">
 						<ReceiptImage
 							src={doc.fileUrl}
 							alt={`Photo of ${title}`}

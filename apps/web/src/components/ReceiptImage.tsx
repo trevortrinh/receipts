@@ -281,7 +281,7 @@ function ZoomButton({
 			aria-label={label}
 			disabled={disabled}
 			onClick={onClick}
-			className="inline-flex size-[34px] items-center justify-center rounded-md border bg-background/90 text-muted-foreground shadow-xs backdrop-blur-sm transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:not-disabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11 [&_svg]:size-4"
+			className="inline-flex size-[34px] items-center justify-center rounded-md border bg-background/90 text-muted-foreground shadow-xs backdrop-blur-sm transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground active:not-disabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11 [&_svg]:size-4"
 		>
 			{children}
 		</button>
