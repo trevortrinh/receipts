@@ -165,17 +165,16 @@ describe("amounts", () => {
 });
 
 describe("other scripts and punctuation", () => {
-	test.each([
-		"Jul 22，2026 18:04",
-		"Jul 22,2026",
-		"Jul 22, 2026",
-	])("a month name with the year after a comma: %s", (text) => {
-		const g = groundReceipt(
-			{ ...base, purchased_on: "2026-07-22" },
-			ocrOf([[text, top(0.1)]]),
-		);
-		expect(g.purchased_on?.matched_text).toBe(text);
-	});
+	test.each(["Jul 22，2026 18:04", "Jul 22,2026", "Jul 22, 2026"])(
+		"a month name with the year after a comma: %s",
+		(text) => {
+			const g = groundReceipt(
+				{ ...base, purchased_on: "2026-07-22" },
+				ocrOf([[text, top(0.1)]]),
+			);
+			expect(g.purchased_on?.matched_text).toBe(text);
+		},
+	);
 
 	test("a merchant name in Japanese", () => {
 		const g = groundReceipt(

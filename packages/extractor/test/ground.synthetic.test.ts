@@ -5,9 +5,9 @@ import { groundItems } from "../src/ground-items";
 
 const fixtures = new URL("./fixtures/synthetic/", import.meta.url);
 const cases = new URL("../../../evals/cases/", import.meta.url);
-const names = [
-	...new Bun.Glob("*.ocr.json").scanSync(fixtures.pathname),
-].map((file) => file.replace(".ocr.json", ""));
+const names = [...new Bun.Glob("*.ocr.json").scanSync(fixtures.pathname)].map(
+	(file) => file.replace(".ocr.json", ""),
+);
 
 // The snapshot was taken before whole-number amounts, Unicode merchant tokens
 // and looser date separators. Its one change since is harbor_inn's date,
