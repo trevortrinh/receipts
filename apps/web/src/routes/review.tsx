@@ -56,11 +56,8 @@ import { type SaveStatus, useAutosave } from "@/lib/autosave";
 import {
 	buildFieldMap,
 	buildItemMap,
-	diffForm,
-	type FormValues,
 	fieldDomId,
 	GROUNDED_ORDER,
-	mergeServer,
 	parseForm,
 	reviewIssues,
 	tidy,
@@ -295,30 +292,28 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 	const [justApproved, setJustApproved] = useState(false);
 	const [attempt, setAttempt] = useState(0);
 	const [deleting, setDeleting] = useState(false);
+	// The server unapproved the receipt because a save cleared its date or total.
+	const [lostApproval, setLostApproval] = useState(false);
 
 	const defaults = useRef(toFormValues(doc.receipt));
 	const form = useReviewForm(defaults);
 	const values = useStore(form.store, (s) => s.values);
-	// What the server holds, as form values. Saves send the difference from it.
-	const synced = useRef<FormValues>(defaults.current);
 	const syncedJson = useRef(JSON.stringify(doc.receipt));
 
-	const autosave = useAutosave({
-		diff: () => diffForm(synced.current, form.state.values),
+	const autosave = useAutosave(defaults.current, {
+		form: () => form.state.values,
 		send: async (patch) => {
 			await queryClient.cancelQueries({ queryKey: ["document", doc.id] });
 			return api.patchReceipt(doc.id, patch);
 		},
-		onSaved: (receipt) => {
+		onSaved: (receipt, merged, patch) => {
 			const before = receiptTitle(doc.receipt);
-			const server = toFormValues(receipt);
-			// Usually a no-op. If something else changed the receipt while this
-			// save was out, e.g. a read finishing, its values arrive here.
-			const merged = mergeServer(synced.current, form.state.values, server);
+			if (patch.approve !== undefined) setLostApproval(false);
+			else if (doc.receipt?.reviewedAt != null && receipt.reviewedAt === null)
+				setLostApproval(true);
 			for (const key of merged.changed)
 				form.setFieldValue(key, merged.values[key]);
 			if (merged.changed.length > 0) setChanged(new Set(merged.changed));
-			synced.current = server;
 			syncedJson.current = JSON.stringify(receipt);
 			queryClient.cancelQueries({ queryKey: ["document", doc.id] });
 			queryClient.setQueryData<DocumentDetailDto>(["document", doc.id], (d) =>
@@ -342,13 +337,11 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 	useEffect(() => {
 		if (receiptJson === syncedJson.current || autosave.pending()) return;
 		syncedJson.current = receiptJson;
-		const server = toFormValues(doc.receipt);
-		const merged = mergeServer(synced.current, form.state.values, server);
-		synced.current = server;
+		const merged = autosave.adopt(doc.receipt);
 		defaults.current = merged.values;
 		form.reset(merged.values);
 		setChanged(new Set(merged.changed));
-	}, [receiptJson, doc.receipt, form, autosave.pending]);
+	}, [receiptJson, doc.receipt, form, autosave.pending, autosave.adopt]);
 
 	useEffect(() => {
 		if (changed.size === 0) return;
@@ -609,7 +602,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 						)}
 						{!approved &&
 							!busy &&
-							(confirming ? reasons : issues).length > 0 && (
+							(lostApproval || (confirming ? reasons : issues).length > 0) && (
 								<Notice
 									key="issues"
 									id="review-issues"
@@ -642,8 +635,15 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 										)
 									}
 								>
+									{lostApproval &&
+										!confirming &&
+										"This receipt is no longer approved, so it is out of your write-offs. "}
 									{(confirming ? reasons : issues.map((i) => i.text)).join(" ")}
 									{confirming && " Approve anyway?"}
+									{lostApproval &&
+										!confirming &&
+										!blocked &&
+										" Approve it again to count it."}
 								</Notice>
 							)}
 						{showApprovedNotice && (

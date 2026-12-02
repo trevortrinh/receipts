@@ -18,6 +18,8 @@ export async function queueRun(tx: Tx, deps: Deps, documentId: string) {
 				status: "queued",
 				queuedAt: sql`now()`,
 				startedAt: null,
+				attempt: sql`${extractionRuns.attempt} + 1`,
+				claimedBy: null,
 				output: null,
 				grounding: null,
 				itemGrounding: null,

@@ -1,3 +1,4 @@
+import { SQL } from "bun";
 import { sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { type AppOptions, createApp } from "../src/app";
@@ -9,12 +10,21 @@ import type { Storage } from "../src/storage";
 import {
 	createExtractQueue,
 	EXTRACT_QUEUE,
+	processExtract,
 	sendExtractJob,
 } from "../src/worker";
+import { takeSuiteLock } from "./suite-lock";
 
-const TEST_DATABASE_URL =
+export const TEST_DATABASE_URL =
 	process.env.TEST_DATABASE_URL ??
 	"postgres://receipts:receipts@localhost:5432/receipts_test";
+
+// Every test file truncates the tables and empties the job queue of this one
+// database. A second test process doing the same mid-run fails tests in both,
+// so each process holds this lock from import until it exits, and a second
+// process waits here. Postgres frees the lock when the connection closes.
+const suiteLock = new SQL(TEST_DATABASE_URL, { max: 1, idleTimeout: 0 });
+await takeSuiteLock(suiteLock);
 
 export async function createTestHarness(extractor?: Partial<Extractor>) {
 	const { db, close } = createDb(TEST_DATABASE_URL);
@@ -102,4 +112,13 @@ export async function upload(h: Harness, file: File) {
 	const form = new FormData();
 	form.set("file", file);
 	return h.app.request("/api/documents", { method: "POST", body: form });
+}
+
+/** Runs one attempt of a run's extract job, as a new job unless `jobId` names one. */
+export function runExtract(
+	h: Harness,
+	runId: string,
+	{ jobId = crypto.randomUUID(), finalAttempt = false } = {},
+) {
+	return processExtract(h.deps, runId, { jobId, finalAttempt });
 }

@@ -38,6 +38,14 @@ const edit = (patch: Partial<FormValues>): FormValues => ({
 	...patch,
 });
 
+const item = (rowId: string): FormValues["lineItems"][number] => ({
+	rowId,
+	description: "Latte",
+	quantity: "1",
+	amount: "4.00",
+	kind: null,
+});
+
 const run = (over: Partial<RunDto> = {}): RunDto => ({
 	id: "run-1",
 	model: "m",
@@ -194,6 +202,27 @@ describe("mergeServer", () => {
 		expect(values.merchant).toBe("Typing still");
 		expect(values.total).toBe("14.00");
 		expect(changed).toEqual(["total"]);
+	});
+
+	test("a value the server stores in another form is not a change", () => {
+		const typed = edit({
+			merchant: "Cafe ",
+			total: "13",
+			lineItems: [
+				{ ...item("row-a"), quantity: "2.0", amount: "9" },
+				{ ...item("row-b"), quantity: " 1", amount: "4.00" },
+			],
+		});
+		const server = toFormValues({
+			...dto,
+			lineItems: [
+				{ description: "Latte", quantity: 2, amount: "9.00", kind: null },
+				{ description: "Latte", quantity: 1, amount: "4.00", kind: null },
+			],
+		});
+		const { values, changed } = mergeServer(typed, typed, server);
+		expect(changed).toEqual([]);
+		expect(values.lineItems.map((li) => li.rowId)).toEqual(["row-a", "row-b"]);
 	});
 
 	test("line item row ids alone are not an edit", () => {

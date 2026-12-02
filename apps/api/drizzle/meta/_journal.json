@@ -29,6 +29,13 @@
 			"when": 1796166488252,
 			"tag": "0003_run_queue_times_and_edited_at",
 			"breakpoints": true
+		},
+		{
+			"idx": 4,
+			"version": "7",
+			"when": 1796172154901,
+			"tag": "0004_run_attempts",
+			"breakpoints": true
 		}
 	]
 }

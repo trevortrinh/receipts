@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { RunStatus, UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { documents, extractionRuns } from "../src/db/schema";
@@ -13,14 +13,11 @@ import {
 } from "../src/worker";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
-const open: Harness[] = [];
-afterAll(() => Promise.all(open.map((h) => h.close())));
-
 let h: Harness;
 beforeEach(async () => {
 	h = await createTestHarness();
-	open.push(h);
 });
+afterEach(() => h.close());
 
 test("an upload retried after a failed enqueue still schedules extraction", async () => {
 	h.failNextEnqueue();
@@ -154,11 +151,34 @@ test("worker start extracts a queued run that has no job", async () => {
 	}
 });
 
+test("a job that pg-boss retries after a failure resumes its run", async () => {
+	const base = createFakeExtractor();
+	let calls = 0;
+	h.deps.extractor = createFakeExtractor({
+		async extract(...args) {
+			if (++calls === 1) throw new Error("model exploded");
+			return base.extract(...args);
+		},
+	});
+	const run = await strandedRun("fails-once");
+	try {
+		await startWorker(h.boss, h.deps);
+		expect(await settledStatus(run)).toBe("succeeded");
+		expect(calls).toBe(2);
+	} finally {
+		await h.close();
+	}
+});
+
 test("worker start extracts a running run whose job is on the old queue", async () => {
 	await h.boss.createQueue(LEGACY_EXTRACT_QUEUE);
 	await h.boss.deleteAllJobs(LEGACY_EXTRACT_QUEUE);
 	const stranded = await strandedRun("stranded-on-old-queue", "running");
-	await h.boss.send(LEGACY_EXTRACT_QUEUE, { runId: stranded });
+	const jobId = await h.boss.send(LEGACY_EXTRACT_QUEUE, { runId: stranded });
+	await h.db
+		.update(extractionRuns)
+		.set({ claimedBy: jobId })
+		.where(eq(extractionRuns.id, stranded));
 	try {
 		await startWorker(h.boss, h.deps);
 		expect(await settledStatus(stranded)).toBe("succeeded");
