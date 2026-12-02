@@ -66,7 +66,7 @@ The first build takes a few minutes. When `receipts` shows **Online**, open its 
 
 The app has no sign-in. Anyone who has the URL can upload photos, read your receipts, and spend your API key, so keep the URL private or put the service behind your own access control.
 
-The template sets these variables for you. `receipts` builds from `apps/api/Dockerfile` at the repository root, and `ocr` builds from `apps/ocr`.
+The template sets these variables for you. `receipts` builds from `apps/api/Dockerfile`, which `railway.toml` at the repository root names, and `ocr` builds from `apps/ocr`.
 
 | Service    | Variable                                   | Value                                            |
 | ---------- | ------------------------------------------ | ------------------------------------------------ |
