@@ -131,6 +131,21 @@ describe("DELETE /documents/:id", () => {
 		expect(stored.filter((key) => h.blobs.has(key))).toEqual([]);
 	});
 
+	test("a cleanup job for a photo that a receipt still uses removes nothing", async () => {
+		const doc = await extractedDoc();
+		await h.db.transaction((tx) =>
+			h.deps.enqueueCleanup(tx, {
+				storageKey: doc.storageKey,
+				documentId: null,
+			}),
+		);
+		await h.finishCleanup();
+
+		expect(h.blobs.has(doc.storageKey)).toBe(true);
+		const image = await h.app.request(`/api/documents/${doc.id}/file`);
+		expect(image.status).toBe(200);
+	});
+
 	test("answers 404 for an unknown or malformed id", async () => {
 		expect((await remove(crypto.randomUUID())).status).toBe(404);
 		expect((await remove("not-a-uuid")).status).toBe(404);

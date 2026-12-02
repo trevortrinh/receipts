@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
+import { CLEANUP_QUEUE } from "../src/cleanup";
 import { documents, extractionRuns } from "../src/db/schema";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
@@ -65,29 +66,17 @@ describe("upload", () => {
 		expect(image.status).toBe(200);
 	});
 
-	test("an upload that fails after storing its photo leaves no image", async () => {
+	test("an upload that fails after storing its photo has it removed later, not at once", async () => {
 		const before = new Set(h.blobs.keys());
+		const added = () => [...h.blobs.keys()].filter((key) => !before.has(key));
 		h.failNextEnqueue();
 		expect((await upload(h, pngBlob("fails-once"))).status).toBe(500);
-		expect([...h.blobs.keys()].filter((key) => !before.has(key))).toEqual([]);
-	});
 
-	test("an upload that fails during a storage outage has its image removed once storage is back", async () => {
-		const before = new Set(h.blobs.keys());
-		const storage = h.deps.storage;
-		const removeObject = storage.delete;
-		storage.delete = async () => {
-			throw new Error("storage unavailable");
-		};
-		try {
-			h.failNextEnqueue();
-			expect((await upload(h, pngBlob("fails-in-outage"))).status).toBe(500);
-		} finally {
-			storage.delete = removeObject;
-		}
+		expect(added()).toHaveLength(1);
+		expect(await h.boss.fetch(CLEANUP_QUEUE)).toEqual([]);
 
 		await h.finishCleanup();
-		expect([...h.blobs.keys()].filter((key) => !before.has(key))).toEqual([]);
+		expect(added()).toEqual([]);
 	});
 
 	test("rejects unsupported types and oversized files", async () => {
