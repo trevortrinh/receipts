@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { RunStatus, UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { documents, extractionRuns } from "../src/db/schema";
@@ -13,14 +13,11 @@ import {
 } from "../src/worker";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
-const open: Harness[] = [];
-afterAll(() => Promise.all(open.map((h) => h.close())));
-
 let h: Harness;
 beforeEach(async () => {
 	h = await createTestHarness();
-	open.push(h);
 });
+afterEach(() => h.close());
 
 test("an upload retried after a failed enqueue still schedules extraction", async () => {
 	h.failNextEnqueue();

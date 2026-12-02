@@ -1,3 +1,4 @@
+import { SQL } from "bun";
 import { sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { type AppOptions, createApp } from "../src/app";
@@ -16,6 +17,13 @@ import {
 const TEST_DATABASE_URL =
 	process.env.TEST_DATABASE_URL ??
 	"postgres://receipts:receipts@localhost:5432/receipts_test";
+
+// Every test file truncates the tables and empties the job queue of this one
+// database. A second test process doing the same mid-run fails tests in both,
+// so each process holds this lock from import until it exits, and a second
+// process waits here. Postgres frees the lock when the connection closes.
+const suiteLock = new SQL(TEST_DATABASE_URL, { max: 1, idleTimeout: 0 });
+await suiteLock`select pg_advisory_lock(hashtext('receipts-test-suite'))`;
 
 export async function createTestHarness(extractor?: Partial<Extractor>) {
 	const { db, close } = createDb(TEST_DATABASE_URL);
