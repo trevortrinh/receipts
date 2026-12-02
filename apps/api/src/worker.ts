@@ -12,6 +12,7 @@ import {
 } from "@receipts/schemas";
 import { and, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
+import { claudeImage } from "./claude-image";
 import { CLEANUP_QUEUE, type CleanupJob, runCleanupJob } from "./cleanup";
 import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
@@ -238,6 +239,7 @@ export async function processExtract(
 			}
 		}
 
+		const photo = await claudeImage(image, mimeType);
 		const result = await withSpan(
 			"extract_receipt",
 			{
@@ -247,7 +249,7 @@ export async function processExtract(
 			},
 			async (span) => {
 				const r = await extractor.extract(
-					{ image, mimeType, ocr },
+					{ ...photo, ocr },
 					{
 						model: run.model,
 						effort: run.effort,

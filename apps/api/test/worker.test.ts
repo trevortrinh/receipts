@@ -7,6 +7,7 @@ import type {
 	RunDto,
 } from "@receipts/schemas";
 import { eq, inArray } from "drizzle-orm";
+import sharp from "sharp";
 import { documents, extractionRuns, receipts } from "../src/db/schema";
 import { extractConfigOf } from "../src/deps";
 import { createFakeExtractor, fakeReceipt } from "../src/fake-extractor";
@@ -560,6 +561,41 @@ describe("failures", () => {
 		expect(run?.error).toBe("Model refused");
 		await runExtract(h, runId);
 		expect(calls).toBe(1);
+	});
+
+	test("a photo too wide for Claude is sent smaller, while OCR reads the original", async () => {
+		const h = shared;
+		let ocrBytes: Uint8Array | undefined;
+		let sent: { width?: number; mimeType?: string } = {};
+		const base = createFakeExtractor();
+		h.useExtractor({
+			ocr: async (image, mimeType, url) => {
+				ocrBytes = image;
+				return base.ocr(image, mimeType, url);
+			},
+			extract: async (input, cfg) => {
+				const { width } = await sharp(input.image).metadata();
+				sent = { width, mimeType: input.mimeType };
+				return base.extract(input, cfg);
+			},
+		});
+		const wide = await sharp({
+			create: { width: 9000, height: 600, channels: 3, background: "#fff" },
+		})
+			.png()
+			.toBuffer();
+		const res = await upload(
+			h,
+			new File([new Uint8Array(wide)], "wide.png", { type: "image/png" }),
+		);
+		const { document } = (await res.json()) as { document: { id: string } };
+		const [run] = await h.db
+			.select({ id: extractionRuns.id })
+			.from(extractionRuns)
+			.where(eq(extractionRuns.documentId, document.id));
+		await runExtract(h, (run as { id: string }).id);
+		expect(sent).toEqual({ width: 2576, mimeType: "image/jpeg" });
+		expect(ocrBytes && Buffer.from(ocrBytes).equals(wide)).toBe(true);
 	});
 
 	test("worker start requeues a run left running past the job expiry", async () => {
