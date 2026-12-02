@@ -35,6 +35,9 @@ export default defineRailway(() => {
 			checkSuites: false,
 			...(rootDirectory && { rootDirectory }),
 		});
+	// `receipts` gets its Dockerfile path from railway.toml, because a template
+	// keeps no build settings. Railway still records the builder it would use
+	// without one.
 	const build = { buildEnvironment: "V3", builder: "RAILPACK" } as const;
 
 	const db = postgres("Postgres", { region: REGION });
@@ -62,11 +65,7 @@ export default defineRailway(() => {
 	// run migrations on startup, so one process avoids a race between two.
 	const receipts = service("receipts", {
 		source: repo(),
-		build: {
-			...build,
-			builder: "DOCKERFILE",
-			dockerfilePath: "apps/api/Dockerfile",
-		},
+		build,
 		healthcheck: "/api/health",
 		// A generated public domain.
 		networking: { serviceDomains: { "<hasDomain>": { port: 3000 } } },
