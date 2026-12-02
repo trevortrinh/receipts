@@ -35,7 +35,7 @@ export default defineRailway(() => {
 			checkSuites: false,
 			...(rootDirectory && { rootDirectory }),
 		});
-	// `ocr` finds its Dockerfile on its own. Railway still records the builder
+	// `ocr worker` finds its Dockerfile on its own. Railway still records the builder
 	// it would use without one.
 	const build = { buildEnvironment: "V3", builder: "RAILPACK" } as const;
 
@@ -51,7 +51,7 @@ export default defineRailway(() => {
 
 	const photos = bucket("photos", { region: "sjc" });
 
-	const ocr = service("ocr", {
+	const ocr = service("ocr worker", {
 		source: repo("apps/ocr"),
 		build,
 		healthcheck: "/health",
@@ -62,7 +62,7 @@ export default defineRailway(() => {
 
 	// The API, the worker, and the built web app in one container. Both roles
 	// run migrations on startup, so one process avoids a race between two.
-	const receipts = service("receipts", {
+	const web = service("web server", {
 		source: repo(),
 		build: {
 			...build,
@@ -77,7 +77,7 @@ export default defineRailway(() => {
 			ANTHROPIC_API_KEY: preserve(),
 			// The same path as the build setting above. A template keeps no build
 			// settings, so the template needs the variable. A railway.toml at the
-			// repository root would apply to `ocr` as well.
+			// repository root would apply to `ocr worker` as well.
 			RAILWAY_DOCKERFILE_PATH: "apps/api/Dockerfile",
 			PORT: "3000",
 			DATABASE_URL: db.env.DATABASE_URL,
@@ -86,13 +86,14 @@ export default defineRailway(() => {
 			S3_BUCKET: ref(photos, "BUCKET"),
 			S3_ACCESS_KEY_ID: ref(photos, "ACCESS_KEY_ID"),
 			S3_SECRET_ACCESS_KEY: ref(photos, "SECRET_ACCESS_KEY"),
-			OCR_URL: `http://${railwayVar("ocr.RAILWAY_PRIVATE_DOMAIN")}:8866`,
+			// Railway quotes a service name that has a space in it.
+			OCR_URL: `http://${railwayVar('"ocr worker".RAILWAY_PRIVATE_DOMAIN')}:8866`,
 			WEB_ORIGIN: `https://${railwayVar("RAILWAY_PUBLIC_DOMAIN")}`,
 		},
 	});
 
 	return project("receipts", {
 		variables: { managed: true },
-		resources: [ocr, receipts, db, dbVolume, photos],
+		resources: [ocr, web, db, dbVolume, photos],
 	});
 });

@@ -6,7 +6,7 @@
 
 Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/4RKwl6?referralCode=trevor)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/ICkfkr?referralCode=trevor)
 
 </div>
 
@@ -53,33 +53,35 @@ https://github.com/user-attachments/assets/050efa86-183c-4794-a6f9-4f4097f44a57
 
 ## Deploy on Railway
 
-[Deploy on Railway](https://railway.com/deploy/4RKwl6?referralCode=trevor) creates the whole stack in one project. The only value you enter is `ANTHROPIC_API_KEY`.
+[Deploy on Railway](https://railway.com/deploy/ICkfkr?referralCode=trevor) creates the whole stack in one project. The only value you enter is `ANTHROPIC_API_KEY`.
 
-| Service    | What it is                                                                      |
-| ---------- | ------------------------------------------------------------------------------- |
-| `receipts` | The API, the worker, and the built web app in one container, on a public domain |
-| `ocr`      | The OCR service, on the private network only                                    |
-| `Postgres` | Receipts, runs, and the job queue                                               |
-| `photos`   | A storage bucket for the uploaded photos                                        |
+![The Railway project: web server linked to ocr worker, Postgres, and the photos bucket](docs/media/railway.png)
 
-The first build takes a few minutes. When `receipts` shows **Online**, open its domain and drop in a receipt photo.
+| Service      | What it is                                                                      |
+| ------------ | ------------------------------------------------------------------------------- |
+| `web server` | The API, the worker, and the built web app in one container, on a public domain |
+| `ocr worker` | The OCR service, on the private network only                                    |
+| `Postgres`   | Receipts, runs, and the job queue                                               |
+| `photos`     | A storage bucket for the uploaded photos                                        |
+
+The first build takes a few minutes. When `web server` shows **Online**, open its domain and drop in a receipt photo.
 
 The app has no sign-in. Anyone who has the URL can upload photos, read your receipts, and spend your API key, so keep the URL private or put the service behind your own access control.
 
-The template sets these variables for you. `receipts` builds from `apps/api/Dockerfile` at the repository root, and `ocr` builds from `apps/ocr`.
+The template sets these variables for you. `web server` builds from `apps/api/Dockerfile` at the repository root, and `ocr worker` builds from `apps/ocr`.
 
-| Service    | Variable                                   | Value                                            |
-| ---------- | ------------------------------------------ | ------------------------------------------------ |
-| `receipts` | `RAILWAY_DOCKERFILE_PATH`                  | `apps/api/Dockerfile`                            |
-| `receipts` | `PORT`                                     | `3000`                                           |
-| `receipts` | `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}`                     |
-| `receipts` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | `${{photos.ENDPOINT}}`, `REGION`, `BUCKET`       |
-| `receipts` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `${{photos.ACCESS_KEY_ID}}`, `SECRET_ACCESS_KEY` |
-| `receipts` | `OCR_URL`                                  | `http://${{ocr.RAILWAY_PRIVATE_DOMAIN}}:8866`    |
-| `receipts` | `WEB_ORIGIN`                               | `https://${{RAILWAY_PUBLIC_DOMAIN}}`             |
-| `ocr`      | `PORT`                                     | `8866`                                           |
+| Service      | Variable                                   | Value                                                  |
+| ------------ | ------------------------------------------ | ------------------------------------------------------ |
+| `web server` | `RAILWAY_DOCKERFILE_PATH`                  | `apps/api/Dockerfile`                                  |
+| `web server` | `PORT`                                     | `3000`                                                 |
+| `web server` | `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}`                           |
+| `web server` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | `${{photos.ENDPOINT}}`, `REGION`, `BUCKET`             |
+| `web server` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `${{photos.ACCESS_KEY_ID}}`, `SECRET_ACCESS_KEY`       |
+| `web server` | `OCR_URL`                                  | `http://${{"ocr worker".RAILWAY_PRIVATE_DOMAIN}}:8866` |
+| `web server` | `WEB_ORIGIN`                               | `https://${{RAILWAY_PUBLIC_DOMAIN}}`                   |
+| `ocr worker` | `PORT`                                     | `8866`                                                 |
 
-The template has no Phoenix service, and the production image exports no traces by default. To keep traces, run Phoenix and set `OTEL_EXPORTER_OTLP_ENDPOINT` on `receipts`.
+The template has no Phoenix service, and the production image exports no traces by default. To keep traces, run Phoenix and set `OTEL_EXPORTER_OTLP_ENDPOINT` on `web server`.
 
 ### The Railway project as code
 
@@ -93,9 +95,11 @@ railway config apply      # create everything the file describes
 railway templates create  # snapshot the project as a template
 ```
 
-The snapshot needs one pass in Railway's template editor, because it drops the value of every variable written as plain text. Type these again: `RAILWAY_DOCKERFILE_PATH` (`apps/api/Dockerfile`) and `PORT` (`3000`) on `receipts`, `PORT` (`8866`) on `ocr`, and on `Postgres` the values `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, copied from the project. Leave `ANTHROPIC_API_KEY` empty so that the person who deploys is asked for it.
+The snapshot needs one pass in Railway's template editor, because it drops the value of every variable written as plain text. Type these again: `RAILWAY_DOCKERFILE_PATH` (`apps/api/Dockerfile`) and `PORT` (`3000`) on `web server`, `PORT` (`8866`) on `ocr worker`, and on `Postgres` the values `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, copied from the project. Leave `ANTHROPIC_API_KEY` empty so that the person who deploys is asked for it.
 
 On a project that already exists, `railway config plan` shows how the file differs from it, and `railway config apply` pushes the difference.
+
+Railway matches the file to the project by name. To rename a service, rename it in the dashboard first and then change the name in the file. A new name in the file alone deletes the service and creates another. Service icons are set in the dashboard. The file does not hold them, and a template made from the project keeps them.
 
 ## Run it locally
 
@@ -253,7 +257,7 @@ Details that the diagram leaves out:
 - **Deletes.** Deleting a receipt removes its rows and queues a cleanup job in one transaction, and the worker removes the photo and its thumbnails. If storage is down the delete still succeeds, and the job retries until storage answers.
 - **OCR is saved and optional.** A rerun reuses the OCR result saved on the document. If the OCR service fails, the worker continues without OCR, and the run ends as `needs_review` because no value can be matched to a line.
 - **Grounding and checks are plain code.** `packages/extractor` matches each value to the OCR line it came from, then runs the checks: a total and a date are present, the line items add up to the subtotal, the subtotal, tax, and tip add up to the total, and a slip that shows tip amounts has a tip.
-- **Your edits win.** The worker writes the values into `receipts` only while both `editedAt` and `reviewedAt` are null. A save in the review page sets `editedAt`, and approval sets `reviewedAt`. A rerun from the review page clears `editedAt` on an unapproved receipt, so the new read replaces your edits. An approved receipt keeps its values through every rerun.
+- **Your edits win.** The worker never writes to an approved receipt, and on one you have edited it fills only the empty fields. A save in the review page sets `editedAt`, and approval sets `reviewedAt`. A rerun from the review page clears `editedAt` on an unapproved receipt, so the new read replaces your edits. An approved receipt keeps its values through every rerun.
 
 ### Run status
 
