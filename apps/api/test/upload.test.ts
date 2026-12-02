@@ -65,6 +65,31 @@ describe("upload", () => {
 		expect(image.status).toBe(200);
 	});
 
+	test("an upload that fails after storing its photo leaves no image", async () => {
+		const before = new Set(h.blobs.keys());
+		h.failNextEnqueue();
+		expect((await upload(h, pngBlob("fails-once"))).status).toBe(500);
+		expect([...h.blobs.keys()].filter((key) => !before.has(key))).toEqual([]);
+	});
+
+	test("an upload that fails during a storage outage has its image removed once storage is back", async () => {
+		const before = new Set(h.blobs.keys());
+		const storage = h.deps.storage;
+		const removeObject = storage.delete;
+		storage.delete = async () => {
+			throw new Error("storage unavailable");
+		};
+		try {
+			h.failNextEnqueue();
+			expect((await upload(h, pngBlob("fails-in-outage"))).status).toBe(500);
+		} finally {
+			storage.delete = removeObject;
+		}
+
+		await h.finishCleanup();
+		expect([...h.blobs.keys()].filter((key) => !before.has(key))).toEqual([]);
+	});
+
 	test("rejects unsupported types and oversized files", async () => {
 		const gif = new File(["x"], "r.gif", { type: "image/gif" });
 		expect((await upload(h, gif)).status).toBe(415);
