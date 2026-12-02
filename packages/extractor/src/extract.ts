@@ -25,7 +25,8 @@ export class ExtractionError extends Error {
 			| "max_tokens"
 			| "no_output"
 			| "invalid_output"
-			| "rejected",
+			| "rejected"
+			| "credentials",
 		message: string,
 	) {
 		super(message);
@@ -33,16 +34,33 @@ export class ExtractionError extends Error {
 	}
 }
 
-function isRejection(
-	err: unknown,
-): err is InstanceType<typeof Anthropic.APIError> {
-	return (
+// The SDK raises a plain Error, not one of its typed errors, when it finds no
+// API key or other credentials before sending the request.
+const NO_CREDENTIALS = "Could not resolve authentication method";
+
+function classify(err: unknown): unknown {
+	if (
+		err instanceof Anthropic.AuthenticationError ||
+		err instanceof Anthropic.PermissionDeniedError
+	)
+		return new ExtractionError(
+			"credentials",
+			`API refused the credentials: ${err.message}`,
+		);
+	if (
 		err instanceof Anthropic.APIError &&
 		err.status !== undefined &&
 		err.status >= 400 &&
 		err.status < 500 &&
 		!TRANSIENT_STATUSES.has(err.status)
-	);
+	)
+		return new ExtractionError(
+			"rejected",
+			`API rejected the request: ${err.message}`,
+		);
+	if (err instanceof Error && err.message.startsWith(NO_CREDENTIALS))
+		return new ExtractionError("credentials", err.message);
+	return err;
 }
 
 export async function extractReceipt(
@@ -64,12 +82,7 @@ export async function extractReceipt(
 			messages: [{ role: "user", content: prompt.buildUserContent(input) }],
 		})
 		.catch((err: unknown) => {
-			throw isRejection(err)
-				? new ExtractionError(
-						"rejected",
-						`API rejected the request: ${err.message}`,
-					)
-				: err;
+			throw classify(err);
 		});
 
 	if (response.stop_reason === "refusal") {

@@ -127,18 +127,41 @@ describe("extractReceipt", () => {
 		} as unknown as Anthropic;
 	}
 
-	test.each([400, 401, 403, 404, 413, 422])(
-		"a %i response is a rejection that will not change on retry",
-		async (status) => {
+	test.each([
+		[400, "rejected"],
+		[401, "credentials"],
+		[403, "credentials"],
+		[404, "rejected"],
+		[413, "rejected"],
+		[422, "rejected"],
+	])(
+		"a %i response is a %s error that will not change on retry",
+		async (status, reason) => {
 			const err = await extractReceipt(
 				input,
 				config,
 				failingClient(status),
 			).catch((e) => e);
 			expect(err).toBeInstanceOf(ExtractionError);
-			expect(err.reason).toBe("rejected");
+			expect(err.reason).toBe(reason);
 		},
 	);
+
+	test("a client with no API key is a credentials error", async () => {
+		const client = {
+			messages: {
+				create: async () => {
+					throw new Error(
+						"Could not resolve authentication method. Expected one of apiKey, authToken, credentials, config, or profile to be set.",
+					);
+				},
+			},
+		} as unknown as Anthropic;
+		const err = await extractReceipt(input, config, client).catch((e) => e);
+		expect(err).toBeInstanceOf(ExtractionError);
+		expect(err.reason).toBe("credentials");
+		expect(err.message).toContain("Could not resolve authentication method");
+	});
 
 	test.each([408, 409, 429, 500, 529])(
 		"a %i response stays a transient API error",
