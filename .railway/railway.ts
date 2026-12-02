@@ -35,8 +35,8 @@ export default defineRailway(() => {
 			checkSuites: false,
 			...(rootDirectory && { rootDirectory }),
 		});
-	// Each service finds its Dockerfile on its own. Railway still records the
-	// builder it would use without one.
+	// `ocr` finds its Dockerfile on its own. Railway still records the builder
+	// it would use without one.
 	const build = { buildEnvironment: "V3", builder: "RAILPACK" } as const;
 
 	const db = postgres("Postgres", { region: REGION });
@@ -64,15 +64,20 @@ export default defineRailway(() => {
 	// run migrations on startup, so one process avoids a race between two.
 	const receipts = service("receipts", {
 		source: repo(),
-		build,
+		build: {
+			...build,
+			builder: "DOCKERFILE",
+			dockerfilePath: "apps/api/Dockerfile",
+		},
 		healthcheck: "/api/health",
 		// A generated public domain.
 		networking: { serviceDomains: { "<hasDomain>": { port: 3000 } } },
 		replicas: { [REGION]: 1 },
 		env: {
 			ANTHROPIC_API_KEY: preserve(),
-			// A variable, not a build setting: a template keeps no build settings, and
-			// a railway.toml at the repository root would apply to `ocr` as well.
+			// The same path as the build setting above. A template keeps no build
+			// settings, so the template needs the variable. A railway.toml at the
+			// repository root would apply to `ocr` as well.
 			RAILWAY_DOCKERFILE_PATH: "apps/api/Dockerfile",
 			PORT: "3000",
 			DATABASE_URL: db.env.DATABASE_URL,
