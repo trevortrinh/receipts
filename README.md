@@ -18,7 +18,7 @@ OCR reads each photo, Claude extracts the fields, and the review page shows wher
 
 Upload a photo, watch it get read, review it against the photo, approve it, and see it counted. Every receipt in the video is synthetic.
 
-https://github.com/user-attachments/assets/050efa86-183c-4794-a6f9-4f4097f44a57
+https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 
 | Receipts list with a preview              | Write-offs by category                                  |
 | ----------------------------------------- | ------------------------------------------------------- |
