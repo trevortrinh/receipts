@@ -149,16 +149,16 @@ describe("diffForm", () => {
 		});
 	});
 
-	test("deductible percent is clamped to a whole number from 0 to 100", () => {
-		expect(diffForm(saved, edit({ deductiblePct: "250" }))).toEqual({
-			deductiblePct: 100,
-		});
-		expect(diffForm(saved, edit({ deductiblePct: "40.4%" }))).toEqual({
+	test("deductible percent takes only a whole number from 0 to 100", () => {
+		expect(diffForm(saved, edit({ deductiblePct: "40%" }))).toEqual({
 			deductiblePct: 40,
 		});
-		expect(diffForm(saved, edit({ deductiblePct: "-3" }))).toEqual({
-			deductiblePct: 0,
-		});
+		for (const junk of ["250", "40.4", "-3", "abc"]) {
+			expect(diffForm(saved, edit({ deductiblePct: junk }))).toEqual({});
+			expect(parseForm(edit({ deductiblePct: junk })).errors).toEqual({
+				deductiblePct: "Enter a whole number from 0 to 100.",
+			});
+		}
 	});
 
 	test("a bad quantity holds back every line item until it is fixed", () => {
@@ -190,7 +190,8 @@ describe("diffForm", () => {
 test("tidy reads values back the way they are stored", () => {
 	expect(tidy.amount("$1,234.5")).toBe("1234.50");
 	expect(tidy.amount("abc")).toBe("abc");
-	expect(tidy.pct("140")).toBe("100");
+	expect(tidy.pct(" 40% ")).toBe("40");
+	expect(tidy.pct("140")).toBe("140");
 	expect(tidy.currency("eur")).toBe("EUR");
 });
 

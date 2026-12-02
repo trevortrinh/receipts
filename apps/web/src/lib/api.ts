@@ -12,6 +12,9 @@ import type {
 
 const PREFIX = "/api";
 
+/** The status of an ApiError for a request that never got an answer. */
+export const OFFLINE = 0;
+
 export class ApiError extends Error {
 	constructor(
 		readonly status: number,
@@ -38,7 +41,9 @@ function readableError(status: number, body: string): string {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-	const res = await fetch(PREFIX + path, init);
+	const res = await fetch(PREFIX + path, init).catch(() => {
+		throw new ApiError(OFFLINE, "The server could not be reached.");
+	});
 	if (!res.ok) {
 		const body = await res.text().catch(() => "");
 		throw new ApiError(

@@ -281,6 +281,12 @@ function useStuck(run: RunDto | null, attempt: number) {
 const HEAD_FIELDS: GroundedField[] = ["merchant", "purchased_on"];
 const AMOUNT_FIELDS: GroundedField[] = ["subtotal", "tax", "tip"];
 
+/** A read's error, which older runs stored as a bare phrase, as one sentence. */
+const asSentence = (text: string) => {
+	const s = text.trim();
+	return `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? "" : "."}`;
+};
+
 const SAVE_LABEL: Record<SaveStatus["kind"], string> = {
 	idle: "",
 	saving: "Saving…",
@@ -488,7 +494,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 								to="/"
 								search={{ filter: nav.filter, selected: doc.id }}
 								viewTransition
-								className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-highlight decoration-2 hover:underline"
+								className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-highlight decoration-2 hover:underline pointer-coarse:min-h-tap"
 							>
 								<ChevronLeft className="size-3.5" strokeWidth={1.5} />
 								Receipts
@@ -527,7 +533,6 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 								type="button"
 								variant="outline"
 								size="icon-lg"
-								className="pointer-coarse:size-11"
 								aria-label="Previous receipt (k)"
 								title="Previous receipt (k)"
 								disabled={!nav.prevId}
@@ -539,7 +544,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 								type="button"
 								variant="outline"
 								size="lg"
-								className="min-w-[5.5rem] pointer-coarse:h-11"
+								className="min-w-[5.5rem]"
 								title="Next receipt (j)"
 								disabled={!nav.nextId}
 								onClick={() => nav.go(nav.nextId)}
@@ -552,7 +557,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 									size="lg"
 									aria-pressed
 									title="Approved. Click to mark it not approved."
-									className="min-w-[8.5rem] flex-1 sm:flex-none bg-accent text-accent-foreground hover:bg-accent/70 pointer-coarse:h-11"
+									className="min-w-[8.5rem] flex-1 sm:flex-none bg-accent text-accent-foreground hover:bg-accent/70"
 									onClick={unapprove}
 								>
 									<DrawnCheck draw={justApproved} />
@@ -562,7 +567,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 								<Button
 									type="button"
 									size="lg"
-									className="min-w-[8.5rem] flex-1 sm:flex-none pointer-coarse:h-11"
+									className="min-w-[8.5rem] flex-1 sm:flex-none"
 									disabled={busy || blocked}
 									aria-describedby={blocked ? "review-issues" : undefined}
 									ref={approveRef}
@@ -577,7 +582,6 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 										type="button"
 										variant="outline"
 										size="icon-lg"
-										className="pointer-coarse:size-11"
 										aria-label="More actions"
 									>
 										<Ellipsis strokeWidth={1.5} />
@@ -622,8 +626,8 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 								tone="error"
 								actions={<ReadAgain {...readAgainProps} variant="default" />}
 							>
-								Could not read this photo
-								{run.error ? `: ${run.error.replace(/\.$/, "")}` : ""}.{" "}
+								Could not read this photo.{" "}
+								{run.error && `${asSentence(run.error)} `}
 								{approved
 									? "The values you approved are unchanged."
 									: "Fill in the fields from the photo, or read it again."}
