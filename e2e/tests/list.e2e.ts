@@ -156,8 +156,6 @@ test("deleting from the preview menu asks first, then the receipt is gone", asyn
 		merchant: "Delete Depot",
 		purchasedOn: `${year}-06-01`,
 	});
-	// The browser logs every 404, and asking for a deleted receipt is one.
-	pageErrors.allow(new RegExp(`404 .*/api/documents/${r.id}\\)$`));
 	await page.goto(`/?selected=${r.id}`);
 	const preview = page.getByRole("complementary", { name: "Receipt details" });
 	await expect(preview.getByRole("heading", { name: r.title })).toBeVisible();
@@ -177,6 +175,9 @@ test("deleting from the preview menu asks first, then the receipt is gone", asyn
 		page.getByRole("heading", { name: "Receipts", exact: true }),
 	).toBeVisible();
 	await expect(rowOf(page, r.title)).toHaveCount(0);
+	// Deleting must not ask for the receipt again. Only opening it on purpose
+	// may 404, and the browser logs that.
+	pageErrors.allow(new RegExp(`404 .*/api/documents/${r.id}\\)$`));
 	await page.goto(`/documents/${r.id}`);
 	await expect(page.getByRole("alert")).toHaveText(
 		"Could not load this receipt: This receipt no longer exists.",
