@@ -2,3 +2,4 @@ export { estimateCostUsd } from "./cost";
 export { ExtractionError, extractReceipt } from "./extract";
 export { cardLast4, parseCents } from "./normalize";
 export { runOcr } from "./ocr";
+export { CURRENT_PROMPT_VERSION } from "./prompts";

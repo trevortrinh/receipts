@@ -15,7 +15,6 @@ const ConfigSchema = z.object({
 	OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default("http://localhost:6006"),
 	EXTRACT_MODEL: z.string().default("claude-haiku-5-5"),
 	EXTRACT_EFFORT: Effort.default("low"),
-	PROMPT_VERSION: z.string().default("v3"),
 	ROLE: z.enum(["all", "api", "worker"]).default("all"),
 	HOST: z.string().default("127.0.0.1"),
 	PORT: z.coerce.number().int().positive().default(3000),

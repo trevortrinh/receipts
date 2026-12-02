@@ -1,3 +1,4 @@
+import { CURRENT_PROMPT_VERSION } from "@receipts/extractor";
 import type {
 	ExtractConfig,
 	ExtractInput,
@@ -37,6 +38,6 @@ export function extractConfigOf(config: Config): ExtractConfig {
 	return {
 		model: config.EXTRACT_MODEL,
 		effort: config.EXTRACT_EFFORT,
-		promptVersion: config.PROMPT_VERSION,
+		promptVersion: CURRENT_PROMPT_VERSION,
 	};
 }

@@ -9,6 +9,9 @@ export const PROMPTS: Record<string, PromptSpec> = {
 	v3: promptV3,
 };
 
+/** The prompt the app reads receipts with. Evals name their own versions, to compare them. */
+export const CURRENT_PROMPT_VERSION = "v3";
+
 export function getPrompt(version: string): PromptSpec {
 	const prompt = PROMPTS[version];
 	if (!prompt) {
