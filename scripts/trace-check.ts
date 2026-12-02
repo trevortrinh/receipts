@@ -1,6 +1,10 @@
 // Sends one span through the API's exporter and confirms Phoenix stored it.
 // Exits non-zero when tracing is broken, so a silent exporter failure shows up.
-import { initTelemetry, OI_SPAN_KIND, withSpan } from "../apps/api/src/telemetry";
+import {
+	initTelemetry,
+	OI_SPAN_KIND,
+	withSpan,
+} from "../apps/api/src/telemetry";
 
 const endpoint = (
 	process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? "http://localhost:6006"
