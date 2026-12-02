@@ -96,8 +96,6 @@ async function walkthrough(page: Page) {
 	const field = (name: string) =>
 		page.getByRole("textbox", { name, exact: true });
 
-	await page.goto("/");
-	await page.getByRole("heading", { name: "Receipts", exact: true }).waitFor();
 	await pause(page, 1500);
 
 	// Upload a photo and watch it get read.
@@ -175,6 +173,11 @@ try {
 		colorScheme: "light",
 	});
 	const page = await context.newPage();
+	// GitHub shows the video's first frame as its thumbnail, so the recording
+	// starts on a loaded page.
+	await page.goto("/");
+	await page.getByRole("heading", { name: "Receipts", exact: true }).waitFor();
+	await page.waitForLoadState("networkidle");
 	const webm = path.join(OUT, "demo.webm");
 	await page.screencast.start({ path: webm, size: VIEWPORT, quality: 100 });
 	await page.screencast.showActions({
