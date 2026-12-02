@@ -237,6 +237,10 @@ describe("value cleaning", () => {
 		["99999999999.99", null],
 		["9999999999.99", "9999999999.99"],
 		["N/A", null],
+		[".13", "0.13"],
+		["$.88", "0.88"],
+		["-.5", "-0.5"],
+		[".", null],
 	])("amount %p is stored as %p", (raw, stored) => {
 		const values = clean({
 			total: raw,
@@ -254,6 +258,9 @@ describe("value cleaning", () => {
 		["2026-02-30", null],
 		["2026-13-01", null],
 		["03/14/2026", null],
+		["1026-07-22", null],
+		["2201-01-01", null],
+		["1900-01-01", "1900-01-01"],
 	])("date %p is stored as %p", (raw, stored) => {
 		expect(clean({ purchased_on: raw }).purchasedOn).toBe(stored);
 	});
@@ -340,6 +347,51 @@ describe("reruns", () => {
 		await h.db.transaction((tx) => queueRun(tx, h.deps, docId));
 		await runExtract(h, runId);
 		expect((await detail(h, docId)).receipt?.merchant).toBe("Lowe's");
+	});
+
+	test("an edit saved before the first read finishes keeps the edit and gets the rest", async () => {
+		const { h, docId, runId } = await setup();
+		await patch(h, docId, { merchant: "Lowe's" });
+		await runExtract(h, runId);
+		const { receipt } = await detail(h, docId);
+		expect(receipt).toMatchObject({
+			merchant: "Lowe's",
+			purchasedOn: "2026-03-14",
+			total: "108.25",
+			category: "supplies",
+		});
+		expect(receipt?.lineItems).toHaveLength(1);
+		expect(receipt?.editedAt).not.toBeNull();
+	});
+
+	test("a read fills an edited receipt's empty fields and keeps its line items", async () => {
+		const { h, docId, runId } = await setup();
+		const mine = [
+			{
+				description: "Nails",
+				quantity: 1,
+				amount: "5.00",
+				kind: "other" as const,
+			},
+		];
+		await patch(h, docId, { total: "5.00", lineItems: mine });
+		await runExtract(h, runId);
+		const { receipt } = await detail(h, docId);
+		expect(receipt?.total).toBe("5.00");
+		expect(receipt?.merchant).toBe("Home Depot");
+		expect(receipt?.lineItems).toEqual(mine);
+	});
+
+	test("an edit saved while a rerun reads is kept", async () => {
+		const { h, docId, runId } = await setup(reading({ merchant: null }));
+		await runExtract(h, runId);
+		h.useExtractor();
+		await rerun(h, docId);
+		await patch(h, docId, { total: "99.00" });
+		await runExtract(h, runId);
+		const { receipt } = await detail(h, docId);
+		expect(receipt?.total).toBe("99.00");
+		expect(receipt?.merchant).toBe("Home Depot");
 	});
 
 	test("rerunning one unapproved document replaces its edits", async () => {
