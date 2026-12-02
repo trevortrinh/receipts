@@ -162,13 +162,7 @@ export function ReceiptPreview({
 				className="flex justify-center rounded-lg bg-muted p-5"
 			>
 				<span className="flex aspect-[3/4] max-h-[min(40vh,420px)] w-full items-center justify-center">
-					<img
-						key={doc.id}
-						src={api.thumbUrl(doc.id, 720)}
-						alt=""
-						decoding="async"
-						className="max-h-full max-w-full rounded-[2px] border bg-card object-contain shadow-xs"
-					/>
+					<PreviewPhoto key={doc.id} id={doc.id} />
 				</span>
 			</Link>
 
@@ -268,5 +262,25 @@ export function ReceiptPreview({
 				onDeleted={onDeleted}
 			/>
 		</aside>
+	);
+}
+
+/** The photo at preview size, or a line saying it can't be shown. */
+function PreviewPhoto({ id }: { id: string }) {
+	const [failed, setFailed] = useState(false);
+	if (failed)
+		return (
+			<span className="text-[14px] text-muted-foreground">
+				This photo can't be shown.
+			</span>
+		);
+	return (
+		<img
+			src={api.thumbUrl(id, 720)}
+			alt=""
+			decoding="async"
+			onError={() => setFailed(true)}
+			className="max-h-full max-w-full rounded-[2px] border bg-card object-contain shadow-xs"
+		/>
 	);
 }
