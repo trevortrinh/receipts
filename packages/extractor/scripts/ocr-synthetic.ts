@@ -1,5 +1,5 @@
 // Refreshes test/fixtures/synthetic from the generated eval photos through the
-// local OCR service (`just infra`), e.g. `bun scripts/ocr-synthetic.ts`.
+// local OCR service (`just infra`): `bun scripts/ocr-synthetic.ts`, then `just fmt`.
 import { mkdir } from "node:fs/promises";
 import { runOcr } from "../src/ocr";
 
