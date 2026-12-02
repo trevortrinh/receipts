@@ -46,19 +46,6 @@ export const LABEL = "text-[13px] font-medium text-muted-foreground";
 export const LEDGER_INPUT =
 	"h-9 border-transparent bg-transparent px-2 text-right text-[15px] tabular-nums md:text-[15px] placeholder:text-faint hover:not-read-only:not-focus:border-transparent hover:not-read-only:not-focus:bg-muted focus:bg-card pointer-coarse:h-11 pointer-coarse:text-[16px]";
 
-/** The dotted line between a ledger label and its value. */
-export function Leader({ className }: { className?: string }) {
-	return (
-		<span
-			aria-hidden
-			className={cn(
-				"min-w-3 flex-1 translate-y-1 self-center border-b border-dotted border-faint/70",
-				className,
-			)}
-		/>
-	);
-}
-
 /** A titled section that opens and closes, as on the mockup's Items and Details. */
 export function Section({
 	title,

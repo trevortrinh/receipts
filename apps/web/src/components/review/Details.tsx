@@ -118,7 +118,13 @@ export function Details({
 	const rows: [string, ReactNode][] = run
 		? [
 				[
-					"Read by",
+					"Text found by",
+					run.grounding
+						? "RapidOCR. It finds each line of text and where it sits on the photo."
+						: "No text reader ran, so values are not marked on the photo.",
+				],
+				[
+					"Values read by",
 					<span key="by" className="font-mono text-[13px]">
 						{run.model}, effort {run.effort}, prompt {run.promptVersion}
 					</span>,
