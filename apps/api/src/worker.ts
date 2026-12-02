@@ -164,6 +164,27 @@ export function resultStatus(
 	return ungrounded ? "needs_review" : "succeeded";
 }
 
+const EXTRACTION_FAILURES: Record<ExtractionError["reason"], string> = {
+	refusal: "Claude declined to read this photo.",
+	max_tokens: "Claude's answer ran too long to finish.",
+	no_output: "Claude's answer was incomplete. Try again.",
+	invalid_output: "Claude's answer was incomplete. Try again.",
+	rejected:
+		"Claude could not open this file as an image. Upload the photo again as a JPEG, PNG or WebP.",
+	credentials:
+		"The server's Anthropic API key is missing or was refused. Check ANTHROPIC_API_KEY.",
+};
+
+/**
+ * What the person sees on a failed run. The raw error, with its status and
+ * request id, goes to the server log and the run's trace instead.
+ */
+function failureMessage(err: unknown): string {
+	return err instanceof ExtractionError
+		? EXTRACTION_FAILURES[err.reason]
+		: "The reading service is busy or unreachable. Try again in a few minutes.";
+}
+
 function isSupportedMime(mime: string): mime is ImageMimeType {
 	return (SUPPORTED_MIME_TYPES as readonly string[]).includes(mime);
 }
@@ -299,7 +320,8 @@ export async function processExtract(
 				});
 		});
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		console.error(`extract run ${run.id} attempt ${run.attempt} failed:`, err);
+		const message = failureMessage(err);
 		// A refusal, a cut-off or malformed answer, or a rejected request comes
 		// back the same on retry, so it ends the run without spending another call.
 		const deterministic = err instanceof ExtractionError;

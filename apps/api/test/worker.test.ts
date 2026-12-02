@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { ExtractionError } from "@receipts/extractor";
 import type {
 	DocumentDetailDto,
@@ -161,7 +161,9 @@ describe("extract job", () => {
 		).rejects.toThrow("model exploded");
 		const run = (await detail(h, docId)).latestRun;
 		expect(run?.status).toBe("failed");
-		expect(run?.error).toBe("model exploded");
+		expect(run?.error).toBe(
+			"The reading service is busy or unreachable. Try again in a few minutes.",
+		);
 		expect(run?.finishedAt).not.toBeNull();
 
 		await runExtract(h, runId, { finalAttempt: true });
@@ -558,10 +560,44 @@ describe("failures", () => {
 		await runExtract(h, runId);
 		const run = (await detail(h, docId)).latestRun;
 		expect(run?.status).toBe("failed");
-		expect(run?.error).toBe("Model refused");
+		expect(run?.error).toBe("Claude declined to read this photo.");
 		await runExtract(h, runId);
 		expect(calls).toBe(1);
 	});
+
+	test.each([
+		[
+			new ExtractionError(
+				"rejected",
+				'API rejected the request: 400 {"type":"error","request_id":"req_1"}',
+			),
+			"Claude could not open this file as an image. Upload the photo again as a JPEG, PNG or WebP.",
+		],
+		[
+			new ExtractionError(
+				"credentials",
+				"Could not resolve authentication method. Expected one of apiKey...",
+			),
+			"The server's Anthropic API key is missing or was refused. Check ANTHROPIC_API_KEY.",
+		],
+	])(
+		"a failed read stores a sentence and logs the raw error",
+		async (err, sentence) => {
+			const logged = spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const { h, docId, runId } = await setup({
+					extract: async () => {
+						throw err;
+					},
+				});
+				await runExtract(h, runId);
+				expect((await detail(h, docId)).latestRun?.error).toBe(sentence);
+				expect(logged.mock.calls.flat()).toContain(err);
+			} finally {
+				logged.mockRestore();
+			}
+		},
+	);
 
 	test("a photo too wide for Claude is sent smaller, while OCR reads the original", async () => {
 		const h = shared;
