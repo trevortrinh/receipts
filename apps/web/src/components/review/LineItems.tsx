@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { AnimatePresence, m, useIsPresent } from "motion/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,14 +14,23 @@ import {
 import { centsToString, formatMoney, plural, toCents } from "@/lib/format";
 import { useMotionTokens } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { CONTROL, Section, SMALL_BUTTON, useReview } from "./context";
+import {
+	LEDGER_INPUT,
+	Leader,
+	Section,
+	SMALL_BUTTON,
+	useReview,
+} from "./context";
 
 type Row = FormValues["lineItems"][number];
 
-const GRID =
-	"grid grid-cols-[minmax(0,1fr)_3.5rem_6rem_2.25rem] items-start gap-2 pointer-coarse:grid-cols-[minmax(0,1fr)_3.5rem_6rem_2.75rem]";
-
-const ITEM_CONTROL = cn(CONTROL, "h-9 md:text-sm");
+const ROW = "flex min-w-0 items-center gap-1.5";
+const DESCRIPTION = cn(
+	LEDGER_INPUT,
+	"-ml-2 w-auto max-w-[62%] min-w-[8ch] text-left field-sizing-content",
+);
+const QUANTITY = cn(LEDGER_INPUT, "w-11 pr-1.5 pl-3.5 text-muted-foreground");
+const AMOUNT = cn(LEDGER_INPUT, "w-28");
 
 /** Long lists start closed so the write-off stays in reach. */
 const OPEN_UP_TO = 6;
@@ -65,14 +74,7 @@ export function LineItems() {
 						open={open}
 						onOpenChange={setOpen}
 					>
-						<div className="flex flex-col gap-2">
-							{rows.length > 0 && (
-								<div className={cn(GRID, "text-[13px] text-faint")} aria-hidden>
-									<span>Description</span>
-									<span>Qty</span>
-									<span className="text-right">Amount</span>
-								</div>
-							)}
+						<div className="flex flex-col">
 							<AnimatePresence initial={false}>
 								{rows.map((item, i) => (
 									<m.div
@@ -80,7 +82,7 @@ export function LineItems() {
 										id={itemDomId(item.rowId)}
 										{...{ [ITEM_ROW_ATTR]: item.rowId }}
 										className={cn(
-											"-mx-1 rounded-md px-1 transition-colors duration-(--duration-fast) ease-out",
+											"-mx-2.5 rounded-md px-2.5 transition-colors duration-(--duration-fast) ease-out",
 											focus?.rowId === item.rowId && "bg-accent duration-0",
 										)}
 										onMouseEnter={() =>
@@ -122,8 +124,8 @@ export function LineItems() {
 							<Button
 								id="add-item"
 								type="button"
-								variant="outline"
-								className={cn(SMALL_BUTTON, "self-start")}
+								variant="ghost"
+								className={cn(SMALL_BUTTON, "-ml-2 mt-1 self-start px-2")}
 								onClick={() => {
 									const rowId = crypto.randomUUID();
 									items.pushValue({
@@ -167,58 +169,66 @@ function ItemRow({
 	// so it shows the values it had when removed instead of reading the form.
 	if (!present)
 		return (
-			<div className={cn(GRID, "py-1")}>
+			<div className={cn(ROW, "py-0.5")}>
 				<Input
-					className={ITEM_CONTROL}
+					className={DESCRIPTION}
 					value={item.description}
 					readOnly
 					tabIndex={-1}
 				/>
+				<Leader />
+				<span className="size-8 pointer-coarse:size-11" />
 				<Input
-					className={cn(ITEM_CONTROL, "text-right")}
+					className={QUANTITY}
 					value={item.quantity}
 					readOnly
 					tabIndex={-1}
 				/>
-				<Input
-					className={cn(ITEM_CONTROL, "text-right")}
-					value={item.amount}
-					readOnly
-					tabIndex={-1}
-				/>
-				<span />
+				<Input className={AMOUNT} value={item.amount} readOnly tabIndex={-1} />
 			</div>
 		);
 	const qtyError = left ? errors[`lineItems[${i}].quantity`] : undefined;
 	const amountError = left ? errors[`lineItems[${i}].amount`] : undefined;
 	const message = qtyError ?? amountError;
 	return (
-		<div className="py-1">
-			<div className={GRID}>
+		<div className="group py-0.5">
+			<div className={ROW}>
 				<form.Field name={`lineItems[${i}].description`}>
 					{(f) => (
 						<Input
 							aria-label={label("description")}
 							autoComplete="off"
-							className={ITEM_CONTROL}
+							placeholder="Item"
+							className={DESCRIPTION}
 							value={f.state.value}
 							onChange={(e) => f.handleChange(e.target.value)}
 							onBlur={done}
 						/>
 					)}
 				</form.Field>
+				<Leader />
 				<form.Field name={`lineItems[${i}].quantity`}>
 					{(f) => (
-						<Input
-							aria-label={label("quantity")}
-							autoComplete="off"
-							aria-invalid={qtyError ? true : undefined}
-							className={cn(ITEM_CONTROL, "text-right")}
-							inputMode="decimal"
-							value={f.state.value}
-							onChange={(e) => f.handleChange(e.target.value)}
-							onBlur={done}
-						/>
+						<div className="relative order-2">
+							<span
+								aria-hidden
+								className="pointer-events-none absolute inset-y-0 left-1 flex items-center text-faint"
+							>
+								×
+							</span>
+							<Input
+								aria-label={label("quantity")}
+								autoComplete="off"
+								aria-invalid={qtyError ? true : undefined}
+								title="Quantity"
+								placeholder="1"
+								className={QUANTITY}
+								inputMode="decimal"
+								value={f.state.value}
+								onChange={(e) => f.handleChange(e.target.value)}
+								onBlur={done}
+							/>
+						</div>
 					)}
 				</form.Field>
 				<form.Field name={`lineItems[${i}].amount`}>
@@ -227,7 +237,8 @@ function ItemRow({
 							aria-label={label("amount")}
 							autoComplete="off"
 							aria-invalid={amountError ? true : undefined}
-							className={cn(ITEM_CONTROL, "text-right")}
+							placeholder="0.00"
+							className={cn(AMOUNT, "order-2")}
 							inputMode="decimal"
 							value={f.state.value}
 							onChange={(e) => f.handleChange(e.target.value)}
@@ -243,15 +254,17 @@ function ItemRow({
 					type="button"
 					variant="ghost"
 					size="icon"
-					className="text-muted-foreground pointer-coarse:size-11"
+					className="order-1 size-8 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100"
 					aria-label={`Remove item ${i + 1}`}
 					onClick={onRemove}
 				>
-					<X strokeWidth={1.5} />
+					<Trash2 strokeWidth={1.5} />
 				</Button>
 			</div>
 			{message && (
-				<p className="pt-1 text-[12.5px] text-destructive">{message}</p>
+				<p className="pb-1 text-right text-[12.5px] text-destructive">
+					{message}
+				</p>
 			)}
 		</div>
 	);

@@ -61,13 +61,13 @@ function ToastItem({ t }: { t: Toast }) {
 			onPointerLeave={() => setPaused(false)}
 			onFocus={() => setPaused(true)}
 			onBlur={() => setPaused(false)}
-			className="pointer-events-auto flex max-w-md items-center gap-3 rounded-md bg-primary py-2 pr-2 pl-4 text-sm text-primary-foreground shadow-lg"
+			className="pointer-events-auto flex max-w-md items-center gap-3 rounded-md bg-primary py-2 pr-2 pl-4 text-sm text-primary-foreground shadow-lg dark:border dark:bg-popover dark:text-popover-foreground"
 		>
 			{t.tone === "error" && (
 				<CircleAlert
 					aria-hidden
 					strokeWidth={1.5}
-					className="size-4 shrink-0 text-destructive-soft"
+					className="size-4 shrink-0 text-destructive-soft dark:text-destructive"
 				/>
 			)}
 			<span className="min-w-0 py-0.5">{t.message}</span>

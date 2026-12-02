@@ -57,7 +57,6 @@ import {
 	buildFieldMap,
 	buildItemMap,
 	fieldDomId,
-	GROUNDED_ORDER,
 	parseForm,
 	reviewIssues,
 	tidy,
@@ -278,6 +277,10 @@ function useStuck(run: RunDto | null, attempt: number) {
 	return key !== null && stuckKey === key;
 }
 
+/** The receipt ledger: who and when on top, then items, then the amounts down to the total. */
+const HEAD_FIELDS: GroundedField[] = ["merchant", "purchased_on"];
+const AMOUNT_FIELDS: GroundedField[] = ["subtotal", "tax", "tip"];
+
 const SAVE_LABEL: Record<SaveStatus["kind"], string> = {
 	idle: "",
 	saving: "Saving…",
@@ -433,8 +436,27 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 		if (showApprovedNotice) nextRef.current?.focus();
 	}, [showApprovedNotice]);
 
+	const fieldCell = (name: GroundedField) => {
+		const f = fields[name];
+		return (
+			<FieldCell
+				key={name}
+				name={f.key}
+				id={fieldDomId(name)}
+				label={f.label}
+				kind={f.input}
+				active={active === name}
+				hardToRead={f.hardToRead}
+				strong={name === "total"}
+				onActive={(on) => setActive(on ? name : null)}
+			/>
+		);
+	};
+
 	function pick(name: GroundedField) {
-		if (!fields[name].primary) flushSync(() => setDetailsOpen(true));
+		// Fields under a closed Details are not on the page yet.
+		if (!document.getElementById(fieldDomId(name)))
+			flushSync(() => setDetailsOpen(true));
 		const input = document.getElementById(fieldDomId(name));
 		if (input instanceof HTMLInputElement) {
 			input.focus();
@@ -738,30 +760,15 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 							aria-busy={busy}
 							className={cn("flex min-w-0 flex-col gap-6", busy && "rerunning")}
 						>
-							<section
-								aria-label="Receipt fields"
-								className="-mx-2.5 grid grid-cols-2 gap-x-3 gap-y-1"
-							>
-								{GROUNDED_ORDER.filter((n) => fields[n].primary).map((name) => {
-									const f = fields[name];
-									return (
-										<FieldCell
-											key={name}
-											name={f.key}
-											id={fieldDomId(name)}
-											label={f.label}
-											kind={f.input}
-											active={active === name}
-											hardToRead={f.hardToRead}
-											onActive={(on) => setActive(on ? name : null)}
-											className={
-												name === "merchant" ? "max-sm:col-span-2" : undefined
-											}
-										/>
-									);
-								})}
+							<section aria-label="Receipt" className="-mx-2.5 flex flex-col">
+								{HEAD_FIELDS.map(fieldCell)}
 							</section>
 							<LineItems />
+							<section aria-label="Amounts" className="-mx-2.5 flex flex-col">
+								{AMOUNT_FIELDS.map(fieldCell)}
+								<div className="mx-2.5 my-1.5 border-t" />
+								{fieldCell("total")}
+							</section>
 							<WriteOff />
 							<Details
 								run={run}

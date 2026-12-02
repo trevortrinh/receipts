@@ -584,7 +584,7 @@ export function DocumentsPage() {
 							key={value}
 							aria-pressed={filter === value}
 							onClick={() => setFilter(value)}
-							className="group/chip inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-md border px-[14px] text-[14px] hover:bg-muted active:scale-[0.97] aria-pressed:border-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:min-h-11"
+							className="group/chip inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-md border px-[14px] text-[14px] hover:bg-muted active:scale-[0.97] aria-pressed:border-highlight/45 aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:min-h-11"
 						>
 							{label}
 							<span className="text-[13px] text-faint tabular-nums group-aria-pressed/chip:text-accent-foreground">
