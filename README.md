@@ -1,6 +1,6 @@
 # receipts
 
-Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off. OCR reads each photo, Claude extracts the fields, and the review screen shows where on the photo each value came from.
+Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off. OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from.
 
 ## Run it locally
 
@@ -27,91 +27,182 @@ You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbSta
    just dev
    ```
 
-4. Open <http://localhost:5173> and drop in a receipt photo. It reaches **Needs review** or **Extracted** in a few seconds.
+4. Open <http://localhost:5173> and drop in a receipt photo. In a few seconds its status changes from **Processing** to **Ready** or **Needs review**.
 
-To upload from the command line instead, run `just upload path/to/photo.jpg`. To fill the app with sample data, run `just upload-samples`. It uploads the openly licensed receipt photos committed under `evals/cases/`. To upload your own photos, keep them in `samples/receipts/` and run `just upload-samples samples/receipts`. Git ignores `samples/`, so private photos stay out of the repository.
+To fill the app with sample data, run `just upload-samples`. It uploads the 12 openly licensed receipt photos committed under `evals/cases/`. To upload your own photos, keep them in `samples/receipts/` and run `just upload-samples samples/receipts`. Git ignores `samples/`, so private photos stay out of the repository.
 
 ## Commands
 
 Run `just` to list every command. The common ones:
 
-| Command                          | What it does                                                    |
-| -------------------------------- | --------------------------------------------------------------- |
-| `just dev`                       | API, worker, and web dev server with reload                     |
-| `just infra` / `just infra-down` | Start or stop the Docker services. Data volumes are kept.       |
-| `just test`                      | All test suites. Creates the `receipts_test` database first.    |
-| `just check`                     | Biome lint and format check, then typecheck every package       |
-| `just fmt`                       | Fix lint and formatting                                         |
-| `just eval`                      | Run the eval set against the configured model                   |
-| `just psql`                      | Open `psql` on the app database                                 |
-| `just db-generate`               | Generate a migration after you edit `apps/api/src/db/schema.ts` |
+| Command                         | What it does                                                         |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `just dev`                      | API, worker, and web dev server with reload                          |
+| `just api`, `just web`          | Only the API and worker, or only the web dev server                  |
+| `just infra`, `just infra-down` | Start or stop the Docker services. Data volumes are kept.            |
+| `just logs ocr`                 | Follow the logs of one Docker service                                |
+| `just upload path/to/photo.jpg` | Upload one photo to the running API                                  |
+| `just rerun-all`                | Queue a new run for every receipt that nobody has edited or approved |
+| `just test`                     | All test suites. Creates the `receipts_test` database first.         |
+| `just check`                    | Biome lint and format check, then typecheck every package            |
+| `just fmt`                      | Fix lint and formatting                                              |
+| `just eval`                     | Run the eval set against the models in `evals/eval.config.ts`        |
+| `just psql`                     | Open `psql` on the app database                                      |
+| `just db-generate`              | Generate a migration after you edit `apps/api/src/db/schema.ts`      |
+| `just build-image`              | Build the production API image, which also serves the built web app  |
 
 ## Configuration
 
-Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it.
+Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it. The API and worker defaults are in `apps/api/src/config.ts`.
 
-| Variable                                    | Default                                                | Purpose                                                                     |
-| ------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`                         | none                                                   | Claude API key                                                              |
-| `EXTRACT_MODEL`                             | `claude-haiku-5-5`                                     | Model for extraction                                                        |
-| `EXTRACT_EFFORT`                            | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                    |
-| `PROMPT_VERSION`                            | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`                                 |
-| `DATABASE_URL`                              | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                    |
-| `S3_ENDPOINT`                               | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                      |
-| `S3_BUCKET`                                 | `receipts`                                             | Bucket for uploaded photos, created on startup                              |
-| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | `receipts` / `receipts-secret`                         | Storage credentials                                                         |
-| `S3_REGION`                                 | `us-east-1`                                            | Storage region                                                              |
-| `OCR_URL`                                   | `http://localhost:8866`                                | OCR service                                                                 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`               | `http://localhost:6006`                                | Phoenix, for traces                                                         |
-| `ROLE`                                      | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
-| `HOST`                                      | `127.0.0.1`                                            | API bind address; set `0.0.0.0` when deploying (Railway)                    |
-| `PORT`                                      | `3000`                                                 | API port                                                                    |
-| `WEB_ORIGIN`                                | `http://localhost:5173`                                | Another origin allowed to send writes to the API                            |
-| `WORKER_CONCURRENCY`                        | `4`                                                    | Jobs one worker process runs at once                                        |
-| `FAKE_EXTRACTOR`                            | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests |
-| `OCR_CONCURRENCY`                           | `2`                                                    | OCR service: photos read at once, about 500 MB each                         |
-| `OCR_THREADS`                               | `4`                                                    | OCR service: onnxruntime threads per photo                                  |
-| `OCR_REPLICAS`                              | `1`                                                    | Docker Compose only: OCR containers behind `ocr-lb`                         |
+| Variable                                   | Default                                                | Purpose                                                                     |
+| ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                        | none                                                   | Claude API key                                                              |
+| `EXTRACT_MODEL`                            | `claude-haiku-5-5`                                     | Model for extraction                                                        |
+| `EXTRACT_EFFORT`                           | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                    |
+| `PROMPT_VERSION`                           | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`                                 |
+| `DATABASE_URL`                             | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                    |
+| `S3_ENDPOINT`                              | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                      |
+| `S3_BUCKET`                                | `receipts`                                             | Bucket for uploaded photos, created on startup                              |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `receipts`, `receipts-secret`                          | Storage credentials                                                         |
+| `S3_REGION`                                | `us-east-1`                                            | Storage region                                                              |
+| `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces                                                         |
+| `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
+| `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                      |
+| `PORT`                                     | `3000`                                                 | API port                                                                    |
+| `WEB_ORIGIN`                               | `http://localhost:5173`                                | The one other origin allowed to send writes to the API                      |
+| `WORKER_CONCURRENCY`                       | `4`                                                    | Jobs one worker process runs at once                                        |
+| `FAKE_EXTRACTOR`                           | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests |
+| `OCR_CONCURRENCY`                          | `2`                                                    | OCR service: photos read at once, about 500 MB each                         |
+| `OCR_THREADS`                              | `4`                                                    | OCR service: onnxruntime threads per photo                                  |
+| `OCR_REPLICAS`                             | `1`                                                    | Docker Compose only: OCR containers behind `ocr-lb`                         |
 
-To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each model, effort, and prompt combination is stored as its own run, so you can compare them.
+To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each combination of model, effort, and prompt is stored as its own run, so you can compare them.
 
-## Scaling
+## Architecture
 
-Throughput is set by configuration, not code. Every knob is in the table above.
+```mermaid
+flowchart LR
+	browser["Web app<br/>Vite, React, TanStack"]
+	subgraph bun["apps/api, one process or two (ROLE)"]
+		api["API<br/>Hono on Bun.serve"]
+		worker["Worker<br/>pg-boss handler"]
+	end
+	pg[("Postgres<br/>app tables and pg-boss jobs")]
+	s3[("Object store<br/>RustFS or any S3")]
+	lb["ocr-lb<br/>Caddy on port 8866"]
+	ocr["ocr replicas<br/>FastAPI and RapidOCR"]
+	claude["Claude API"]
+	phoenix["Phoenix<br/>traces"]
 
-- **OCR in one container.** It reads `OCR_CONCURRENCY` photos at once, each with `OCR_THREADS` onnxruntime threads. Keep their product at or below the container's vCPUs, and allow about 500 MB of memory per photo. The defaults, 2 photos of 4 threads, fit an 8 vCPU container.
-- **More OCR containers.** Set `OCR_REPLICAS` in `.env` and run `just infra`. The replicas publish no port. The `ocr-lb` proxy owns port 8866, finds the replicas by service name, and spreads requests across them, so `OCR_URL` does not change.
-- **Workers.** Each worker process runs `WORKER_CONCURRENCY` jobs at once. Run more processes with `ROLE=worker`. A job mostly waits on OCR and Claude, so concurrency is cheap. To keep OCR busy, run about as many job slots across all processes as OCR photos per second times job seconds, about 8 for the default OCR. Each of those jobs waits up to 2 seconds for pg-boss to poll after the previous one, so a job slot finishes at most one job every 2 seconds.
-
-To measure a change, make test photos and run the load tools:
-
-```bash
-uv run --python 3.12 --with pillow==13.0.0 --with numpy==2.5.5 scripts/bench_images.py
-bun scripts/bench-ocr.ts --concurrency 4 --requests 32 --docker receipts-ocr-1
-FAKE_EXTRACTOR=1 just api   # in another shell, against an empty database
-bun scripts/bench-pipeline.ts
+	browser -->|"/api"| api
+	api -->|"documents, runs, receipts, jobs"| pg
+	api -->|"photo, keyed by SHA-256"| s3
+	pg -->|"extract job"| worker
+	worker -->|"run result and receipt"| pg
+	worker -->|"photo"| s3
+	worker -->|"POST /ocr"| lb
+	lb -->|"round robin"| ocr
+	worker -->|"photo and OCR text"| claude
+	api -.->|"OTLP"| phoenix
+	worker -.->|"OTLP"| phoenix
 ```
 
-`bench-ocr.ts` reports images per second, p50 and p95 latency, errors, and the CPU and memory of the containers you name. `bench-pipeline.ts` uploads every photo and times the queue until every run finishes. The [extraction playbook](docs/extraction-playbook.md#scaling) has the measured numbers.
+In development, the Vite server on port 5173 proxies `/api` to the API on port 3000. The production image builds the web app, and the API serves it. `just dev` runs the API and the worker in one process (`ROLE=all`). To scale them apart, run one process with `ROLE=api` and others with `ROLE=worker`.
 
-## How it fits together
+Three tables hold the data:
 
-An upload goes through these steps:
-
-1. The API hashes the photo, stores it in the bucket under its SHA-256, and records a row in `documents`. Uploading the same photo twice returns the existing document.
-2. The API creates an `extraction_runs` row and queues a job with pg-boss, a job queue that lives in Postgres.
-3. The worker sends the photo to the OCR service, which returns text lines with bounding boxes. The result is saved on the document, so a rerun skips OCR.
-4. The worker sends the photo and the OCR text to Claude with the `Receipt` schema from `packages/schemas`. The response comes back as structured JSON.
-5. The extractor matches each value to the OCR line it came from (`grounding`) and runs arithmetic checks. A failed check, or a value with no matching line, marks the run **Needs review**.
-6. The worker writes the values into `receipts`. A receipt you have edited or approved is never overwritten by a background rerun. Rerunning one unapproved receipt from its review page replaces your edits with the new read.
-
-Three tables hold the data. `documents` is the photo and its OCR. `extraction_runs` is every attempt at reading it, with the raw model output and token counts. `receipts` is the current answer per document, in typed columns that the write-off report sums.
+- `documents` is the photo and its OCR result.
+- `extraction_runs` is every attempt to read a document, with the raw model output, the grounding, the failed checks, and the token counts. A run is unique on document, model, effort, and prompt version.
+- `receipts` is the current answer for each document, in typed columns. The Write-offs and Insights pages sum approved receipts only.
 
 Traces for every request, job, and Claude call go to Phoenix at <http://localhost:6006>.
 
+### What happens to an upload
+
+```mermaid
+sequenceDiagram
+	participant W as Web app
+	participant A as API
+	participant S as Object store
+	participant P as Postgres and pg-boss
+	participant K as Worker
+	participant O as OCR service
+	participant C as Claude API
+
+	W->>A: POST /api/documents (photo)
+	A->>A: SHA-256 of the bytes
+	A->>S: put photo under its hash
+	A->>P: one transaction: document, run (queued), job
+	A-->>W: 201, status queued
+	P->>K: extract job
+	K->>P: run status = running
+	K->>S: get photo
+	K->>O: POST /ocr
+	O-->>K: text lines with boxes
+	K->>P: save OCR result on the document
+	K->>C: photo, OCR text, Receipt schema
+	C-->>K: structured JSON
+	K->>K: grounding and checks
+	K->>P: one transaction: run result and status, receipt upsert
+	W->>A: GET /api/documents every 1.5 s while a run is active
+```
+
+Details that the diagram leaves out:
+
+- **Duplicates.** A photo whose hash is already stored returns the existing document with a 200, and nothing is queued.
+- **OCR is saved and optional.** A rerun reuses the OCR result saved on the document. If the OCR service fails, the worker continues without OCR, and the run ends as `needs_review` because no value can be matched to a line.
+- **Grounding and checks are plain code.** `packages/extractor` matches each value to the OCR line it came from, then runs the checks: a total and a date are present, the line items add up to the subtotal, the subtotal, tax, and tip add up to the total, and a slip that shows tip amounts has a tip.
+- **Your edits win.** The worker writes the values into `receipts` only while both `editedAt` and `reviewedAt` are null. A save in the review page sets `editedAt`, and approval sets `reviewedAt`. A rerun from the review page clears `editedAt` on an unapproved receipt, so the new read replaces your edits. An approved receipt keeps its values through every rerun.
+
+### Run status
+
+```mermaid
+stateDiagram-v2
+	[*] --> queued: upload or rerun
+	queued --> running: worker takes the job
+	running --> succeeded: checks pass, every value grounded
+	running --> needs_review: a check failed or a value has no OCR line
+	running --> failed: error that a retry cannot fix, or third failed attempt
+	running --> running: other error, pg-boss retries
+	running --> queued: a worker starts and finds the attempt older than 15 minutes
+	succeeded --> queued: rerun
+	needs_review --> queued: rerun
+	failed --> queued: rerun
+```
+
+A rerun with the same model, effort, and prompt version resets that run's row. A rerun after you change one of them creates a second run, and the app shows the run that was queued last. A refusal, an answer that was cut off or malformed, and a request the API rejects all fail the run on the first attempt, because a retry would return the same answer. Other errors get two retries. A worker that starts also sends a job for every run still `queued`, which recovers runs whose job was lost.
+
+The web app folds the run status and approval into one label: **Processing** (`queued` or `running`), **Ready** (`succeeded`), **Needs review**, **Failed**, and **Approved**.
+
+### Review flow
+
+```mermaid
+flowchart TD
+	list["Receipts list at /<br/>processing and needs review first"] -->|"click a row"| preview["Preview beside the list"]
+	preview -->|"click the row again"| review["Review page at /documents/:id"]
+	review -->|"edit a field, then leave it"| save["Autosave<br/>PATCH receipt, sets editedAt"]
+	save --> review
+	review -->|"Read again"| rerun["Rerun<br/>new read replaces unapproved edits"]
+	rerun --> review
+	review -->|"Approve"| gate{"Date and total present?"}
+	gate -->|"no"| review
+	gate -->|"yes"| approved["Approved<br/>sets reviewedAt"]
+	approved -->|"Next, or j"| review
+	review -->|"Skip, or j and k"| review
+```
+
+On a narrow screen there is no preview, and the first click opens the review page. The list and the review page walk the same queue, in the same order and with the same status filter. If a receipt has open issues, **Approve** asks you to confirm before it saves.
+
 ## Evals
 
-`evals/cases/` holds two kinds of case, each with a hand-labeled `expected.json`. A synthetic case has an `image.png` that `evals/scripts/make_fixtures.py` draws. A real-photo case has an `image.jpg` from Wikimedia Commons and a `source.json` with its author, license, and labeling notes. [`evals/cases/ATTRIBUTION.md`](evals/cases/ATTRIBUTION.md) lists the photos and their licenses. `just eval` runs every case through the models listed in `evals/eval.config.ts` and prints per-field accuracy, cost, and latency. Amounts, dates, and card digits are compared exactly. An LLM judge compares merchant names, categories, and line-item descriptions.
+`evals/cases/` holds 21 cases, each with a hand-labeled `expected.json`:
+
+- 9 synthetic cases, each with an `image.png` that `evals/scripts/make_fixtures.py` draws.
+- 12 real-photo cases, each with an `image.jpg` from Wikimedia Commons and a `source.json` that records the author, the license, and how the photo was labeled. [`evals/cases/ATTRIBUTION.md`](evals/cases/ATTRIBUTION.md) lists the photos and their licenses.
+
+`just eval` runs every case through the models listed in `evals/eval.config.ts` and prints accuracy per field, cost, and latency. Code compares amounts, dates, and card digits exactly. An LLM judge compares merchant names, categories, and line-item descriptions.
 
 ```bash
 just eval                       # all cases, with OCR
@@ -122,16 +213,38 @@ just eval --repeat=5            # each case five times, to see how often it pass
 
 Results go to `evals/results/`, which git ignores.
 
+## Scaling
+
+Settings set the throughput, and all of them are in the [configuration table](#configuration).
+
+- **OCR in one container.** The service reads `OCR_CONCURRENCY` photos at once, each with `OCR_THREADS` onnxruntime threads. Keep their product at or below the container's vCPUs, and allow about 500 MB of memory per photo. The defaults, 2 photos of 4 threads, fit an 8 vCPU container.
+- **More OCR containers.** Set `OCR_REPLICAS` in `.env` and run `just infra`. The replicas publish no port. The `ocr-lb` proxy owns port 8866, finds the replicas by service name, and spreads requests across them, so `OCR_URL` does not change.
+- **Workers.** Each worker process runs `WORKER_CONCURRENCY` jobs at once. Run more processes with `ROLE=worker`. A job mostly waits on OCR and Claude, so job slots are cheap. To keep OCR busy, run about as many job slots across all processes as OCR photos per second times job seconds. That is about 8 slots for the default OCR settings.
+
+To measure a change, make test photos and run the load tools:
+
+```bash
+uv run --python 3.12 --with pillow==13.0.0 --with numpy==2.5.5 scripts/bench_images.py
+bun scripts/bench-ocr.ts --concurrency 4 --requests 32 --docker receipts-ocr-1
+FAKE_EXTRACTOR=1 just api   # in another shell, against an empty database
+bun scripts/bench-pipeline.ts
+```
+
+`bench-ocr.ts` reports photos per second, p50 and p95 latency, errors, and the CPU and memory of the containers you name. `bench-pipeline.ts` uploads every photo and times the queue until every run finishes. The [extraction playbook](docs/extraction-playbook.md#scaling) has the measured numbers.
+
 ## Repository layout
 
 | Path                 | Contents                                                                    |
 | -------------------- | --------------------------------------------------------------------------- |
 | `apps/api`           | Hono API and pg-boss worker. One image runs either role.                    |
 | `apps/web`           | Vite, React, and TanStack web app                                           |
-| `apps/ocr`           | OCR service in Python, RapidOCR with PaddleOCR models                       |
+| `apps/ocr`           | OCR service in Python: FastAPI, and RapidOCR with PaddleOCR models          |
 | `packages/schemas`   | Zod schemas and API types shared by every package                           |
 | `packages/extractor` | Claude extraction, grounding, and checks. Used by the worker and the evals. |
-| `evals`              | Eval cases and harness                                                      |
+| `evals`              | Eval cases and the code that runs and scores them                           |
+| `scripts`            | Load tools for the OCR service and the whole pipeline                       |
+| `docs`               | The extraction playbook                                                     |
+| `.github/settings`   | A record of the GitHub merge settings and the ruleset on `main`             |
 
 ## Build another extractor
 
@@ -139,4 +252,4 @@ Results go to `evals/results/`, which git ignores.
 
 ## Contributing
 
-`main` only accepts pull requests, merged by squash. CI runs the `verify` job on every pull request, but a failing run does not block the merge.
+`main` accepts changes only through pull requests, merged by squash. CI runs the `verify` job on every pull request, but a failing run does not block the merge. [`.github/settings/README.md`](.github/settings/README.md) describes the settings and how to apply them.
