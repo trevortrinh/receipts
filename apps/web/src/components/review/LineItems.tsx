@@ -14,13 +14,7 @@ import {
 import { centsToString, formatMoney, plural, toCents } from "@/lib/format";
 import { useMotionTokens } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import {
-	LEDGER_INPUT,
-	Leader,
-	Section,
-	SMALL_BUTTON,
-	useReview,
-} from "./context";
+import { LEDGER_INPUT, Section, SMALL_BUTTON, useReview } from "./context";
 
 type Row = FormValues["lineItems"][number];
 
@@ -31,6 +25,7 @@ const DESCRIPTION = cn(
 );
 const QUANTITY = cn(LEDGER_INPUT, "w-11 pr-1.5 pl-3.5 text-muted-foreground");
 const AMOUNT = cn(LEDGER_INPUT, "w-28");
+const SPACER = <span aria-hidden className="min-w-3 flex-1" />;
 
 /** Long lists start closed so the write-off stays in reach. */
 const OPEN_UP_TO = 6;
@@ -176,7 +171,7 @@ function ItemRow({
 					readOnly
 					tabIndex={-1}
 				/>
-				<Leader />
+				{SPACER}
 				<span className="size-8 pointer-coarse:size-11" />
 				<Input
 					className={QUANTITY}
@@ -206,10 +201,18 @@ function ItemRow({
 						/>
 					)}
 				</form.Field>
-				<Leader />
+				{SPACER}
 				<form.Field name={`lineItems[${i}].quantity`}>
 					{(f) => (
-						<div className="relative order-2">
+						<div
+							className={cn(
+								"relative order-2 transition-opacity duration-(--duration-fast) ease-out",
+								// A quantity of one is the usual case, so it stays out of
+								// the way until the row is hovered or being edited.
+								Number(f.state.value || 1) === 1 &&
+									"opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100",
+							)}
+						>
 							<span
 								aria-hidden
 								className="pointer-events-none absolute inset-y-0 left-1 flex items-center text-faint"

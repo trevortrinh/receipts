@@ -3,7 +3,7 @@ import { Label } from "@/components/ui/label";
 import { type FormValues, tidy } from "@/lib/fields";
 import { currencySymbol } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { LEDGER_INPUT, Leader, useReview } from "./context";
+import { LEDGER_INPUT, useReview } from "./context";
 
 type Kind = "text" | "date" | "money" | "last4" | "currency";
 
@@ -16,14 +16,16 @@ const TIDY: Partial<Record<Kind, (raw: string) => string>> = {
 
 const WIDTH: Record<Kind, string> = {
 	text: "w-auto max-w-full min-w-[8ch] field-sizing-content",
-	date: "w-[10.5rem]",
-	money: "w-auto max-w-full min-w-[6ch] pl-5 field-sizing-content",
+	// The calendar button sits left of the date and shows on hover or focus, so
+	// the date itself lines up with the values above and below it.
+	date: "relative w-[9.5rem] [&::-webkit-datetime-edit]:flex [&::-webkit-datetime-edit]:justify-end [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-2 [&::-webkit-calendar-picker-indicator]:opacity-0 hover:[&::-webkit-calendar-picker-indicator]:opacity-60 focus:[&::-webkit-calendar-picker-indicator]:opacity-60",
+	money: "w-auto max-w-full min-w-[6ch] field-sizing-content",
 	last4: "w-20",
 	currency: "w-20 uppercase",
 };
 
 /**
- * One line of the receipt ledger: label, dotted leader, value. The value reads
+ * One line of the receipt ledger: label on the left, value on the right. The value reads
  * as text until hovered or focused, and its row is tinted while its box on the
  * photo is hovered. It saves when the person leaves it.
  */
@@ -43,7 +45,7 @@ export function FieldCell({
 	kind: Kind;
 	active?: boolean;
 	hardToRead?: boolean;
-	/** The total: bold, a size up. */
+	/** The total: bold, a size up, and the only amount that shows its currency symbol. */
 	strong?: boolean;
 	onActive?: (on: boolean) => void;
 }) {
@@ -67,7 +69,7 @@ export function FieldCell({
 					const error = f.state.meta.isBlurred ? errors[name] : undefined;
 					return (
 						<>
-							<div className="flex min-w-0 items-center gap-2">
+							<div className="flex min-w-0 items-center justify-between gap-4">
 								<Label
 									htmlFor={id}
 									className={cn(
@@ -78,15 +80,9 @@ export function FieldCell({
 								>
 									{label}
 								</Label>
-								<Leader />
 								<div className="relative flex max-w-[72%] min-w-0 justify-end">
-									{kind === "money" && (
-										<span
-											className={cn(
-												"pointer-events-none absolute inset-y-0 left-2 flex items-center text-faint",
-												strong && "text-muted-foreground",
-											)}
-										>
+									{strong && kind === "money" && (
+										<span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-muted-foreground">
 											{currencySymbol(currency)}
 										</span>
 									)}
@@ -110,7 +106,7 @@ export function FieldCell({
 										className={cn(
 											LEDGER_INPUT,
 											WIDTH[kind],
-											strong && "text-lg font-semibold md:text-lg",
+											strong && "pl-5 text-lg font-semibold md:text-lg",
 											hardToRead &&
 												!error &&
 												"bg-warn-soft text-warn hover:not-read-only:not-focus:bg-warn-soft",
