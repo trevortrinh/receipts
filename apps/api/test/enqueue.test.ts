@@ -97,7 +97,13 @@ async function strandedRun(sha256: string, status: RunStatus = "queued") {
 	await h.deps.storage.put(sha256, new Uint8Array([1]), "image/png");
 	const [doc] = await h.db
 		.insert(documents)
-		.values({ sha256, filename: "r.png", mimeType: "image/png", sizeBytes: 1 })
+		.values({
+			sha256,
+			storageKey: sha256,
+			filename: "r.png",
+			mimeType: "image/png",
+			sizeBytes: 1,
+		})
 		.returning();
 	const [run] = await h.db
 		.insert(extractionRuns)

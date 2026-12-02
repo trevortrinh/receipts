@@ -8,25 +8,28 @@ const thumbKey = (documentId: string, width: ThumbWidth) =>
 export const parseThumbWidth = (raw: string | undefined) =>
 	THUMB_WIDTHS.find((w) => String(w) === raw);
 
-/** The photo at `width`, upright, made from the original on first request. */
+/**
+ * The photo at `width`, upright, made from the original on first request.
+ * `stored` says whether this call wrote the thumbnail.
+ */
 export async function loadThumb(
 	storage: Storage,
-	doc: { id: string; sha256: string },
+	doc: { id: string; storageKey: string },
 	width: ThumbWidth,
-): Promise<Uint8Array> {
+): Promise<{ bytes: Uint8Array; stored: boolean }> {
 	const key = thumbKey(doc.id, width);
 	try {
-		return await storage.get(key);
+		return { bytes: await storage.get(key), stored: false };
 	} catch {
 		// Not made yet, or unreadable: rebuild it from the original.
 	}
-	const bytes = await sharp(await storage.get(doc.sha256))
+	const bytes = await sharp(await storage.get(doc.storageKey))
 		.rotate()
 		.resize({ width, withoutEnlargement: true })
 		.webp()
 		.toBuffer();
 	await storage.put(key, bytes, "image/webp");
-	return bytes;
+	return { bytes, stored: true };
 }
 
 export async function deleteThumbs(storage: Storage, documentId: string) {

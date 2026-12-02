@@ -16,7 +16,7 @@ flowchart LR
 	check -->|"a check failed, or a value has no line"| review["needs_review<br/>a person checks it"]
 ```
 
-1. **Upload.** Hash the file with SHA-256, store it in S3 under the hash, and record it. The same file uploaded twice is one document.
+1. **Upload.** Hash the file with SHA-256, store it in S3 under a new key, and record both. The same file uploaded twice is one document.
 2. **OCR.** A small Python service returns text lines, each with a box and a confidence. Store the result on the document, so a rerun skips this stage.
 3. **Extract.** Send the image and the OCR text to Claude with a JSON schema for the document type. Use structured outputs, so the response is schema-valid JSON.
 4. **Ground.** Match each extracted value to the OCR line it came from. This stage is code, with no model call.
@@ -48,7 +48,7 @@ The [README](../README.md#architecture) has the system diagram, the upload seque
 
 Three tables. Keep them this small until a feature needs more.
 
-- `documents`. The file: hash, filename, MIME type, and the OCR result as JSON.
+- `documents`. The file: hash, storage key, filename, MIME type, and the OCR result as JSON. The hash finds duplicates, and the storage key names the stored object.
 - `extraction_runs`. Every attempt to read a document: model, effort, prompt version, status, raw model output, grounding, failed checks, and tokens. A run is unique on document, model, effort, and prompt version, so a retry updates its row and a second model gives a second row.
 - One typed table per document type, such as `receipts`. The current answer, one row per document, in real columns that reports can sum.
 
@@ -216,6 +216,7 @@ Line items:
 ### Queue and worker
 
 - **pg-boss works on Bun.** Verified with pg-boss 12.40.1 on Bun 1.4.5. It brings its own `pg` driver.
+- **Deleting a receipt erased a new upload of the same photo.** Photos were stored under their hash, and the delete removed the row and then the object. A re-upload between the two steps got a new row for the same object, which the delete then removed. Give each document its own key in `documents.storageKey`, and delete the row and send a cleanup job in one transaction, so the worker removes the objects and retries through a storage outage. Rows from before the column keep their hash as the key. The job removes a photo only when no document names its key. A commit reported as failed can still land, so an upload that fails after its put never removes the photo itself and sends the job with a delay of five minutes. Three cases still leave an object that no row names: a crash between the put and the insert, a failed upload whose cleanup job could not be sent, and a put that the store kept while the upload saw it fail. A cleanup job that fails its last retry logs the keys it left.
 - **A failed enqueue left uploads stuck in Queued.** The upload saved the document and the run, then sent the pg-boss job as a separate step. When the send failed, the client got a 500, and its retry matched the saved document by hash and returned 200 with no job. Insert the document, the run, and the job in one transaction by passing `db: fromDrizzle(tx, sql)` to `boss.send`.
 - **One run can get two jobs.** Send with `singletonKey` set to the run id on a queue with the `short` policy, so a retry, a rerun, or a requeue adds no second job while the first one waits in `created`. On a `standard` queue pg-boss ignores the key unless you also set `singletonSeconds`. The `short` policy does not dedupe against a job that is `active` or in `retry`, so a rerun at that point still gives the run two live jobs. A job takes a run only when the run is `queued` or the job already holds it (`claimedBy`), so the second job returns without calling the model.
 - **A slow attempt overwrote a rerun's result.** A rerun or a requeue could start a second attempt while the first was still calling the model, and the last one to finish wrote the run and the receipt. Each claim, rerun, and requeue now raises the run's `attempt` number, and an attempt writes its result or its failure only while the number is still its own.

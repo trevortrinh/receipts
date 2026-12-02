@@ -1,6 +1,7 @@
 import { estimateCostUsd, extractReceipt, runOcr } from "@receipts/extractor";
 import { PgBoss } from "pg-boss";
 import { createApp } from "./app";
+import { createCleanupQueue, sendCleanupJob } from "./cleanup";
 import { loadConfig } from "./config";
 import { createDb, runMigrations } from "./db/client";
 import type { Deps, Extractor } from "./deps";
@@ -20,6 +21,7 @@ const boss = new PgBoss(config.DATABASE_URL);
 boss.on("error", (err) => console.error("pg-boss error:", err));
 await boss.start();
 await createExtractQueue(boss);
+await createCleanupQueue(boss);
 
 const extractor: Extractor = config.FAKE_EXTRACTOR
 	? createFakeExtractor({ ocr: runOcr })
@@ -35,6 +37,8 @@ const deps: Deps = {
 	storage,
 	extractor,
 	enqueueExtract: (tx, runId) => sendExtractJob(boss, tx, runId),
+	enqueueCleanup: (tx, job, startAfterSeconds) =>
+		sendCleanupJob(boss, tx, job, startAfterSeconds),
 };
 
 if (config.ROLE !== "api") await startWorker(boss, deps);

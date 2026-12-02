@@ -27,9 +27,15 @@ export const runStatus = pgEnum("run_status", RUN_STATUSES);
 export const effort = pgEnum("effort", EFFORTS);
 export const category = pgEnum("category", CATEGORIES);
 
+/** A fresh object key for one document's photo. */
+export const newStorageKey = () => `doc/${crypto.randomUUID()}`;
+
 export const documents = pgTable("documents", {
 	id: uuid().primaryKey().defaultRandom(),
+	/** Finds a duplicate upload. It does not name the stored object. */
 	sha256: text().notNull().unique(),
+	/** The photo's object key. No two documents share one, so removing a deleted document's object cannot remove another document's photo. Rows from before this column keep their hash as the key. */
+	storageKey: text().notNull().unique().$defaultFn(newStorageKey),
 	filename: text().notNull(),
 	mimeType: text().notNull(),
 	sizeBytes: integer().notNull(),

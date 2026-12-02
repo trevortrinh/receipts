@@ -12,6 +12,7 @@ import {
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
 import { z } from "zod";
+import { CLEANUP_QUEUE, type CleanupJob, runCleanupJob } from "./cleanup";
 import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
 import type { Deps } from "./deps";
@@ -198,7 +199,7 @@ export async function processExtract(
 			throw new Error(`unsupported mime type ${doc.mimeType}`);
 		const mimeType = doc.mimeType;
 
-		const image = await storage.get(doc.sha256);
+		const image = await storage.get(doc.storageKey);
 
 		let ocr = doc.ocr;
 		if (!ocr) {
@@ -323,4 +324,7 @@ export async function startWorker(boss: PgBoss, deps: Deps) {
 	// a missing queue raises an error on every poll.
 	if (await boss.getQueue(LEGACY_EXTRACT_QUEUE))
 		await boss.work(LEGACY_EXTRACT_QUEUE, options, handle);
+	await boss.work(CLEANUP_QUEUE, options, async ([job]: Job<CleanupJob>[]) => {
+		if (job) await runCleanupJob(deps, job);
+	});
 }
