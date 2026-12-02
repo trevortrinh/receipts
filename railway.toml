@@ -1,5 +1,0 @@
-# Railway reads this file when it builds the service at the repository root,
-# which is `receipts`. The `ocr` service builds from apps/ocr and does not see it.
-[build]
-builder = "DOCKERFILE"
-dockerfilePath = "apps/api/Dockerfile"
