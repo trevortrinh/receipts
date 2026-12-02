@@ -345,22 +345,24 @@ Pass Playwright options through, for example `just e2e -g autosave` or `just e2e
 
 ## Repository layout
 
-| Path                 | Contents                                                                    |
-| -------------------- | --------------------------------------------------------------------------- |
-| `apps/api`           | Hono API and pg-boss worker. One image runs either role.                    |
-| `apps/web`           | Vite, React, and TanStack web app                                           |
-| `apps/ocr`           | OCR service in Python: FastAPI, and RapidOCR with PaddleOCR models          |
-| `packages/schemas`   | Zod schemas and API types shared by every package                           |
-| `packages/extractor` | Claude extraction, grounding, and checks. Used by the worker and the evals. |
-| `evals`              | Eval cases and the code that runs and scores them                           |
-| `e2e`                | Playwright browser tests, the stack they start, and the demo recorder       |
-| `scripts`            | Load tools for the OCR service and the whole pipeline                       |
-| `docs`               | The extraction playbook, and the README's video and screenshots             |
-| `.github/settings`   | A record of the GitHub merge settings and the ruleset on `main`             |
+| Path                 | Contents                                                                     |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `apps/api`           | Hono API and pg-boss worker. One image runs either role.                     |
+| `apps/web`           | Vite, React, and TanStack web app                                            |
+| `apps/ocr`           | OCR service in Python: FastAPI, and RapidOCR with PaddleOCR models           |
+| `packages/schemas`   | Zod schemas and API types shared by every package                            |
+| `packages/extractor` | Claude extraction, grounding, and checks. Used by the worker and the evals.  |
+| `evals`              | Eval cases and the code that runs and scores them                            |
+| `e2e`                | Playwright browser tests, the stack they start, and the demo recorder        |
+| `scripts`            | Load tools for the OCR service and the whole pipeline                        |
+| `docs`               | The extraction and fuzzing playbooks, and the README's video and screenshots |
+| `.github/settings`   | A record of the GitHub merge settings and the ruleset on `main`              |
 
 ## Build another extractor
 
 [docs/extraction-playbook.md](docs/extraction-playbook.md) records the stack, the build order, and every pitfall hit while building this repo. Use it to build the same pipeline for another document type, and add to it when a fix teaches something new.
+
+[docs/fuzzing-playbook.md](docs/fuzzing-playbook.md) records how parallel agents attacked the live deploy, what they found, and what to probe in the next product.
 
 ## Contributing
 

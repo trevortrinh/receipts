@@ -4,6 +4,8 @@ Use this playbook to build an app that turns photos or scans of one document typ
 
 Keep it current. When a build or fix teaches something new, add it to [Pitfalls](#pitfalls) in the same commit.
 
+After the first deploy, attack it with the [fuzzing playbook](fuzzing-playbook.md). It lists the defects that this repo's tests missed and a live deploy showed.
+
 ## Pipeline
 
 ```mermaid
@@ -52,7 +54,7 @@ Three tables. Keep them this small until a feature needs more.
 - `extraction_runs`. Every attempt to read a document: model, effort, prompt version, status, raw model output, grounding, failed checks, and tokens. A run is unique on document, model, effort, and prompt version, so a retry updates its row and a second model gives a second row.
 - One typed table per document type, such as `receipts`. The current answer, one row per document, in real columns that reports can sum.
 
-Two timestamps on the typed table protect a person's work from the worker. A save sets `editedAt`, and approval sets `reviewedAt`. The worker's upsert writes only while both are null. Rerunning one document from its review page clears `editedAt` on an unapproved receipt, because the person asked for a new read. Nothing clears `reviewedAt` except the person.
+Two timestamps on the typed table protect a person's work from the worker. A save sets `editedAt`, and approval sets `reviewedAt`. The worker's upsert never writes to an approved receipt. On an edited, unapproved one it fills the empty fields and leaves the rest. Rerunning one document from its review page clears `editedAt` on an unapproved receipt, because the person asked for a new read. Only the person clears `reviewedAt`. A `CHECK` constraint keeps an approved receipt from losing its date or total.
 
 Run status is a state machine: `queued`, `running`, then `succeeded`, `needs_review`, or `failed`.
 
