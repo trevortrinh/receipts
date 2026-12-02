@@ -410,7 +410,12 @@ export function DocumentsPage() {
 	}
 
 	function openReview(id: string) {
-		navigate({ to: "/documents/$id", params: { id }, search: queueSearch });
+		navigate({
+			to: "/documents/$id",
+			params: { id },
+			search: queueSearch,
+			viewTransition: true,
+		});
 	}
 
 	/** Wide: the first click previews, a click on the previewed row opens it. */
