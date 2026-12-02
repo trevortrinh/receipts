@@ -8,6 +8,8 @@ RUN bun install --frozen-lockfile
 RUN bun run --filter @receipts/web build
 
 # No trace export by default: nothing listens on localhost:6006 in a container.
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 OTEL_EXPORTER_OTLP_ENDPOINT=""
+# Hosted buckets want the bucket name in the host, not the path. MinIO in local
+# development wants the path, which is the default outside this image.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 OTEL_EXPORTER_OTLP_ENDPOINT="" S3_FORCE_PATH_STYLE=false
 EXPOSE 3000
 CMD ["bun", "apps/api/src/main.ts"]
