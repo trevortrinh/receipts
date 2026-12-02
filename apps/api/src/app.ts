@@ -10,6 +10,7 @@ import {
 	type ReceiptPatch,
 	StoredAmount,
 	SUPPORTED_MIME_TYPES,
+	THUMB_WIDTHS,
 	type UploadResponse,
 } from "@receipts/schemas";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
@@ -22,6 +23,7 @@ import { buildInsights } from "./insights";
 import { buildReport } from "./report";
 import { queueRun } from "./runs";
 import { OI_SPAN_KIND, withSpan } from "./telemetry";
+import { deleteThumbs, loadThumb, parseThumbWidth } from "./thumbs";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
@@ -76,6 +78,8 @@ const PatchSchema = z
 	.strict();
 
 const YearSchema = z.coerce.number().int().min(1900).max(2200);
+
+const IMMUTABLE = "private, max-age=31536000, immutable";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -262,8 +266,23 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		return new Response(bytes, {
 			headers: {
 				"content-type": doc.mimeType,
-				"cache-control": "private, max-age=31536000, immutable",
+				"cache-control": IMMUTABLE,
 			},
+		});
+	});
+
+	api.get("/documents/:id/thumb", async (c) => {
+		const width = parseThumbWidth(c.req.query("w"));
+		if (!width) return fail(c, 400, `w must be one of ${THUMB_WIDTHS}`);
+		const id = c.req.param("id");
+		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
+		const [doc] = await db
+			.select({ id: documents.id, sha256: documents.sha256 })
+			.from(documents)
+			.where(eq(documents.id, id));
+		if (!doc) return fail(c, 404, "not found");
+		return new Response(await loadThumb(storage, doc, width), {
+			headers: { "content-type": "image/webp", "cache-control": IMMUTABLE },
 		});
 	});
 
@@ -296,6 +315,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 			.returning({ sha256: documents.sha256 });
 		if (!doc) return fail(c, 404, "not found");
 		await storage.delete(doc.sha256);
+		await deleteThumbs(storage, id);
 		return c.body(null, 204);
 	});
 
