@@ -188,3 +188,31 @@ test("a receipt that needs review says why", async ({ page, receipts }) => {
 		}),
 	).toBeVisible();
 });
+
+test("deleting from the review page moves to the next receipt without asking for the deleted one", async ({
+	page,
+	receipts,
+	year,
+}) => {
+	const [, middle, last] = await Promise.all(
+		["03", "02", "01"].map((day) =>
+			receipts.add({
+				merchant: `Delete Next ${day}`,
+				purchasedOn: `${year}-02-${day}`,
+			}),
+		),
+	);
+	await page.goto(`/documents/${middle?.id}`);
+	await expect(heading(page, middle?.title ?? "")).toBeVisible();
+
+	await page.getByRole("button", { name: "More actions" }).click();
+	await page.getByRole("menuitem", { name: "Delete receipt" }).click();
+	const dialog = page.getByRole("dialog", { name: "Delete this receipt?" });
+	await dialog.getByRole("button", { name: "Delete receipt" }).click();
+
+	// The fixture fails the test on any 404, so asking for the deleted receipt again fails it.
+	await expect(heading(page, last?.title ?? "")).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`/documents/${last?.id}`));
+	await page.goto("/");
+	await expect(rowOf(page, middle?.title ?? "")).toHaveCount(0);
+});

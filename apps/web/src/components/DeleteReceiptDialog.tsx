@@ -34,6 +34,10 @@ export function DeleteReceiptDialog({
 			queryClient.setQueryData<DocumentSummaryDto[]>(["documents"], (list) =>
 				list?.filter((d) => d.id !== id),
 			);
+			// A component still showing this receipt can render once more before
+			// it moves on, and a query with no cache entry fetches again, which
+			// 404s. Turn fetching off for this id before dropping the entry.
+			queryClient.setQueryDefaults(["document", id], { enabled: false });
 			queryClient.removeQueries({ queryKey: ["document", id] });
 			queryClient.invalidateQueries({ queryKey: ["documents"] });
 			queryClient.invalidateQueries({ queryKey: ["report"] });
