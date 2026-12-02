@@ -82,6 +82,19 @@ The template sets these variables for you. `receipts` builds from `apps/api/Dock
 
 The template has no Phoenix service, and the production image exports no traces by default. To keep traces, run Phoenix and set `OTEL_EXPORTER_OTLP_ENDPOINT` on `receipts`.
 
+### The Railway project as code
+
+`.railway/railway.ts` describes the Railway project that the template was generated from: both services, Postgres, the bucket, and every variable. `ANTHROPIC_API_KEY` is the one value kept out of the file. It stays on Railway.
+
+Railway does not read the file when it deploys, and the Deploy button does not use it. It takes effect only when you run the Railway CLI against a project you have linked with `railway link`:
+
+```bash
+railway config plan   # show how the file differs from the live project
+railway config apply  # push the difference, after you confirm
+```
+
+The template is a snapshot of that project. After a change to the file, apply it, then update the template in Railway's template editor.
+
 ## Run it locally
 
 You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbStack works).
