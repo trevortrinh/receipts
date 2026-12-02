@@ -13,8 +13,9 @@ import {
 	processExtract,
 	sendExtractJob,
 } from "../src/worker";
+import { takeSuiteLock } from "./suite-lock";
 
-const TEST_DATABASE_URL =
+export const TEST_DATABASE_URL =
 	process.env.TEST_DATABASE_URL ??
 	"postgres://receipts:receipts@localhost:5432/receipts_test";
 
@@ -23,7 +24,7 @@ const TEST_DATABASE_URL =
 // so each process holds this lock from import until it exits, and a second
 // process waits here. Postgres frees the lock when the connection closes.
 const suiteLock = new SQL(TEST_DATABASE_URL, { max: 1, idleTimeout: 0 });
-await suiteLock`select pg_advisory_lock(hashtext('receipts-test-suite'))`;
+await takeSuiteLock(suiteLock);
 
 export async function createTestHarness(extractor?: Partial<Extractor>) {
 	const { db, close } = createDb(TEST_DATABASE_URL);
