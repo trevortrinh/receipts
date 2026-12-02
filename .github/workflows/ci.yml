@@ -36,3 +36,43 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run --filter @receipts/web build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: receipts
+          POSTGRES_PASSWORD: receipts
+          POSTGRES_DB: receipts
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U receipts"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Service containers take no command, and RustFS needs `/data` as in docker-compose.yml.
+      - run: >-
+          docker run -d -p 9000:9000
+          -e RUSTFS_ACCESS_KEY=receipts -e RUSTFS_SECRET_KEY=receipts-secret
+          rustfs/rustfs:1.0.7 /data
+      - run: bun install --frozen-lockfile
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+        working-directory: e2e
+      - run: timeout 60 sh -c 'until curl -so /dev/null http://localhost:9000; do sleep 1; done'
+      - run: ./node_modules/.bin/playwright test
+        working-directory: e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results

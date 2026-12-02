@@ -45,6 +45,7 @@ Run `just` to list every command. The common ones:
 | `just upload path/to/photo.jpg` | Upload one photo to the running API                                  |
 | `just rerun-all`                | Queue a new run for every receipt that nobody has edited or approved |
 | `just test`                     | All test suites. Creates the `receipts_test` database first.         |
+| `just e2e`                      | Browser tests, headless. `just e2e --headed` opens a window.         |
 | `just check`                    | Biome lint and format check, then typecheck every package            |
 | `just fmt`                      | Fix lint and formatting                                              |
 | `just eval`                     | Run the eval set against the models in `evals/eval.config.ts`        |
@@ -234,6 +235,18 @@ bun scripts/bench-pipeline.ts
 
 `bench-ocr.ts` reports photos per second, p50 and p95 latency, errors, and the CPU and memory of the containers you name. `bench-pipeline.ts` uploads every photo and times the queue until every run finishes. The [extraction playbook](docs/extraction-playbook.md#scaling) has the measured numbers.
 
+## Tests
+
+`just test` runs the unit and API tests. The API tests use the `receipts_test` database.
+
+### End-to-end tests
+
+`just e2e` runs the browser tests in `e2e/` with Playwright and headless Chromium, at a desktop size (1440×900) and a phone size (390×844). They need `just infra` running. Run `./node_modules/.bin/playwright install chromium` in `e2e/` once to download the browser.
+
+The suite does not use your database, your bucket, or the servers on ports 3000 and 5173. It creates a scratch database and bucket, starts the API with `FAKE_EXTRACTOR=1` and a Vite server on free ports, and removes all of them at the end. OCR and traces go nowhere, so a run calls no model and costs nothing. Each test uploads its own photos from `evals/cases/`. A test fails if the page logs a console error.
+
+Pass Playwright options through, for example `just e2e -g autosave` or `just e2e --project=phone`. Set `E2E_LOGS=1` to see the API and Vite output.
+
 ## Repository layout
 
 | Path                 | Contents                                                                    |
@@ -244,6 +257,7 @@ bun scripts/bench-pipeline.ts
 | `packages/schemas`   | Zod schemas and API types shared by every package                           |
 | `packages/extractor` | Claude extraction, grounding, and checks. Used by the worker and the evals. |
 | `evals`              | Eval cases and the code that runs and scores them                           |
+| `e2e`                | Playwright browser tests and the stack they start                           |
 | `scripts`            | Load tools for the OCR service and the whole pipeline                       |
 | `docs`               | The extraction playbook                                                     |
 | `.github/settings`   | A record of the GitHub merge settings and the ruleset on `main`             |
@@ -254,4 +268,4 @@ bun scripts/bench-pipeline.ts
 
 ## Contributing
 
-`main` accepts changes only through pull requests, merged by squash. CI runs the `verify` job on every pull request, but a failing run does not block the merge. [`.github/settings/README.md`](.github/settings/README.md) describes the settings and how to apply them.
+`main` accepts changes only through pull requests, merged by squash. CI runs the `verify` and `e2e` jobs on every pull request, but a failing run does not block the merge. [`.github/settings/README.md`](.github/settings/README.md) describes the settings and how to apply them.
