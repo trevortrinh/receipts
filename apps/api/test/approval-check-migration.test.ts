@@ -16,8 +16,11 @@ async function migrate() {
 			import.meta.url,
 		),
 	).text();
-	for (const statement of migration.split("--> statement-breakpoint"))
-		await h.db.execute(sql.raw(statement));
+	// As the migrator does: every statement in one transaction.
+	await h.db.transaction(async (tx) => {
+		for (const statement of migration.split("--> statement-breakpoint"))
+			await tx.execute(sql.raw(statement));
+	});
 }
 
 async function addReceipt(
@@ -51,7 +54,7 @@ const reviewedAt = async (documentId: string) =>
 test("the approval check migration sends approved receipts without a date or total back to review, and is idempotent", async () => {
 	let ids: string[];
 	await h.db.execute(
-		sql`alter table receipts drop constraint receipts_approved_has_date_and_total`,
+		sql`alter table receipts drop constraint if exists receipts_approved_has_date_and_total`,
 	);
 	try {
 		ids = [
