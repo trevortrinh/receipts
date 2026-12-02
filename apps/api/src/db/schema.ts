@@ -65,6 +65,10 @@ export const extractionRuns = pgTable(
 		queuedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 		/** When the latest attempt began. */
 		startedAt: timestamp({ withTimezone: true }),
+		/** Counts claims and requeues. An attempt writes only while this still holds the value it claimed. */
+		attempt: integer().notNull().default(0),
+		/** The pg-boss job that holds the run while it is running. A retry of that job resumes the run. */
+		claimedBy: uuid(),
 		finishedAt: timestamp({ withTimezone: true }),
 	},
 	(t) => [
