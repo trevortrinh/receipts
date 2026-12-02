@@ -101,10 +101,10 @@ On a project that already exists, `railway config plan` shows how the file diffe
 
 You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbStack works).
 
-1. Create `.env` at the repo root with your Anthropic API key:
+1. Copy `.env.example` to `.env` and set your Anthropic API key in it:
 
    ```bash
-   ANTHROPIC_API_KEY=your-key-here
+   cp .env.example .env
    ```
 
 2. Install dependencies and start Postgres, object storage, Phoenix, and the OCR service:
@@ -151,7 +151,7 @@ Run `just` to list every command. The common ones:
 
 ## Configuration
 
-Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it. The API and worker defaults are in `apps/api/src/config.ts`.
+Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it. `.env.example` lists every one, grouped as must configure, optional, and advanced. The API and worker defaults are in `apps/api/src/config.ts`.
 
 | Variable                                   | Default                                                | Purpose                                                                     |
 | ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
