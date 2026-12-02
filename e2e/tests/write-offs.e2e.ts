@@ -55,7 +55,10 @@ test("write-offs count approved receipts only, point to the rest, and export a C
 	]);
 
 	await page.getByRole("link", { name: "Review them" }).click();
-	await expect(page).toHaveURL(/\/\?filter=ready$/);
+	// The list then adds `selected=` for the receipt it previews, so match only the filter.
+	await expect(page).toHaveURL(
+		(url) => url.pathname === "/" && url.searchParams.get("filter") === "ready",
+	);
 	await expect(
 		page.getByRole("button", { name: /^Ready \d+$/ }),
 	).toHaveAttribute("aria-pressed", "true");
