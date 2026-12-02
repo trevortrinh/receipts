@@ -104,28 +104,29 @@ Run `just` to list every command. The common ones:
 
 Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it. The API and worker defaults are in `apps/api/src/config.ts`.
 
-| Variable                                   | Default                                                | Purpose                                                                     |
-| ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`                        | none                                                   | Claude API key                                                              |
-| `EXTRACT_MODEL`                            | `claude-haiku-5-5`                                     | Model for extraction                                                        |
-| `EXTRACT_EFFORT`                           | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                    |
-| `PROMPT_VERSION`                           | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`                                 |
-| `DATABASE_URL`                             | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                    |
-| `S3_ENDPOINT`                              | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                      |
-| `S3_BUCKET`                                | `receipts`                                             | Bucket for uploaded photos, created on startup                              |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `receipts`, `receipts-secret`                          | Storage credentials                                                         |
-| `S3_REGION`                                | `us-east-1`                                            | Storage region                                                              |
-| `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces                                                         |
-| `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
-| `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                      |
-| `PORT`                                     | `3000`                                                 | API port                                                                    |
-| `WEB_ORIGIN`                               | `http://localhost:5173`                                | The one other origin allowed to send writes to the API                      |
-| `WORKER_CONCURRENCY`                       | `4`                                                    | Jobs one worker process runs at once                                        |
-| `FAKE_EXTRACTOR`                           | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests |
-| `OCR_CONCURRENCY`                          | `2`                                                    | OCR service: photos read at once, about 500 MB each                         |
-| `OCR_THREADS`                              | `4`                                                    | OCR service: onnxruntime threads per photo                                  |
-| `OCR_REPLICAS`                             | `1`                                                    | Docker Compose only: OCR containers behind `ocr-lb`                         |
+| Variable                                   | Default                                                | Purpose                                                                         |
+| ------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                        | none                                                   | Claude API key                                                                  |
+| `EXTRACT_MODEL`                            | `claude-haiku-5-5`                                     | Model for extraction                                                            |
+| `EXTRACT_EFFORT`                           | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                        |
+| `PROMPT_VERSION`                           | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`                                     |
+| `DATABASE_URL`                             | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                        |
+| `S3_ENDPOINT`                              | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                          |
+| `S3_BUCKET`                                | `receipts`                                             | Bucket for uploaded photos, created on startup                                  |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `receipts`, `receipts-secret`                          | Storage credentials                                                             |
+| `S3_REGION`                                | `us-east-1`                                            | Storage region                                                                  |
+| `S3_FORCE_PATH_STYLE`                      | `true`                                                 | Put the bucket in the URL path. Set `false` for stores that want it in the host |
+| `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                     |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces                                                             |
+| `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                        |
+| `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                          |
+| `PORT`                                     | `3000`                                                 | API port                                                                        |
+| `WEB_ORIGIN`                               | `http://localhost:5173`                                | The one other origin allowed to send writes to the API                          |
+| `WORKER_CONCURRENCY`                       | `4`                                                    | Jobs one worker process runs at once                                            |
+| `FAKE_EXTRACTOR`                           | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests     |
+| `OCR_CONCURRENCY`                          | `2`                                                    | OCR service: photos read at once, about 500 MB each                             |
+| `OCR_THREADS`                              | `4`                                                    | OCR service: onnxruntime threads per photo                                      |
+| `OCR_REPLICAS`                             | `1`                                                    | Docker Compose only: OCR containers behind `ocr-lb`                             |
 
 To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each combination of model, effort, and prompt is stored as its own run, so you can compare them.
 
