@@ -52,6 +52,16 @@ const amount = z
 /** The amount format the receipts table stores: numeric(12, 2), so at most 10 integer digits. */
 export const StoredAmount = z.string().regex(/^-?\d{1,10}(\.\d{1,2})?$/);
 
+/** The years a receipt can be dated in. The report takes the same range. */
+export const MIN_RECEIPT_YEAR = 1900;
+export const MAX_RECEIPT_YEAR = 2200;
+
+/** A purchase date the receipts table stores: an ISO date in a year the report can open. */
+export const StoredDate = z.iso.date().refine((date) => {
+	const year = Number(date.slice(0, 4));
+	return year >= MIN_RECEIPT_YEAR && year <= MAX_RECEIPT_YEAR;
+}, `the year must be from ${MIN_RECEIPT_YEAR} to ${MAX_RECEIPT_YEAR}`);
+
 export const LineItem = z.object({
 	description: z.string(),
 	quantity: z.number().nullable(),
