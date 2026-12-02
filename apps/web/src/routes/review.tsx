@@ -33,6 +33,7 @@ import { flushSync } from "react-dom";
 import { DeleteReceiptDialog } from "@/components/DeleteReceiptDialog";
 import { DrawnCheck, ReadingIcon } from "@/components/MotionIcons";
 import { ReceiptImage } from "@/components/ReceiptImage";
+import { receiptPhotoTransition } from "@/components/ReceiptPreview";
 import {
 	Notice,
 	ReviewProvider,
@@ -181,8 +182,9 @@ export function ReviewPage() {
 		if (loaded && !titled) router.invalidate();
 	}, [loaded, titled, router]);
 	// Which way the queue moved, so the next receipt slides in from that side.
-	// Null for j and k: keyboard moves are repeated often and land instantly.
-	const step = useRef<number | null>(0);
+	// Null for j and k, which repeat often and land instantly, and on arrival,
+	// where the page transition from the list already moves the photo.
+	const step = useRef<number | null>(null);
 	const go = useCallback(
 		(to: string | undefined) => {
 			step.current = to === nextId ? 1 : to === prevId ? -1 : 0;
@@ -465,6 +467,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 							<Link
 								to="/"
 								search={{ filter: nav.filter, selected: doc.id }}
+								viewTransition
 								className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-highlight decoration-2 hover:underline"
 							>
 								<ChevronLeft className="size-3.5" strokeWidth={1.5} />
@@ -683,6 +686,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 												ref={nextRef}
 												to="/"
 												search={{ filter: nav.filter, selected: doc.id }}
+												viewTransition
 											>
 												Back to receipts
 											</Link>
@@ -709,6 +713,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 							onActive={setActive}
 							onPick={pick}
 							overlay={<ReadingOverlay show={busy} />}
+							transitionName={receiptPhotoTransition(doc.id)}
 						/>
 					</div>
 

@@ -2,7 +2,7 @@ import type { CheckName, DocumentSummaryDto } from "@receipts/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Ellipsis, TriangleAlert, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { DeleteReceiptDialog } from "@/components/DeleteReceiptDialog";
 import { DrawnCheck, ReadingIcon } from "@/components/MotionIcons";
@@ -94,7 +94,14 @@ export function ReceiptPreview({
 		to: "/documents/$id",
 		params: { id: doc.id },
 		search,
+		viewTransition: true,
 	} as const;
+	// Load the full photo ahead, so it is ready when the preview grows into
+	// the review page.
+	const fileUrl = detail.data?.fileUrl;
+	useEffect(() => {
+		if (fileUrl) new Image().src = fileUrl;
+	}, [fileUrl]);
 
 	return (
 		<aside
@@ -283,6 +290,7 @@ function PreviewPhoto({ id }: { id: string }) {
 	return (
 		<img
 			src={api.thumbUrl(id, 720)}
+			style={{ viewTransitionName: receiptPhotoTransition(id) }}
 			alt=""
 			decoding="async"
 			onError={() => setFailed(true)}
@@ -290,3 +298,6 @@ function PreviewPhoto({ id }: { id: string }) {
 		/>
 	);
 }
+
+/** Pairs the preview photo with the review photo for the page transition. */
+export const receiptPhotoTransition = (id: string) => `receipt-${id}`;

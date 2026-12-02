@@ -370,6 +370,35 @@
 		opacity: 0.9;
 	}
 }
+/* List to review: the page crossfades while the shared photo moves and resizes. */
+::view-transition-group(*) {
+	animation-duration: 320ms;
+	animation-timing-function: var(--ease-in-out);
+}
+/* The old page leaves before the new one arrives, so the two never read as one. */
+::view-transition-old(root) {
+	animation: vt-out 110ms var(--ease-out) both;
+}
+::view-transition-new(root) {
+	animation: vt-in 220ms var(--ease-out) 60ms both;
+}
+@keyframes vt-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes vt-in {
+	from {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none;
+	}
+}
 @media (prefers-reduced-motion: reduce) {
 	.shimmer,
 	.sweep {

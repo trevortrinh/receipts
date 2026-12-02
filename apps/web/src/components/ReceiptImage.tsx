@@ -23,6 +23,8 @@ type Props = {
 	onPick: (name: GroundedField) => void;
 	/** Drawn over the photo, inside its frame, e.g. while it is being read. */
 	overlay?: ReactNode;
+	/** Shared with the list preview's photo, so one grows into the other. */
+	transitionName?: string;
 };
 
 const FIELD_ID_PREFIX = "field-";
@@ -36,6 +38,7 @@ export function ReceiptImage({
 	onActive,
 	onPick,
 	overlay,
+	transitionName,
 }: Props) {
 	const {
 		viewportRef,
@@ -115,6 +118,7 @@ export function ReceiptImage({
 								src={src}
 								alt={alt}
 								draggable={false}
+								style={{ viewTransitionName: transitionName }}
 								className="block h-auto max-h-[45svh] w-auto max-w-full sm:max-h-[55svh] md:max-h-none md:w-full"
 							/>
 							{/* biome-ignore lint/a11y/useSemanticElements: an SVG cannot be a fieldset */}
