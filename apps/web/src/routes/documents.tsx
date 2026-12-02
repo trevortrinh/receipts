@@ -47,6 +47,7 @@ import {
 	statusOf,
 	useReceiptQueue,
 } from "@/lib/queue";
+import { useShortcuts } from "@/lib/shortcuts";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -426,6 +427,27 @@ export function DocumentsPage() {
 		else if (!wide || selected) openReview(id);
 		else select(id);
 	}
+
+	function step(by: 1 | -1) {
+		if (!selected) return;
+		const next = rows[rows.findIndex((d) => d.id === selected.id) + by];
+		if (!next) return;
+		select(next.id);
+		requestAnimationFrame(() =>
+			document
+				.querySelector("tr[data-state=selected]")
+				?.scrollIntoView({ block: "nearest" }),
+		);
+	}
+	const openSelected = () => selected && openReview(selected.id);
+	useShortcuts({
+		j: () => step(1),
+		k: () => step(-1),
+		Enter: openSelected,
+		o: openSelected,
+		u: () => input.current?.click(),
+		Escape: selected ? () => setClosed(true) : undefined,
+	});
 
 	function setFilter(value: QueueFilter) {
 		navigate({

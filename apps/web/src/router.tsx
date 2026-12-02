@@ -7,12 +7,14 @@ import {
 	Outlet,
 	useRouterState,
 } from "@tanstack/react-router";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Logo } from "./components/Logo";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { ThemeMenu } from "./components/ThemeMenu";
 import { APP_NAME, REPO_URL } from "./lib/brand";
 import { documentQuery, queryClient } from "./lib/query";
 import { type QueueSearch, validateQueueSearch } from "./lib/queue";
+import { useShortcuts } from "./lib/shortcuts";
 import { Toaster } from "./lib/toast";
 import { DocumentsPage } from "./routes/documents";
 import { InsightsPage } from "./routes/insights";
@@ -124,6 +126,8 @@ function Header() {
 }
 
 function Shell() {
+	const [shortcuts, setShortcuts] = useState(false);
+	useShortcuts({ "?": () => setShortcuts(true) });
 	return (
 		<div className="flex min-h-svh flex-col">
 			<HeadContent />
@@ -140,16 +144,26 @@ function Shell() {
 						<span className="sr-only">{APP_NAME}</span>
 						&copy; {new Date().getFullYear()}
 					</span>
-					<a
-						href={REPO_URL}
-						target="_blank"
-						rel="noreferrer"
-						className="transition-colors duration-(--duration-fast) hover:text-foreground"
-					>
-						GitHub
-					</a>
+					<span className="flex items-center gap-4">
+						<button
+							type="button"
+							onClick={() => setShortcuts(true)}
+							className="transition-colors duration-(--duration-fast) hover:text-foreground max-sm:hidden"
+						>
+							Shortcuts <kbd className="font-sans">?</kbd>
+						</button>
+						<a
+							href={REPO_URL}
+							target="_blank"
+							rel="noreferrer"
+							className="transition-colors duration-(--duration-fast) hover:text-foreground"
+						>
+							GitHub
+						</a>
+					</span>
 				</div>
 			</footer>
+			<ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
 			<Toaster />
 		</div>
 	);

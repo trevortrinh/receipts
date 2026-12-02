@@ -24,7 +24,6 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
-	useEffectEvent,
 	useMemo,
 	useRef,
 	useState,
@@ -74,6 +73,7 @@ import {
 	type QueueSearch,
 	useReceiptQueue,
 } from "@/lib/queue";
+import { useShortcuts } from "@/lib/shortcuts";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -84,12 +84,6 @@ const STUCK_AFTER_MS = 90_000;
 
 export const documentTitle = (d: DocumentDetailDto) =>
 	receiptTitle(d.receipt) ?? (isHashLike(d.filename) ? "Receipt" : d.filename);
-
-const isTyping = (t: EventTarget | null) =>
-	t instanceof HTMLElement &&
-	(t.isContentEditable ||
-		["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) ||
-		t.getAttribute("role") === "combobox");
 
 /** How the position reads under each filter, as in "3 of 4 to review". */
 const POSITION_SUFFIX: Record<QueueFilter, string> = {
@@ -214,20 +208,12 @@ export function ReviewPage() {
 
 	// Lives on the route, not the receipt, so a key pressed while the next
 	// receipt loads still counts.
-	const onKey = useEffectEvent((e: KeyboardEvent) => {
-		if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
-		if (document.querySelector("[role=dialog], [role=menu], [role=listbox]"))
-			return;
-		const to = e.key === "j" ? nextId : e.key === "k" ? prevId : undefined;
+	const move = (to: string | undefined) => {
 		if (!to) return;
 		go(to);
 		step.current = null;
-	});
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => onKey(e);
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, []);
+	};
+	useShortcuts({ j: () => move(nextId), k: () => move(prevId) });
 
 	if (query.isPending) return <ReviewSkeleton />;
 	if (!query.data)
@@ -422,6 +408,18 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 			form.setFieldValue("deductiblePct", String(suggested));
 		save({ approve: true }).then((ok) => setJustApproved(ok));
 	}
+
+	const navigate = useNavigate();
+	const backToList = () =>
+		navigate({
+			to: "/",
+			search: { filter: nav.filter, selected: doc.id },
+			viewTransition: true,
+		});
+	useShortcuts({
+		a: approved ? undefined : () => approve(false),
+		Escape: backToList,
+	});
 
 	function unapprove() {
 		setJustApproved(false);
@@ -724,6 +722,11 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 							commit();
 						}}
 						onKeyDown={(e) => {
+							// Esc leaves the field; a second Esc goes back to the list.
+							if (e.key === "Escape" && e.target instanceof HTMLInputElement) {
+								e.target.blur();
+								return;
+							}
 							if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
 								e.preventDefault();
 								commit();
