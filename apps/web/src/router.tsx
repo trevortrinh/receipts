@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useLayoutEffect, useRef } from "react";
 import { Logo } from "./components/Logo";
+import { ThemeMenu } from "./components/ThemeMenu";
 import { APP_NAME, REPO_URL } from "./lib/brand";
 import { documentQuery, queryClient } from "./lib/query";
 import { type QueueSearch, validateQueueSearch } from "./lib/queue";
@@ -85,7 +86,6 @@ function Header() {
 					className="flex shrink-0 items-center gap-2 rounded-md text-[15px] font-semibold tracking-tight transition-[opacity,transform] duration-(--duration-fast) ease-out hover:opacity-75 active:scale-[0.97]"
 				>
 					<Logo fold />
-					<span className="max-sm:sr-only">{APP_NAME}</span>
 				</Link>
 				<nav
 					ref={nav}
@@ -115,6 +115,9 @@ function Header() {
 						className="pointer-events-none absolute -bottom-[14px] left-0 h-0.5 w-px origin-left bg-foreground opacity-0 transition-transform duration-(--duration-base) ease-out motion-reduce:transition-none"
 					/>
 				</nav>
+				<div className="ml-auto">
+					<ThemeMenu />
+				</div>
 			</div>
 		</header>
 	);
@@ -132,8 +135,10 @@ function Shell() {
 			</main>
 			<footer className="border-t px-(--page-gutter)">
 				<div className="mx-auto flex h-12 max-w-(--page-width) items-center justify-between text-xs text-faint">
-					<span>
-						{APP_NAME} &copy; {new Date().getFullYear()}
+					<span className="flex items-center gap-2">
+						<Logo size={18} />
+						<span className="sr-only">{APP_NAME}</span>
+						&copy; {new Date().getFullYear()}
 					</span>
 					<a
 						href={REPO_URL}

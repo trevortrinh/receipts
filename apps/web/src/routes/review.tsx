@@ -149,7 +149,7 @@ function ReviewSkeleton() {
 				<div className="shimmer h-4 w-20 rounded bg-muted" />
 				<div className="shimmer h-9 w-72 max-w-full rounded bg-muted" />
 			</div>
-			<div className="grid gap-10 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
+			<div className="grid gap-10 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-8 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
 				<div className="shimmer h-[32rem] rounded-lg bg-muted" />
 				<div className="grid grid-cols-2 content-start gap-3">
 					{Array.from({ length: 6 }, (_, i) => (
@@ -180,8 +180,11 @@ export function ReviewPage() {
 	useEffect(() => {
 		if (loaded && !titled) router.invalidate();
 	}, [loaded, titled, router]);
+	// Which way the queue moved, so the next receipt slides in from that side.
+	const step = useRef(0);
 	const go = useCallback(
 		(to: string | undefined) => {
+			step.current = to === nextId ? 1 : to === prevId ? -1 : 0;
 			if (to)
 				navigate({
 					to: "/documents/$id",
@@ -190,7 +193,7 @@ export function ReviewPage() {
 				});
 			else navigate({ to: "/", search: { filter } });
 		},
-		[navigate, filter],
+		[navigate, filter, nextId, prevId],
 	);
 
 	// The neighbours are fetched ahead, so j and k land on a ready page.
@@ -232,7 +235,13 @@ export function ReviewPage() {
 	return (
 		<div inert={query.isPlaceholderData} aria-busy={query.isPlaceholderData}>
 			{/* Keyed by id only: a save or a read updates the form in place. */}
-			<Review key={query.data.id} doc={query.data} nav={nav} />
+			<m.div
+				key={query.data.id}
+				initial={{ opacity: 0, x: step.current * 16, y: step.current ? 0 : 8 }}
+				animate={{ opacity: 1, x: 0, y: 0 }}
+			>
+				<Review doc={query.data} nav={nav} />
+			</m.div>
 		</div>
 	);
 }
@@ -682,8 +691,8 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 					</Notices>
 				</div>
 
-				<div className="grid items-start gap-10 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
-					<div className="lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]">
+				<div className="grid items-start gap-10 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-8 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-10">
+					<div className="md:sticky md:top-[calc(var(--header-height)+1.5rem)]">
 						<ReceiptImage
 							src={doc.fileUrl}
 							alt={`Photo of ${title}`}

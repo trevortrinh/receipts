@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
@@ -40,9 +41,60 @@ function DropdownMenuItem({
 	);
 }
 
+const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
+
+function DropdownMenuRadioItem({
+	className,
+	children,
+	...props
+}: React.ComponentProps<typeof MenuPrimitive.RadioItem>) {
+	return (
+		<MenuPrimitive.RadioItem
+			className={cn(
+				"flex cursor-pointer items-center gap-2 rounded-md py-1.5 pr-8 pl-2.5 text-sm outline-none select-none relative data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground",
+				className,
+			)}
+			{...props}
+		>
+			{children}
+			<MenuPrimitive.ItemIndicator className="absolute right-2.5 flex">
+				<Check />
+			</MenuPrimitive.ItemIndicator>
+		</MenuPrimitive.RadioItem>
+	);
+}
+
+function DropdownMenuLabel({
+	className,
+	...props
+}: React.ComponentProps<typeof MenuPrimitive.Label>) {
+	return (
+		<MenuPrimitive.Label
+			className={cn("px-2.5 pt-1.5 pb-1 text-xs text-faint", className)}
+			{...props}
+		/>
+	);
+}
+
+function DropdownMenuSeparator({
+	className,
+	...props
+}: React.ComponentProps<typeof MenuPrimitive.Separator>) {
+	return (
+		<MenuPrimitive.Separator
+			className={cn("-mx-1 my-1 h-px bg-border", className)}
+			{...props}
+		/>
+	);
+}
+
 export {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 };

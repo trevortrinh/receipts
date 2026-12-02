@@ -98,23 +98,10 @@ export function ReceiptImage({
 
 	return (
 		<section aria-label="Receipt photo" className="flex flex-col gap-2.5">
-			<div className="flex flex-col gap-3 rounded-lg bg-muted p-3 sm:p-4">
-				<div
-					role="toolbar"
-					aria-label="Zoom"
-					className="flex justify-end gap-1.5"
-				>
-					<ZoomButton label="Zoom out" disabled={atMin} onClick={zoomOut}>
-						<Minus />
-					</ZoomButton>
-					<ZoomButton label="Fit to width" disabled={atMin} onClick={fit}>
-						<Maximize />
-					</ZoomButton>
-					<ZoomButton label="Zoom in" disabled={atMax} onClick={zoomIn}>
-						<Plus />
-					</ZoomButton>
-				</div>
-				<div className="relative overflow-hidden rounded-md border bg-card">
+			<div className="rounded-lg bg-muted p-3 sm:p-4">
+				{/* Below md the photo stacks above the form, so cap its height and let
+				    the frame shrink to it: the zoom stage must match the frame. */}
+				<div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-md border bg-card md:w-full">
 					<div
 						ref={viewportRef}
 						className={cn(
@@ -128,7 +115,7 @@ export function ReceiptImage({
 								src={src}
 								alt={alt}
 								draggable={false}
-								className="block w-full"
+								className="block h-auto max-h-[45svh] w-auto max-w-full sm:max-h-[55svh] md:max-h-none md:w-full"
 							/>
 							{/* biome-ignore lint/a11y/useSemanticElements: an SVG cannot be a fieldset */}
 							<svg
@@ -172,6 +159,21 @@ export function ReceiptImage({
 							</svg>
 							{tag && <BoxTag {...tag} />}
 						</div>
+					</div>
+					<div
+						role="toolbar"
+						aria-label="Zoom"
+						className="absolute top-2 right-2 z-10 flex gap-1.5"
+					>
+						<ZoomButton label="Zoom out" disabled={atMin} onClick={zoomOut}>
+							<Minus />
+						</ZoomButton>
+						<ZoomButton label="Fit to width" disabled={atMin} onClick={fit}>
+							<Maximize />
+						</ZoomButton>
+						<ZoomButton label="Zoom in" disabled={atMax} onClick={zoomIn}>
+							<Plus />
+						</ZoomButton>
 					</div>
 					{overlay}
 				</div>
@@ -279,7 +281,7 @@ function ZoomButton({
 			aria-label={label}
 			disabled={disabled}
 			onClick={onClick}
-			className="inline-flex size-[34px] items-center justify-center rounded-md border bg-background text-muted-foreground transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:not-disabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11 [&_svg]:size-4"
+			className="inline-flex size-[34px] items-center justify-center rounded-md border bg-background/90 text-muted-foreground shadow-xs backdrop-blur-sm transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:not-disabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11 [&_svg]:size-4"
 		>
 			{children}
 		</button>
