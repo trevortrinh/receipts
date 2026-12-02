@@ -6,7 +6,7 @@
 
 Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/YSiocC?referralCode=trevor)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/4RKwl6?referralCode=trevor)
 
 </div>
 
@@ -53,7 +53,7 @@ https://github.com/user-attachments/assets/050efa86-183c-4794-a6f9-4f4097f44a57
 
 ## Deploy on Railway
 
-[Deploy on Railway](https://railway.com/deploy/YSiocC?referralCode=trevor) creates the whole stack in one project. The only value you enter is `ANTHROPIC_API_KEY`.
+[Deploy on Railway](https://railway.com/deploy/4RKwl6?referralCode=trevor) creates the whole stack in one project. The only value you enter is `ANTHROPIC_API_KEY`.
 
 | Service    | What it is                                                                      |
 | ---------- | ------------------------------------------------------------------------------- |
@@ -66,10 +66,11 @@ The first build takes a few minutes. When `receipts` shows **Online**, open its 
 
 The app has no sign-in. Anyone who has the URL can upload photos, read your receipts, and spend your API key, so keep the URL private or put the service behind your own access control.
 
-The template sets these variables for you. `receipts` builds from `apps/api/Dockerfile`, which `railway.toml` at the repository root names, and `ocr` builds from `apps/ocr`.
+The template sets these variables for you. `receipts` builds from `apps/api/Dockerfile` at the repository root, and `ocr` builds from `apps/ocr`.
 
 | Service    | Variable                                   | Value                                            |
 | ---------- | ------------------------------------------ | ------------------------------------------------ |
+| `receipts` | `RAILWAY_DOCKERFILE_PATH`                  | `apps/api/Dockerfile`                            |
 | `receipts` | `PORT`                                     | `3000`                                           |
 | `receipts` | `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}`                     |
 | `receipts` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | `${{photos.ENDPOINT}}`, `REGION`, `BUCKET`       |
@@ -91,6 +92,8 @@ railway init              # create an empty project and link this folder to it
 railway config apply      # create everything the file describes
 railway templates create  # snapshot the project as a template
 ```
+
+The snapshot needs one pass in Railway's template editor, because it drops the value of every variable written as plain text. Type these again: `RAILWAY_DOCKERFILE_PATH` (`apps/api/Dockerfile`) and `PORT` (`3000`) on `receipts`, `PORT` (`8866`) on `ocr`, and on `Postgres` the values `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, copied from the project. Leave `ANTHROPIC_API_KEY` empty so that the person who deploys is asked for it.
 
 On a project that already exists, `railway config plan` shows how the file differs from it, and `railway config apply` pushes the difference.
 

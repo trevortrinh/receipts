@@ -21,8 +21,8 @@ import {
  *
  * That snapshot drops the value of every variable written as plain text, and
  * each one has to be typed again in Railway's template editor. So the file
- * keeps only two, the ports. Everything else is a reference, a build setting,
- * or a default in the image.
+ * keeps only three: the two ports and the path of the API's Dockerfile.
+ * Everything else is a reference or a default in the image.
  */
 /** Railway's reference syntax, for a value that embeds a reference in a longer string. */
 const railwayVar = (name: string) => `\${{${name}}}`;
@@ -35,9 +35,8 @@ export default defineRailway(() => {
 			checkSuites: false,
 			...(rootDirectory && { rootDirectory }),
 		});
-	// `receipts` gets its Dockerfile path from railway.toml, because a template
-	// keeps no build settings. Railway still records the builder it would use
-	// without one.
+	// Each service finds its Dockerfile on its own. Railway still records the
+	// builder it would use without one.
 	const build = { buildEnvironment: "V3", builder: "RAILPACK" } as const;
 
 	const db = postgres("Postgres", { region: REGION });
@@ -72,6 +71,9 @@ export default defineRailway(() => {
 		replicas: { [REGION]: 1 },
 		env: {
 			ANTHROPIC_API_KEY: preserve(),
+			// A variable, not a build setting: a template keeps no build settings, and
+			// a railway.toml at the repository root would apply to `ocr` as well.
+			RAILWAY_DOCKERFILE_PATH: "apps/api/Dockerfile",
 			PORT: "3000",
 			DATABASE_URL: db.env.DATABASE_URL,
 			S3_ENDPOINT: ref(photos, "ENDPOINT"),
