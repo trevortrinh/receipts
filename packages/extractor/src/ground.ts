@@ -13,6 +13,7 @@ import {
 	datesInText,
 	merchantTokens,
 	parseCents,
+	wholeAmountsInText,
 } from "./normalize";
 
 type Located = { page: number; line: OcrLine };
@@ -115,8 +116,14 @@ function amountMatcher(field: keyof typeof AMOUNT_LABELS): Matcher {
 	return (value, lines) => {
 		const cents = parseCents(value);
 		if (cents === null) return null;
-		const candidates = lines.filter((l) =>
-			amountsInText(l.line.text).includes(cents),
+		// A currency without minor units prints a whole number, as in "¥4,480".
+		// Only a value read without a decimal point looks for one, so a total
+		// such as "12.00" never lands on a count or a table number.
+		const whole = !/[.\u00B7]/.test(value);
+		const candidates = lines.filter(
+			(l) =>
+				amountsInText(l.line.text).includes(cents) ||
+				(whole && wholeAmountsInText(l.line.text).includes(cents)),
 		);
 		const tilts = tiltByPage(lines);
 		const labelled = candidates.filter((l) =>

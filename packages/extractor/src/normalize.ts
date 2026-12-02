@@ -1,5 +1,9 @@
 // OCR sometimes reads the decimal point as a middle dot.
 const AMOUNT_RE = /-?\$?\s*\d[\d,]*[.\u00B7]\d{1,2}(?!\d)/g;
+// A whole number that is not part of a decimal one, with commas only as
+// thousands separators: "¥4,480" but not the "12" of "12,50" or "12.50".
+const WHOLE_AMOUNT_RE =
+	/(?<![\d.,\u00B7])(?:\d{1,3}(?:,\d{3})+|\d+)(?![\d,]|[.\u00B7]\d)/g;
 
 export function parseCents(value: string): number | null {
 	const cleaned = value.replace(/[$,\s]/g, "");
@@ -20,6 +24,13 @@ export function amountsInText(text: string): number[] {
 		if (parsed !== null) cents.push(parsed);
 	}
 	return cents;
+}
+
+export function wholeAmountsInText(text: string): number[] {
+	return [...text.matchAll(WHOLE_AMOUNT_RE)].flatMap((match) => {
+		const parsed = parseCents(match[0]);
+		return parsed === null ? [] : [parsed];
+	});
 }
 
 const MONTHS = [
@@ -47,7 +58,9 @@ function iso(year: number, month: number, day: number): string | null {
 	return `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-export function datesInText(text: string): string[] {
+export function datesInText(printed: string): string[] {
+	// Folds full-width forms such as the comma in "Jul 22，2026".
+	const text = printed.normalize("NFKC");
 	const found: string[] = [];
 	const push = (d: string | null) => {
 		if (d) found.push(d);
@@ -70,7 +83,7 @@ export function datesInText(text: string): string[] {
 	}
 	for (const m of text.matchAll(
 		new RegExp(
-			`\\b(${MONTH_PATTERN})[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b`,
+			`\\b(${MONTH_PATTERN})[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,\\s*|\\s+)(\\d{4})\\b`,
 			"gi",
 		),
 	)) {
@@ -104,9 +117,9 @@ const STOPWORDS = new Set([
 
 export function merchantTokens(text: string): string[] {
 	return text
-		.normalize("NFD")
+		.normalize("NFKD")
 		.replace(/\p{M}/gu, "")
 		.toLowerCase()
-		.split(/[^a-z0-9]+/)
+		.split(/[^\p{L}\p{N}]+/u)
 		.filter((t) => t.length > 0 && !STOPWORDS.has(t));
 }

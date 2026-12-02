@@ -118,7 +118,7 @@ exports[`the expected values of the synthetic eval cases harbor_inn grounds as b
   "fields": {
     "merchant": "The Harbor Inn",
     "payment_last4": null,
-    "purchased_on": null,
+    "purchased_on": "Jul 22，2026",
     "subtotal": "288.00",
     "tax": "31.68",
     "tip": null,

@@ -130,6 +130,71 @@ describe("amounts", () => {
 			expect(g.total).toBeNull();
 		}
 	});
+
+	test("a whole-number total beside its label", () => {
+		const g = groundReceipt(
+			{ ...base, currency: "JPY", total: "4480" },
+			ocrOf([
+				["2 x 1200", [0.2, 0.3, 0.5, 0.32]],
+				["合計", [0.2, 0.5, 0.3, 0.52]],
+				["Total", [0.3, 0.5, 0.4, 0.52]],
+				["¥4,480", [0.6, 0.5, 0.8, 0.52]],
+			]),
+		);
+		expect(g.total?.matched_text).toBe("¥4,480");
+	});
+
+	test("a whole number with no total label on its row stays ungrounded", () => {
+		const g = groundReceipt(
+			{ ...base, currency: "JPY", total: "4480" },
+			ocrOf([
+				["Room 4480", top(0.3)],
+				["Total", top(0.5)],
+			]),
+		);
+		expect(g.total).toBeNull();
+	});
+
+	test("a total with cents does not ground to a whole number", () => {
+		const g = groundReceipt(
+			{ ...base, total: "12.00" },
+			ocrOf([["Total items 12", top(0.5)]]),
+		);
+		expect(g.total).toBeNull();
+	});
+});
+
+describe("other scripts and punctuation", () => {
+	test.each([
+		"Jul 22，2026 18:04",
+		"Jul 22,2026",
+		"Jul 22, 2026",
+	])("a month name with the year after a comma: %s", (text) => {
+		const g = groundReceipt(
+			{ ...base, purchased_on: "2026-07-22" },
+			ocrOf([[text, top(0.1)]]),
+		);
+		expect(g.purchased_on?.matched_text).toBe(text);
+	});
+
+	test("a merchant name in Japanese", () => {
+		const g = groundReceipt(
+			{ ...base, merchant: "スーパーホテル 新横浜" },
+			ocrOf([
+				["領収書", top(0.05)],
+				["スーパーホテル 新横浜", top(0.1)],
+			]),
+		);
+		expect(g.merchant?.matched_text).toBe("スーパーホテル 新横浜");
+	});
+
+	test("a merchant name in Cyrillic", () => {
+		const g = groundReceipt(
+			{ ...base, merchant: "Кофе Хауз" },
+			ocrOf([["КОФЕ ХАУЗ", top(0.1)]]),
+		);
+		expect(g.merchant?.matched_text).toBe("КОФЕ ХАУЗ");
+	});
 });
 
 describe("photographed at a slight angle", () => {

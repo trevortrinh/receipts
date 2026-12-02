@@ -9,8 +9,9 @@ const names = [
 	...new Bun.Glob("*.ocr.json").scanSync(fixtures.pathname),
 ].map((file) => file.replace(".ocr.json", ""));
 
-// The snapshot was taken before whole-number amounts, Unicode merchant
-// tokens and looser date separators, so it pins ordinary receipts in place.
+// The snapshot was taken before whole-number amounts, Unicode merchant tokens
+// and looser date separators. Its one change since is harbor_inn's date,
+// printed "Jul 22，2026" with a full-width comma.
 describe("the expected values of the synthetic eval cases", () => {
 	test.each(names.sort())("%s grounds as before", async (name) => {
 		const ocr = OcrResult.parse(
