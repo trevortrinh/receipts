@@ -62,7 +62,11 @@ export default defineRailway(() => {
 	// run migrations on startup, so one process avoids a race between two.
 	const receipts = service("receipts", {
 		source: repo(),
-		build: { ...build, builder: "DOCKERFILE", dockerfilePath: "apps/api/Dockerfile" },
+		build: {
+			...build,
+			builder: "DOCKERFILE",
+			dockerfilePath: "apps/api/Dockerfile",
+		},
 		healthcheck: "/api/health",
 		// A generated public domain.
 		networking: { serviceDomains: { "<hasDomain>": { port: 3000 } } },
