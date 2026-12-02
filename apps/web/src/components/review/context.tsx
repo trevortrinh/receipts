@@ -35,7 +35,7 @@ export function useReview(): Review {
 
 /** Field controls on the review page: 40px, 44px and 16px text on touch so iOS does not zoom. */
 export const CONTROL =
-	"h-10 bg-card text-base md:text-base pointer-coarse:h-11 pointer-coarse:text-[16px]";
+	"h-10 bg-card text-base md:text-base pointer-coarse:h-tap pointer-coarse:text-[16px]";
 
 export const LABEL = "text-[13px] font-medium text-muted-foreground";
 
@@ -44,7 +44,7 @@ export const LABEL = "text-[13px] font-medium text-muted-foreground";
  * with a border on focus. Keeps 16px text on touch so iOS does not zoom.
  */
 export const LEDGER_INPUT =
-	"h-9 border-transparent bg-transparent px-2 text-right text-[15px] tabular-nums md:text-[15px] placeholder:text-faint hover:not-read-only:not-focus:border-transparent hover:not-read-only:not-focus:bg-muted focus:bg-card pointer-coarse:h-11 pointer-coarse:text-[16px]";
+	"h-9 border-transparent bg-transparent px-2 text-right text-[15px] tabular-nums md:text-[15px] placeholder:text-faint hover:not-read-only:not-focus:border-transparent hover:not-read-only:not-focus:bg-muted focus:bg-card pointer-coarse:h-tap pointer-coarse:text-[16px]";
 
 /** A titled section that opens and closes, as on the mockup's Items and Details. */
 export function Section({
@@ -67,7 +67,7 @@ export function Section({
 				type="button"
 				aria-expanded={open}
 				onClick={() => onOpenChange(!open)}
-				className="group flex min-h-8 w-full items-center justify-between gap-3 rounded-md text-left pointer-coarse:min-h-11"
+				className="group flex min-h-8 w-full items-center justify-between gap-3 rounded-md text-left pointer-coarse:min-h-tap"
 			>
 				<span className="flex flex-wrap items-baseline gap-x-2.5">
 					<span className="text-[15px] font-semibold">{title}</span>
@@ -147,5 +147,5 @@ export function Notice({
 	);
 }
 
-/** Smaller button for notices and sections, 34px as on the mockup, 44px on touch. */
-export const SMALL_BUTTON = "h-[34px] px-3.5 pointer-coarse:h-11";
+/** Smaller button for notices and sections, 34px as on the mockup. Button makes it 44px on touch. */
+export const SMALL_BUTTON = "h-[34px] px-3.5";

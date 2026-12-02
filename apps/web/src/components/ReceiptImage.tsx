@@ -166,30 +166,34 @@ export function ReceiptImage({
 							{tag && <BoxTag {...tag} />}
 						</div>
 					</div>
-					<div
-						role="toolbar"
-						aria-label="Zoom"
-						className="absolute top-2 right-2 z-10 flex gap-1.5"
-					>
-						<ZoomButton label="Zoom out" disabled={atMin} onClick={zoomOut}>
-							<Minus />
-						</ZoomButton>
-						<ZoomButton label="Fit to width" disabled={atMin} onClick={fit}>
-							<Maximize />
-						</ZoomButton>
-						<ZoomButton label="Zoom in" disabled={atMax} onClick={zoomIn}>
-							<Plus />
-						</ZoomButton>
-					</div>
 					{overlay}
 				</div>
 			</div>
-			{hasBoxes && (
-				<p className="text-[13px] text-faint">
-					Hover a field to see where it was read. Click a box to edit that
-					field.
-				</p>
-			)}
+			<div className="flex items-start justify-between gap-3">
+				{hasBoxes && (
+					<p className="text-[13px] text-faint">
+						<span className="pointer-coarse:hidden">
+							Hover a field to see where it was read. Click a box to edit that
+							field.
+						</span>
+						<span className="hidden pointer-coarse:inline">
+							Tap a field to see where it was read. Tap a box to edit that
+							field.
+						</span>
+					</p>
+				)}
+				<div role="toolbar" aria-label="Zoom" className="ml-auto flex gap-1.5">
+					<ZoomButton label="Zoom out" disabled={atMin} onClick={zoomOut}>
+						<Minus />
+					</ZoomButton>
+					<ZoomButton label="Fit to width" disabled={atMin} onClick={fit}>
+						<Maximize />
+					</ZoomButton>
+					<ZoomButton label="Zoom in" disabled={atMax} onClick={zoomIn}>
+						<Plus />
+					</ZoomButton>
+				</div>
+			</div>
 		</section>
 	);
 }
@@ -287,7 +291,7 @@ function ZoomButton({
 			aria-label={label}
 			disabled={disabled}
 			onClick={onClick}
-			className="inline-flex size-[34px] items-center justify-center rounded-md border bg-background/90 text-muted-foreground shadow-xs backdrop-blur-sm transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground active:not-disabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-11 [&_svg]:size-4"
+			className="inline-flex size-[34px] items-center justify-center rounded-md border bg-background/90 text-muted-foreground shadow-xs backdrop-blur-sm transition-[color,background-color,transform] duration-(--duration-fast) ease-out hover:bg-accent hover:text-foreground active:not-disabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-tap [&_svg]:size-4"
 		>
 			{children}
 		</button>

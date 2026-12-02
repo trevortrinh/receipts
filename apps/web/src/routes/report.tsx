@@ -68,6 +68,7 @@ export function ReportPage() {
 					<div className="flex flex-wrap items-center gap-3">
 						<h1 className="text-[15px] font-medium text-muted-foreground">
 							Write-offs in
+							<span className="sr-only"> {year}</span>
 						</h1>
 						<YearSelect
 							year={year}
@@ -132,7 +133,7 @@ export function ReportPage() {
 								action={
 									<Link
 										to="/"
-										className="text-sm font-medium text-highlight underline-offset-2 hover:underline"
+										className="text-sm font-medium text-highlight underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-tap pointer-coarse:items-center"
 									>
 										Go to receipts
 									</Link>
@@ -233,7 +234,7 @@ function Notice({
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-warn-soft px-[18px] py-3.5">
 			<span className="text-warn">{children}</span>
-			<span className="font-medium text-highlight [&_a]:underline-offset-2 [&_a:hover]:underline">
+			<span className="font-medium text-highlight [&_a]:underline-offset-2 [&_a:hover]:underline pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:min-h-tap pointer-coarse:[&_a]:items-center">
 				{action}
 			</span>
 		</div>

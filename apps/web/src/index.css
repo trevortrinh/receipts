@@ -153,6 +153,8 @@
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
 	--radius-xl: var(--radius);
+	/* The smallest touch target, in px: the 15px root makes rem steps like size-11 come out at 41px. */
+	--spacing-tap: 44px;
 }
 
 /* Type scale. A list page title is 34px, a detail page title 30px, a headline figure 56px. */

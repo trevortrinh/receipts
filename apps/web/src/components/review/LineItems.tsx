@@ -23,7 +23,10 @@ const DESCRIPTION = cn(
 	LEDGER_INPUT,
 	"-ml-2 w-auto max-w-[62%] min-w-[8ch] text-left field-sizing-content",
 );
-const QUANTITY = cn(LEDGER_INPUT, "w-11 pr-1.5 pl-3.5 text-muted-foreground");
+const QUANTITY = cn(
+	LEDGER_INPUT,
+	"w-11 pr-1.5 pl-3.5 text-muted-foreground pointer-coarse:w-tap",
+);
 const AMOUNT = cn(LEDGER_INPUT, "w-28");
 const SPACER = <span aria-hidden className="min-w-3 flex-1" />;
 
@@ -172,7 +175,7 @@ function ItemRow({
 					tabIndex={-1}
 				/>
 				{SPACER}
-				<span className="size-8 pointer-coarse:size-11" />
+				<span className="size-8 pointer-coarse:size-tap" />
 				<Input
 					className={QUANTITY}
 					value={item.quantity}
@@ -257,7 +260,7 @@ function ItemRow({
 					type="button"
 					variant="ghost"
 					size="icon"
-					className="order-1 size-8 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100"
+					className="order-1 size-8 text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:size-tap pointer-coarse:opacity-100"
 					aria-label={`Remove item ${i + 1}`}
 					onClick={onRemove}
 				>
