@@ -8,10 +8,11 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
+import { GitHubIcon, RailwayIcon } from "./components/BrandIcons";
 import { Logo } from "./components/Logo";
-import { ShortcutsDialog } from "./components/ShortcutsDialog";
+import { Kbd, ShortcutsDialog } from "./components/ShortcutsDialog";
 import { ThemeMenu } from "./components/ThemeMenu";
-import { APP_NAME, REPO_URL } from "./lib/brand";
+import { APP_NAME, DEPLOY_URL, REPO_URL } from "./lib/brand";
 import { documentQuery, queryClient } from "./lib/query";
 import { type QueueSearch, validateQueueSearch } from "./lib/queue";
 import { useShortcuts } from "./lib/shortcuts";
@@ -125,6 +126,9 @@ function Header() {
 	);
 }
 
+const FOOTER_LINK =
+	"rounded-sm transition-colors duration-(--duration-fast) hover:text-foreground";
+
 function Shell() {
 	const [shortcuts, setShortcuts] = useState(false);
 	useShortcuts({ "?": () => setShortcuts(true) });
@@ -144,21 +148,35 @@ function Shell() {
 						<span className="sr-only">{APP_NAME}</span>
 						&copy; {new Date().getFullYear()}
 					</span>
-					<span className="flex items-center gap-4">
+					<span className="flex items-center gap-3.5">
 						<button
 							type="button"
+							aria-label="Keyboard shortcuts"
+							title="Keyboard shortcuts"
 							onClick={() => setShortcuts(true)}
-							className="transition-colors duration-(--duration-fast) hover:text-foreground max-sm:hidden"
+							className="rounded-sm transition-colors duration-(--duration-fast) hover:*:text-foreground max-sm:hidden"
 						>
-							Shortcuts <kbd className="font-sans">?</kbd>
+							<Kbd>?</Kbd>
 						</button>
+						<a
+							href={DEPLOY_URL}
+							target="_blank"
+							rel="noreferrer"
+							aria-label="Deploy on Railway"
+							title="Deploy on Railway"
+							className={FOOTER_LINK}
+						>
+							<RailwayIcon className="size-4" />
+						</a>
 						<a
 							href={REPO_URL}
 							target="_blank"
 							rel="noreferrer"
-							className="transition-colors duration-(--duration-fast) hover:text-foreground"
+							aria-label="GitHub repository"
+							title="GitHub repository"
+							className={FOOTER_LINK}
 						>
-							GitHub
+							<GitHubIcon className="size-4" />
 						</a>
 					</span>
 				</div>

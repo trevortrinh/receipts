@@ -176,6 +176,15 @@ const MotionRow = m.create(TableRow);
 // Only a fresh upload slides in, not every row on each visit or filter change.
 const JUST_UPLOADED_MS = 5_000;
 
+/** What the list says when a filter matches nothing. */
+const EMPTY_FILTER: Record<DisplayStatus, string> = {
+	processing: "Nothing is being read right now.",
+	needs_review: "Nothing needs review.",
+	failed: "No failed reads.",
+	ready: "Nothing is waiting to be approved.",
+	approved: "No approved receipts yet.",
+};
+
 const FILTER_ORDER: DisplayStatus[] = [
 	"needs_review",
 	"ready",
@@ -238,6 +247,7 @@ function DocumentsTable({
 
 	return (
 		<Table className="table-fixed">
+			<caption className="sr-only">{QUEUE_ORDER_LABEL}</caption>
 			<TableHeader className="max-sm:hidden">
 				{table.getHeaderGroups().map((group) => (
 					<TableRow key={group.id} className="hover:bg-transparent">
@@ -634,25 +644,19 @@ export function DocumentsPage() {
 								search={queueSearch}
 							/>
 						) : (
-							<p className="border-t py-16 text-center text-muted-foreground">
-								Nothing in this view.
-							</p>
-						)}
-						<p className="flex flex-wrap gap-x-2 px-4 py-3.5 text-[14px] text-faint">
-							<span>
-								{rows.length} {rows.length === 1 ? "receipt" : "receipts"}.{" "}
-								{QUEUE_ORDER_LABEL}
-							</span>
-							{filter !== "all" && (
-								<button
-									type="button"
+							<div className="flex flex-col items-center gap-4 border-t py-16 text-center text-muted-foreground">
+								<p>
+									{filter === "all" ? "No receipts." : EMPTY_FILTER[filter]}
+								</p>
+								<Button
+									variant="outline"
+									className="h-9 pointer-coarse:h-11"
 									onClick={() => setFilter("all")}
-									className="text-highlight underline underline-offset-2 hover:decoration-2"
 								>
-									Show all
-								</button>
-							)}
-						</p>
+									Show all receipts
+								</Button>
+							</div>
+						)}
 					</section>
 					{selected && (
 						<m.div
