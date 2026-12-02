@@ -41,8 +41,6 @@ type FieldDef = {
 	key: GroundedFormKey;
 	label: string;
 	input: "text" | "date" | "money" | "last4";
-	/** Shown in the main grid; the rest live under Details. */
-	primary: boolean;
 };
 
 export const GROUNDED_DEFS: Record<GroundedField, FieldDef> = {
@@ -50,28 +48,24 @@ export const GROUNDED_DEFS: Record<GroundedField, FieldDef> = {
 		key: "merchant",
 		label: "Merchant",
 		input: "text",
-		primary: true,
 	},
 	purchased_on: {
 		key: "purchasedOn",
 		label: "Date",
 		input: "date",
-		primary: true,
 	},
 	subtotal: {
 		key: "subtotal",
 		label: "Subtotal",
 		input: "money",
-		primary: true,
 	},
-	tax: { key: "tax", label: "Tax", input: "money", primary: true },
-	tip: { key: "tip", label: "Tip", input: "money", primary: true },
-	total: { key: "total", label: "Total", input: "money", primary: true },
+	tax: { key: "tax", label: "Tax", input: "money" },
+	tip: { key: "tip", label: "Tip", input: "money" },
+	total: { key: "total", label: "Total", input: "money" },
 	payment_last4: {
 		key: "paymentLast4",
 		label: "Card last 4",
 		input: "last4",
-		primary: false,
 	},
 };
 

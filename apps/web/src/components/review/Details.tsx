@@ -141,7 +141,7 @@ export function Details({
 			onOpenChange={onOpenChange}
 		>
 			<div className="flex flex-col gap-5">
-				<div className="-mx-2.5 grid grid-cols-2 gap-x-3 gap-y-1">
+				<div className="-mx-2.5 flex flex-col">
 					<FieldCell
 						name="currency"
 						id="currency"
