@@ -101,7 +101,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 
 	const fail = (
 		c: Context,
-		status: 400 | 403 | 404 | 413 | 415,
+		status: 400 | 403 | 404 | 413 | 415 | 422,
 		error: string,
 	) => c.json({ error }, status);
 
@@ -321,6 +321,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 			.where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
 		const thumb = await loadThumb(storage, doc, width);
+		if (!thumb) return fail(c, 422, "the photo could not be read");
 		if (thumb.stored) {
 			// A delete whose cleanup ran before this write would leave the
 			// thumbnail behind, so a write that finds its document gone sends

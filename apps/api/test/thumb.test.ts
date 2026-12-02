@@ -81,6 +81,18 @@ describe("GET /documents/:id/thumb", () => {
 		expect((await thumb("not-a-uuid", "96")).status).toBe(404);
 	});
 
+	test("answers 422 for a photo that is not a readable image", async () => {
+		const res = await upload(
+			h,
+			new File([new Uint8Array(70).fill(7)], "broken.png", {
+				type: "image/png",
+			}),
+		);
+		const id = ((await res.json()) as UploadResponse).document.id;
+		expect((await thumb(id, "96")).status).toBe(422);
+		expect(storedKeysFor(id)).toEqual([]);
+	});
+
 	test("serves later requests from storage without the original", async () => {
 		const id = await sidewaysPhoto();
 		const first = new Uint8Array(await (await thumb(id, "96")).arrayBuffer());
