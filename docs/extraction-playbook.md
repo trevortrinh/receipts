@@ -146,6 +146,7 @@ Each entry is something that broke during this build, with its cause and fix.
 - **`COPY . .` in the API Dockerfile copied private photos into the image.** The ignore file lacked `samples`, which holds receipt photos with GPS data, and `evals/cases`. List every local-only folder in `apps/api/Dockerfile.dockerignore`, and check with `docker run --rm <image> ls /app`.
 - **MinIO publishes no free images since late 2025.** Use RustFS (`rustfs/rustfs`) for local S3.
 - **Phoenix rejects trace exports with 401.** Recent Phoenix images turn auth on, and the exporter fails silently. Set `PHOENIX_ENABLE_AUTH: "false"` for local development.
+- **Phoenix rejects OTLP JSON with 415.** `@opentelemetry/exporter-trace-otlp-http` sends JSON, and Phoenix accepts only protobuf, so every span was dropped for a day with nothing in the logs. Use `@opentelemetry/exporter-trace-otlp-proto`, set a `diag` logger at WARN so export errors print, and run `just trace-check` after any tracing change.
 - **Bun runs workspace scripts from the package folder,** so the root `.env` does not load. `set dotenv-load` in the justfile loads it for every recipe.
 - **Biome cannot parse Tailwind v4 CSS by default.** Set `css.parser.tailwindDirectives: true` in the root `biome.json`.
 - **Biome formats Markdown.** It rewrites indented code blocks inside lists. Run `just fmt` before you commit docs, and check the result.

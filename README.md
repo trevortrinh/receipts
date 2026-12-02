@@ -41,6 +41,7 @@ Run `just` to list every command. The common ones:
 | `just api`, `just web`          | Only the API and worker, or only the web dev server                  |
 | `just infra`, `just infra-down` | Start or stop the Docker services. Data volumes are kept.            |
 | `just logs ocr`                 | Follow the logs of one Docker service                                |
+| `just trace-check`              | Send a span and confirm Phoenix stored it                            |
 | `just upload path/to/photo.jpg` | Upload one photo to the running API                                  |
 | `just rerun-all`                | Queue a new run for every receipt that nobody has edited or approved |
 | `just test`                     | All test suites. Creates the `receipts_test` database first.         |
@@ -117,7 +118,7 @@ Three tables hold the data:
 - `extraction_runs` is every attempt to read a document, with the raw model output, the grounding, the failed checks, and the token counts. A run is unique on document, model, effort, and prompt version.
 - `receipts` is the current answer for each document, in typed columns. The Write-offs and Insights pages sum approved receipts only.
 
-Traces for every request, job, and Claude call go to Phoenix at <http://localhost:6006>.
+Traces for every request, job, and Claude call go to Phoenix at <http://localhost:6006>. Run `just trace-check` to confirm spans arrive.
 
 ### What happens to an upload
 
