@@ -60,7 +60,7 @@ export function Section({
 				type="button"
 				aria-expanded={open}
 				onClick={() => onOpenChange(!open)}
-				className="group flex min-h-8 w-full items-center justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-11"
+				className="group flex min-h-8 w-full items-center justify-between gap-3 rounded-md text-left pointer-coarse:min-h-11"
 			>
 				<span className="flex flex-wrap items-baseline gap-x-2.5">
 					<span className="text-[15px] font-semibold">{title}</span>

@@ -159,7 +159,7 @@ export function ReceiptPreview({
 			<Link
 				{...reviewLink}
 				aria-label={`Open ${title} for review`}
-				className="group relative flex justify-center overflow-hidden rounded-lg bg-muted p-5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+				className="group relative flex justify-center overflow-hidden rounded-lg bg-muted p-5 "
 			>
 				<span className="flex aspect-[3/4] max-h-[min(40vh,420px)] w-full items-center justify-center transition-transform duration-(--duration-base) ease-out group-hover:scale-[1.02] group-active:scale-[0.99]">
 					<PreviewPhoto key={doc.id} id={doc.id} />

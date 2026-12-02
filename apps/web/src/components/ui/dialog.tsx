@@ -24,7 +24,7 @@ function DialogContent({
 				{children}
 				<DialogPrimitive.Close
 					aria-label="Close"
-					className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition-[color,transform] duration-(--duration-fast) hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.97]"
+					className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition-[color,transform] duration-(--duration-fast) hover:text-foreground active:scale-[0.97]"
 				>
 					<XIcon className="size-4" strokeWidth={1.5} />
 				</DialogPrimitive.Close>
