@@ -164,7 +164,7 @@ export function ReceiptPreview({
 				<span className="flex aspect-[3/4] max-h-[min(40vh,420px)] w-full items-center justify-center">
 					<img
 						key={doc.id}
-						src={api.fileUrl(doc.id)}
+						src={api.thumbUrl(doc.id, 720)}
 						alt=""
 						decoding="async"
 						className="max-h-full max-w-full rounded-[2px] border bg-card object-contain shadow-xs"

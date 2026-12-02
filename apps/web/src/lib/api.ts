@@ -6,6 +6,7 @@ import type {
 	ReceiptPatch,
 	ReportDto,
 	RunDto,
+	ThumbWidth,
 	UploadResponse,
 } from "@receipts/schemas";
 
@@ -67,7 +68,8 @@ export const api = {
 			body: form,
 		});
 	},
-	fileUrl: (id: string) => `${PREFIX}/documents/${encodeURIComponent(id)}/file`,
+	thumbUrl: (id: string, width: ThumbWidth) =>
+		`${PREFIX}/documents/${encodeURIComponent(id)}/thumb?w=${width}`,
 	deleteDocument: (id: string) =>
 		request<void>(`/documents/${encodeURIComponent(id)}`, { method: "DELETE" }),
 	rerun: (id: string) =>

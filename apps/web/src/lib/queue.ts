@@ -65,13 +65,16 @@ export function neighbours(ids: readonly string[], id: string) {
 
 const NO_DOCS: DocumentSummaryDto[] = [];
 
-/** Every receipt plus the ordered, filtered queue. Polls while any is still being read. */
+/**
+ * Every receipt plus the ordered, filtered queue. Polls fast while any is
+ * still being read, and slowly otherwise so uploads from elsewhere show up.
+ */
 export function useReceiptQueue(filter: QueueFilter = "all") {
 	const query = useQuery({
 		queryKey: ["documents"],
 		queryFn: api.listDocuments,
 		refetchInterval: (q) =>
-			q.state.data?.some((d) => isActive(d.status)) ? 1500 : false,
+			q.state.data?.some((d) => isActive(d.status)) ? 1500 : 10_000,
 	});
 	const all = query.data ?? NO_DOCS;
 	const rows = useMemo(() => orderQueue(all, filter), [all, filter]);

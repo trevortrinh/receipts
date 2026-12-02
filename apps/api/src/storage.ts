@@ -9,9 +9,9 @@ import {
 import type { Config } from "./config";
 
 export type Storage = {
-	put(sha256: string, bytes: Uint8Array, mimeType: string): Promise<void>;
-	get(sha256: string): Promise<Uint8Array>;
-	delete(sha256: string): Promise<void>;
+	put(key: string, bytes: Uint8Array, mimeType: string): Promise<void>;
+	get(key: string): Promise<Uint8Array>;
+	delete(key: string): Promise<void>;
 };
 
 export async function createS3Storage(config: Config): Promise<Storage> {
@@ -39,25 +39,23 @@ export async function createS3Storage(config: Config): Promise<Storage> {
 	}
 
 	return {
-		async put(sha256, bytes, mimeType) {
+		async put(key, bytes, mimeType) {
 			await client.send(
 				new PutObjectCommand({
 					Bucket,
-					Key: sha256,
+					Key: key,
 					Body: bytes,
 					ContentType: mimeType,
 				}),
 			);
 		},
-		async get(sha256) {
-			const res = await client.send(
-				new GetObjectCommand({ Bucket, Key: sha256 }),
-			);
-			if (!res.Body) throw new Error(`empty object ${sha256}`);
+		async get(key) {
+			const res = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+			if (!res.Body) throw new Error(`empty object ${key}`);
 			return res.Body.transformToByteArray();
 		},
-		async delete(sha256) {
-			await client.send(new DeleteObjectCommand({ Bucket, Key: sha256 }));
+		async delete(key) {
+			await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
 		},
 	};
 }

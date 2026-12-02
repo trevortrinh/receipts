@@ -158,7 +158,8 @@ export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
  *   GET    /documents              -> DocumentSummaryDto[]
  *   GET    /documents/:id          -> DocumentDetailDto
  *   GET    /documents/:id/file     -> image bytes
- *   DELETE /documents/:id          -> 204, with its runs, receipt and stored image
+ *   GET    /documents/:id/thumb?w= -> WebP at a THUMB_WIDTHS width, made on first request and kept
+ *   DELETE /documents/:id          -> 204, with its runs, receipt, stored image and thumbnails
  *   POST   /documents/:id/rerun    -> RunDto (queued)
  *   PATCH  /documents/:id/receipt  body ReceiptPatch -> ReceiptDto (clearing the date or total of an approved receipt unapproves it)
  *   GET    /report?year=2026       -> ReportDto
@@ -166,3 +167,7 @@ export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
  *   GET    /health                 -> { ok: true }
  */
 export const API_PREFIX = "/api";
+
+/** 96 covers list rows at up to 3x; 720 covers the preview panel at 2x. */
+export const THUMB_WIDTHS = [96, 720] as const;
+export type ThumbWidth = (typeof THUMB_WIDTHS)[number];

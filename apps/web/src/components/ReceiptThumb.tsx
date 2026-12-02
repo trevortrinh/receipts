@@ -29,7 +29,7 @@ export function ReceiptThumb({
 			<i className="block h-0.5 w-1/2 rounded-[1px] bg-input" />
 			{!failed && (
 				<img
-					src={api.fileUrl(id)}
+					src={api.thumbUrl(id, 96)}
 					alt=""
 					loading="lazy"
 					decoding="async"
