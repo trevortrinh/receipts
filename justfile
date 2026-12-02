@@ -19,6 +19,10 @@ infra-down:
 logs service:
     docker compose logs -f {{service}}
 
+# Send a span and confirm Phoenix stored it
+trace-check:
+    bun scripts/trace-check.ts
+
 # Run the API, worker and web dev server together
 dev:
     bun run --filter '@receipts/api' --filter '@receipts/web' dev
