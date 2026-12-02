@@ -7,11 +7,12 @@ import {
 	type Receipt,
 	type RunStatus,
 	StoredAmount,
+	StoredDate,
 	SUPPORTED_MIME_TYPES,
 } from "@receipts/schemas";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
-import { z } from "zod";
+import { claudeImage } from "./claude-image";
 import { CLEANUP_QUEUE, type CleanupJob, runCleanupJob } from "./cleanup";
 import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
@@ -90,18 +91,19 @@ export async function requeueStrandedRuns(deps: Deps) {
 // A comma counts only as a thousands separator before a dot decimal, as in
 // "1,234.56". "12,50" may mean 12.50 or 1250, so it stays unread.
 const THOUSANDS = /^-?\d{1,3}(,\d{3})+\.\d{1,2}$/;
-const IsoDate = z.iso.date();
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 
 function amount(value: string | null): string | null {
 	if (value === null) return null;
 	const cleaned = value.replace(/[^\d.,-]/g, "");
-	const plain = THOUSANDS.test(cleaned) ? cleaned.replaceAll(",", "") : cleaned;
+	const plain = (
+		THOUSANDS.test(cleaned) ? cleaned.replaceAll(",", "") : cleaned
+	).replace(/^(-?)\./, (_, sign) => `${sign}0.`);
 	return StoredAmount.safeParse(plain).success ? plain : null;
 }
 
 function isoDate(value: string | null): string | null {
-	return value !== null && IsoDate.safeParse(value).success ? value : null;
+	return value !== null && StoredDate.safeParse(value).success ? value : null;
 }
 
 function currencyCode(value: string | null): string | null {
@@ -128,6 +130,28 @@ export function receiptValues(output: Receipt) {
 	};
 }
 
+// A read never changes an approved receipt (see setWhere below). On a receipt
+// a person has edited it keeps every value there is and fills only the empty
+// ones, and line items only when there are none. Rerunning a document clears
+// editedAt first, so that read replaces everything.
+function fillAroundEdits(
+	values: ReturnType<typeof receiptValues>,
+): Record<keyof typeof values, SQL> {
+	const entries = Object.keys(values).map((key) => {
+		const column = receipts[key as keyof typeof values];
+		const read = sql`excluded.${sql.identifier(column.name)}`;
+		const kept =
+			column === receipts.lineItems
+				? sql`nullif(${column}, '[]'::jsonb)`
+				: sql`${column}`;
+		return [
+			key,
+			sql`case when ${receipts.editedAt} is null then ${read} else coalesce(${kept}, ${read}) end`,
+		];
+	});
+	return Object.fromEntries(entries);
+}
+
 export function resultStatus(
 	output: Receipt,
 	grounding: Grounding,
@@ -138,6 +162,27 @@ export function resultStatus(
 		(field) => output[field] !== null && !grounding[field],
 	);
 	return ungrounded ? "needs_review" : "succeeded";
+}
+
+const EXTRACTION_FAILURES: Record<ExtractionError["reason"], string> = {
+	refusal: "Claude declined to read this photo.",
+	max_tokens: "Claude's answer ran too long to finish.",
+	no_output: "Claude's answer was incomplete. Try again.",
+	invalid_output: "Claude's answer was incomplete. Try again.",
+	rejected:
+		"Claude could not open this file as an image. Upload the photo again as a JPEG, PNG or WebP.",
+	credentials:
+		"The server's Anthropic API key is missing or was refused. Check ANTHROPIC_API_KEY.",
+};
+
+/**
+ * What the person sees on a failed run. The raw error, with its status and
+ * request id, goes to the server log and the run's trace instead.
+ */
+function failureMessage(err: unknown): string {
+	return err instanceof ExtractionError
+		? EXTRACTION_FAILURES[err.reason]
+		: "The reading service is busy or unreachable. Try again in a few minutes.";
 }
 
 function isSupportedMime(mime: string): mime is ImageMimeType {
@@ -215,6 +260,7 @@ export async function processExtract(
 			}
 		}
 
+		const photo = await claudeImage(image, mimeType);
 		const result = await withSpan(
 			"extract_receipt",
 			{
@@ -224,7 +270,7 @@ export async function processExtract(
 			},
 			async (span) => {
 				const r = await extractor.extract(
-					{ image, mimeType, ocr },
+					{ ...photo, ocr },
 					{
 						model: run.model,
 						effort: run.effort,
@@ -269,12 +315,13 @@ export async function processExtract(
 				.values({ documentId: run.documentId, ...values })
 				.onConflictDoUpdate({
 					target: receipts.documentId,
-					set: { ...values, updatedAt: new Date() },
-					setWhere: and(isNull(receipts.reviewedAt), isNull(receipts.editedAt)),
+					set: { ...fillAroundEdits(values), updatedAt: new Date() },
+					setWhere: isNull(receipts.reviewedAt),
 				});
 		});
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		console.error(`extract run ${run.id} attempt ${run.attempt} failed:`, err);
+		const message = failureMessage(err);
 		// A refusal, a cut-off or malformed answer, or a rejected request comes
 		// back the same on retry, so it ends the run without spending another call.
 		const deterministic = err instanceof ExtractionError;

@@ -1,0 +1,207 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`the expected values of the synthetic eval cases blue_door_cafe grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "BLUE DOORCAFE",
+    "payment_last4": "VISA************4242",
+    "purchased_on": "03/14/2026",
+    "subtotal": "21.75",
+    "tax": "1.85",
+    "tip": "3.00",
+    "total": "26.60",
+  },
+  "items": [
+    "2 x Latte 9.00",
+    "Croissant 4.00",
+    "Egg Sandwich 8.75",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases cloudbase_hosting grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "Cloudbase Hosting Inc.",
+    "payment_last4": "VISA************9005",
+    "purchased_on": "05/01/2026",
+    "subtotal": "30.00",
+    "tax": null,
+    "tip": null,
+    "total": "30.00",
+  },
+  "items": [
+    "Pro plan (monthly) 24.00",
+    "6.00 Extrabandwidth100GB",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases copper_kettle_bistro grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "COPPERKETTLEBISTRO",
+    "payment_last4": "VISA************3317",
+    "purchased_on": "09/18/2026",
+    "subtotal": "94.00",
+    "tax": "8.23",
+    "tip": "20%: (Tip $18.80 Total $121.03)",
+    "total": "20%: (Tip $18.80 Total $121.03)",
+  },
+  "items": [
+    "34.00 Steak Frites",
+    "Grilled Salmon 29.00",
+    "Caesar Salad 13.00",
+    "2 x Glass Pinot Noir 18.00",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases green_valley_market grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "GREENVALLEYMARKET",
+    "payment_last4": "VISA************5521",
+    "purchased_on": "08/23/2026",
+    "subtotal": "206.60",
+    "tax": null,
+    "tip": null,
+    "total": "206.60",
+  },
+  "items": [
+    null,
+    null,
+    "ROMA TOMATOES 3.42",
+    null,
+    "BABY SPINACH 4.49",
+    "LIMES 1.50",
+    "GARLIC HEAD 0.89",
+    "5.27 GALA APPLES",
+    "CHICKEN THIGH BONELESS 9.84",
+    null,
+    "13.20 ATLANTIC SALMON FILLET",
+    "TURKEY SLICED 6.75",
+    null,
+    null,
+    "4.50 CHEDDAR SHARP BLOCK",
+    "GREEKYOGURTPLAIN 5.29",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "8.99 BASMATI RICE",
+    null,
+    "4.25 SOURDOUGH LOAF",
+    null,
+    null,
+    "4.79 GRANOLABARS",
+    "CHOCOLATE 70% 3.29",
+    null,
+    null,
+    null,
+    "SPARKLING WATER 12PK 5.99",
+    null,
+    "COLA 12PK 7.49",
+    "SIX PACK 10.99",
+    "PAPER TOWELS 9.99",
+    null,
+    null,
+    "4.29 TOOTHPASTE",
+    "5.99 DEODORANT",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases harbor_inn grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "The Harbor Inn",
+    "payment_last4": null,
+    "purchased_on": "Jul 22，2026",
+    "subtotal": "288.00",
+    "tax": "31.68",
+    "tip": null,
+    "total": "319.68",
+  },
+  "items": [
+    "2 x Room 214 - 2 nights 258.00",
+    "2 x Parking 30.00",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases hartley_hardware grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "Hartley Hardware & Supply",
+    "payment_last4": "VISA************0087",
+    "purchased_on": "2026-02-09",
+    "subtotal": "127.22",
+    "tax": "12.98",
+    "tip": null,
+    "total": "140.20",
+  },
+  "items": [
+    "47.76 12 x 2x4 Stud 8ft",
+    "2 x Deck Screws 5lb 54.98",
+    "WorkGloves 14.99",
+    "9.49 Utility Knife",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases lantern_noodle_house grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "LANTERNNOODLEHOUSE",
+    "payment_last4": "VISA************6604",
+    "purchased_on": "10/02/2026",
+    "subtotal": "32.75",
+    "tax": "2.95",
+    "tip": "7.00",
+    "total": "42.70",
+  },
+  "items": [
+    "Spicy Beef Noodle 16.50",
+    "Pork Dumplings 9.75",
+    "2 x Jasmine Tea 6.50",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases pacific_fuel_stop grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "PACIFIC FUEL STOP",
+    "payment_last4": "VISA************1881",
+    "purchased_on": "11/03/2026 17:05",
+    "subtotal": "52.30",
+    "tax": null,
+    "tip": null,
+    "total": "52.30",
+  },
+  "items": [
+    "Regular Unleaded 14.2 gal 52.30",
+  ],
+}
+`;
+
+exports[`the expected values of the synthetic eval cases saltgrass_grill grounds as before 1`] = `
+{
+  "fields": {
+    "merchant": "SALTGRASSGRILL",
+    "payment_last4": "VISA************8240",
+    "purchased_on": "06/27/2026",
+    "subtotal": "39.50",
+    "tax": "3.16",
+    "tip": null,
+    "total": "42.66",
+  },
+  "items": [
+    "Fish Tacos 15.00",
+    "Bacon Burger 17.50",
+    "2 x Lemonade 7.00",
+  ],
+}
+`;
