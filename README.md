@@ -10,13 +10,9 @@ Upload receipt photos and get back reviewed, categorized expenses with the amoun
 
 </div>
 
-OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve. The Write-offs page totals what you approved.
-
-![The review page: the receipt as a ledger beside its photo, with the total lit on both](docs/media/review.png)
-
 ## Demo
 
-Upload a photo, watch it get read, review it against the photo, approve it, and see it counted. Every receipt in the video is synthetic.
+OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve. The Write-offs page totals what you approved.
 
 https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 
