@@ -52,7 +52,8 @@
 	--card-foreground: #edebe5;
 	--popover: #252420;
 	--popover-foreground: #edebe5;
-	--primary: #e7e4dc;
+	/* Filled buttons take the palette's highlight; near-white fills glare on charcoal. */
+	--primary: var(--highlight);
 	--primary-foreground: #191816;
 	--secondary: #2a2925;
 	--secondary-foreground: #edebe5;

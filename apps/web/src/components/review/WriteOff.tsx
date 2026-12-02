@@ -127,7 +127,7 @@ export function WriteOff() {
 													className={cn(
 														"h-9 min-w-[60px] rounded-md border px-3.5 text-sm transition-[color,background-color,border-color,transform] duration-(--duration-fast) ease-out hover:bg-accent/60 active:scale-[0.97] pointer-coarse:h-11",
 														on &&
-															"border-foreground bg-accent font-medium text-accent-foreground hover:bg-accent",
+															"border-highlight/45 bg-accent font-medium text-accent-foreground hover:bg-accent",
 														!on &&
 															f.state.value.trim() === "" &&
 															usual === p &&
