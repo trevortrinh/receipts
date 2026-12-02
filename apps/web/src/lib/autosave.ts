@@ -1,5 +1,6 @@
 import type { ReceiptDto, ReceiptPatch } from "@receipts/schemas";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ApiError, OFFLINE } from "./api";
 import { diffForm, type FormValues, mergeServer, toFormValues } from "./fields";
 
 export type SaveStatus =
@@ -69,7 +70,12 @@ export function createAutosave(initial: FormValues, options: () => Options) {
 			} catch (e) {
 				onStatus({
 					kind: "error",
-					message: e instanceof Error ? e.message : String(e),
+					message:
+						e instanceof ApiError && e.status === OFFLINE
+							? "The server could not be reached. It saves again when your connection comes back."
+							: e instanceof Error
+								? e.message
+								: String(e),
 				});
 				return false;
 			} finally {
@@ -83,7 +89,11 @@ export function createAutosave(initial: FormValues, options: () => Options) {
 	/** True while a save is queued or in flight, when a copy from the server may be older than the form. */
 	const pending = () => unsettled > 0;
 
-	return { save, pending, adopt };
+	/** True while the form holds an edit the server does not have yet. */
+	const unsaved = () =>
+		pending() || Object.keys(diffForm(synced, options().form())).length > 0;
+
+	return { save, pending, unsaved, adopt };
 }
 
 export function useAutosave(
@@ -96,5 +106,26 @@ export function useAutosave(
 	const [saver] = useState(() =>
 		createAutosave(initial, () => ({ ...latest.current, onStatus: setStatus })),
 	);
+
+	const failed = status.kind === "error";
+	useEffect(() => {
+		if (!failed) return;
+		const retry = () => saver.save();
+		window.addEventListener("online", retry);
+		return () => window.removeEventListener("online", retry);
+	}, [failed, saver]);
+
+	// Closing the tab or typing an address does not blur the field, so its
+	// edit would go unsaved without a word.
+	useEffect(() => {
+		const warn = (e: BeforeUnloadEvent) => {
+			if (!saver.unsaved()) return;
+			saver.save();
+			e.preventDefault();
+		};
+		window.addEventListener("beforeunload", warn);
+		return () => window.removeEventListener("beforeunload", warn);
+	}, [saver]);
+
 	return { ...saver, status };
 }

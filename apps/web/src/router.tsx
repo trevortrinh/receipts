@@ -86,7 +86,7 @@ function Header() {
 				<Link
 					to="/"
 					aria-label={`${APP_NAME} home`}
-					className="flex shrink-0 items-center gap-2 rounded-md text-[15px] font-semibold tracking-tight transition-[opacity,transform] duration-(--duration-fast) ease-out hover:opacity-75 active:scale-[0.97]"
+					className="flex shrink-0 items-center gap-2 rounded-md text-[15px] pointer-coarse:min-h-tap pointer-coarse:min-w-tap font-semibold tracking-tight transition-[opacity,transform] duration-(--duration-fast) ease-out hover:opacity-75 active:scale-[0.97]"
 				>
 					<Logo fold />
 				</Link>
@@ -104,7 +104,7 @@ function Header() {
 								activeOptions={{ exact: true }}
 								aria-current={active ? "page" : undefined}
 								data-active={active || undefined}
-								className="group/nav relative flex h-[30px] items-center rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-[color,background-color] duration-(--duration-fast) ease-out hover:bg-foreground/[0.04] hover:text-foreground data-active:text-foreground"
+								className="group/nav relative flex h-[30px] items-center pointer-coarse:h-tap rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-[color,background-color] duration-(--duration-fast) ease-out hover:bg-foreground/[0.04] hover:text-foreground data-active:text-foreground"
 							>
 								<span className="transition-transform duration-(--duration-fast) ease-out group-active/nav:scale-[0.97]">
 									{label}
@@ -115,7 +115,7 @@ function Header() {
 					<span
 						ref={bar}
 						aria-hidden
-						className="pointer-events-none absolute -bottom-[14px] left-0 h-0.5 w-px origin-left bg-foreground opacity-0 transition-transform duration-(--duration-base) ease-out motion-reduce:transition-none"
+						className="pointer-events-none absolute -bottom-[14px] left-0 pointer-coarse:-bottom-[7px] h-0.5 w-px origin-left bg-foreground opacity-0 transition-transform duration-(--duration-base) ease-out motion-reduce:transition-none"
 					/>
 				</nav>
 				<div className="ml-auto">
@@ -127,7 +127,7 @@ function Header() {
 }
 
 const FOOTER_LINK =
-	"rounded-sm transition-colors duration-(--duration-fast) hover:text-foreground";
+	"rounded-sm transition-colors duration-(--duration-fast) hover:text-foreground pointer-coarse:flex pointer-coarse:size-tap pointer-coarse:items-center pointer-coarse:justify-center";
 
 function Shell() {
 	const [shortcuts, setShortcuts] = useState(false);
@@ -187,8 +187,24 @@ function Shell() {
 	);
 }
 
+function NotFound() {
+	return (
+		<div className="flex flex-col gap-3">
+			<h1 className="type-page-title">Page not found</h1>
+			<p className="text-muted-foreground">There is no page at this address.</p>
+			<Link
+				to="/"
+				className="self-start text-sm font-medium text-highlight underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-tap pointer-coarse:items-center"
+			>
+				Go to receipts
+			</Link>
+		</div>
+	);
+}
+
 const rootRoute = createRootRoute({
 	component: Shell,
+	notFoundComponent: NotFound,
 	head: () => pageTitle(),
 });
 

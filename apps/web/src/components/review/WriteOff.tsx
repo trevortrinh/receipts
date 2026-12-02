@@ -1,5 +1,6 @@
 import type { Category } from "@receipts/schemas";
 import { useStore } from "@tanstack/react-form";
+import { useRef, useState } from "react";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,8 +44,12 @@ export function WriteOff() {
 			? null
 			: writeOffCents(tidy.amount(total), tidy.pct(pct));
 	const hasTotal = total.trim() !== "" && !errors.total;
+	// A share that does not parse is put back on blur, and its message stays until the next edit.
+	const [rejected, setRejected] = useState<string>();
+	const kept = useRef("");
 
 	function pick(next: number) {
+		setRejected(undefined);
 		form.setFieldValue("deductiblePct", String(next));
 		commit();
 	}
@@ -101,9 +106,7 @@ export function WriteOff() {
 				</div>
 				<form.Field name="deductiblePct">
 					{(f) => {
-						const error = f.state.meta.isBlurred
-							? errors.deductiblePct
-							: undefined;
+						const error = errors.deductiblePct ?? rejected;
 						return (
 							<div
 								className={cn(
@@ -125,7 +128,7 @@ export function WriteOff() {
 													aria-pressed={on}
 													onClick={() => pick(p)}
 													className={cn(
-														"h-9 min-w-[60px] rounded-md border px-3.5 text-sm transition-[color,background-color,border-color,transform] duration-(--duration-fast) ease-out hover:bg-accent/60 active:scale-[0.97] pointer-coarse:h-11",
+														"h-9 min-w-[60px] rounded-md border px-3.5 text-sm transition-[color,background-color,border-color,transform] duration-(--duration-fast) ease-out hover:bg-accent/60 active:scale-[0.97] pointer-coarse:h-tap",
 														on &&
 															"border-highlight/45 bg-accent font-medium text-accent-foreground hover:bg-accent",
 														!on &&
@@ -144,13 +147,24 @@ export function WriteOff() {
 											id="deductiblePct"
 											inputMode="numeric"
 											autoComplete="off"
-											aria-invalid={error ? true : undefined}
+											aria-invalid={errors.deductiblePct ? true : undefined}
 											aria-describedby="pct-note"
 											className={cn(CONTROL, "h-9 pr-7 text-right")}
 											value={f.state.value}
-											onChange={(e) => f.handleChange(e.target.value)}
+											onFocus={() => {
+												kept.current = f.state.value;
+											}}
+											onChange={(e) => {
+												setRejected(undefined);
+												f.handleChange(e.target.value);
+											}}
 											onBlur={() => {
 												f.handleBlur();
+												if (errors.deductiblePct) {
+													setRejected(errors.deductiblePct);
+													f.setValue(kept.current);
+													return;
+												}
 												const tidied = tidy.pct(f.state.value);
 												if (tidied !== f.state.value) f.setValue(tidied);
 												commit();

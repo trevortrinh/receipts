@@ -261,7 +261,7 @@ function Body({ data }: { data: InsightsDto }) {
 					action={
 						<Link
 							to="/"
-							className="text-sm font-medium text-highlight underline-offset-2 hover:underline"
+							className="text-sm font-medium text-highlight underline-offset-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-tap pointer-coarse:items-center"
 						>
 							Go to receipts
 						</Link>
@@ -298,6 +298,7 @@ export function InsightsPage() {
 			<div className="flex flex-wrap items-center gap-3">
 				<h1 className="text-[15px] font-medium text-muted-foreground">
 					Insights for
+					<span className="sr-only"> {year}</span>
 				</h1>
 				<YearSelect year={year} years={data?.years ?? []} onChange={setYear} />
 			</div>

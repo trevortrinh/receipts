@@ -165,7 +165,7 @@ const columns = helper.columns([
 // again; the panel shows it.
 const COLUMN_CLASS: Record<string, string> = {
 	merchant: "pl-4 pr-2",
-	date: "hidden w-[100px] px-2 sm:table-cell",
+	date: "hidden w-[116px] px-2 sm:table-cell",
 	category: "hidden w-[132px] px-2 md:table-cell lg:hidden xl:table-cell",
 	total: "hidden w-[104px] px-2 text-right sm:table-cell",
 	status: "hidden w-[140px] pr-4 pl-2 sm:table-cell",
@@ -338,7 +338,7 @@ function SkeletonRows({ wide }: { wide: boolean }) {
 				{SKELETON_CHIPS.map((w) => (
 					<div
 						key={w}
-						className={cn("h-[36px] rounded-md border pointer-coarse:h-11", w)}
+						className={cn("h-[36px] rounded-md border pointer-coarse:h-tap", w)}
 					/>
 				))}
 			</div>
@@ -567,7 +567,7 @@ export function DocumentsPage() {
 				<Button
 					onClick={() => input.current?.click()}
 					disabled={upload.isPending}
-					className="h-10 px-[18px] text-[15px] pointer-coarse:h-11"
+					className="h-10 px-[18px] text-[15px]"
 				>
 					<Upload strokeWidth={1.5} />
 					{upload.isPending ? "Uploading..." : "Upload receipts"}
@@ -586,7 +586,7 @@ export function DocumentsPage() {
 			</div>
 
 			{all.length > 0 && (
-				<fieldset className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
+				<fieldset className="-m-[4px] flex min-w-0 gap-2 overflow-x-auto p-[4px] [scrollbar-width:none] sm:flex-wrap">
 					<legend className="sr-only">Filter receipts</legend>
 					{filters.map(([value, label, count]) => (
 						<button
@@ -594,7 +594,7 @@ export function DocumentsPage() {
 							key={value}
 							aria-pressed={filter === value}
 							onClick={() => setFilter(value)}
-							className="group/chip inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-md border px-[14px] text-[14px] hover:bg-muted active:scale-[0.97] aria-pressed:border-highlight/45 aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:min-h-11"
+							className="group/chip inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-md border px-[14px] text-[14px] hover:bg-muted active:scale-[0.97] aria-pressed:border-highlight/45 aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:min-h-tap"
 						>
 							{label}
 							<span className="text-[13px] text-faint tabular-nums group-aria-pressed/chip:text-accent-foreground">
@@ -650,7 +650,7 @@ export function DocumentsPage() {
 								</p>
 								<Button
 									variant="outline"
-									className="h-9 pointer-coarse:h-11"
+									className="h-9"
 									onClick={() => setFilter("all")}
 								>
 									Show all receipts

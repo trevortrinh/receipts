@@ -1,4 +1,4 @@
-import type { CheckName, DocumentSummaryDto } from "@receipts/schemas";
+import type { DocumentSummaryDto } from "@receipts/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Ellipsis, TriangleAlert, X } from "lucide-react";
@@ -15,6 +15,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
+import { reviewIssues, toFormValues } from "@/lib/fields";
 import {
 	categoryLabel,
 	centsToString,
@@ -26,16 +27,6 @@ import {
 } from "@/lib/format";
 import { type QueueSearch, statusOf } from "@/lib/queue";
 import { toast } from "@/lib/toast";
-
-const CHECK_REASONS: Record<CheckName, string> = {
-	line_items_match_subtotal:
-		"The items don't add up to the subtotal. One line was probably misread.",
-	subtotal_tax_tip_match_total:
-		"Subtotal, tax and tip don't add up to the total.",
-	tip_shown_but_missing: "The receipt shows a tip, but none was read.",
-	total_present: "No total was read.",
-	date_present: "No date was read.",
-};
 
 export const amountOf = (d: DocumentSummaryDto) =>
 	d.receipt?.total ? formatAmount(d.receipt.total, d.receipt.currency) : "";
@@ -81,11 +72,13 @@ export function ReceiptPreview({
 	const pct = receipt?.deductiblePct ?? null;
 	const writeOff = writeOffCents(doc.receipt?.total ?? null, pct);
 	const currency = doc.receipt?.currency ?? "USD";
-	const failedChecks = detail.data?.latestRun?.failedChecks ?? [];
+	// Checked against the values as they stand, as the review page does, so a fix clears its check.
+	const issues = detail.data
+		? reviewIssues(toFormValues(receipt ?? null), detail.data.latestRun)
+		: [];
 	const reason =
 		status === "needs_review"
-			? (failedChecks.map((c) => CHECK_REASONS[c])[0] ??
-				(category === null ? "No category yet." : null))
+			? (issues[0]?.text ?? (category === null ? "No category yet." : null))
 			: status === "failed"
 				? "Reading this photo failed. Open it to try again."
 				: null;

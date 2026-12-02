@@ -250,8 +250,9 @@ function parsePct(raw: string): Parsed<number | null> {
 	const s = raw.trim().replace(/%$/, "").trim();
 	if (s === "") return ok(null);
 	const n = Number(s);
-	if (!Number.isFinite(n)) return bad("Enter a whole number from 0 to 100.");
-	return ok(Math.min(100, Math.max(0, Math.round(n))));
+	return /^\d+$/.test(s) && n <= 100
+		? ok(n)
+		: bad("Enter a whole number from 0 to 100.");
 }
 
 function parseQuantity(raw: string): Parsed<number | null> {
@@ -349,7 +350,7 @@ const tidied =
 		return r.ok ? (r.value === null ? "" : String(r.value)) : raw;
 	};
 
-/** How a committed value reads back once stored: two decimals, upper-case codes, clamped percents. Unparseable input stays as typed. */
+/** How a committed value reads back once stored: two decimals, upper-case codes, percents without the sign. Unparseable input stays as typed. */
 export const tidy = {
 	amount: tidied(parseAmount),
 	pct: tidied(parsePct),

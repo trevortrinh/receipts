@@ -183,3 +183,32 @@ test("deleting from the preview menu asks first, then the receipt is gone", asyn
 		"Could not load this receipt: This receipt no longer exists.",
 	);
 });
+
+test("the preview drops a check once the receipt is fixed", async ({
+	page,
+	receipts,
+	year,
+}) => {
+	test.skip(!isWide(page), "the preview panel shows only on wide screens");
+	const r = await receipts.add({
+		merchant: "Fixed Figures",
+		purchasedOn: `${year}-04-01`,
+		needsReview: true,
+	});
+	await page.goto(`/?selected=${r.id}`);
+	const preview = page.getByRole("complementary", { name: "Receipt details" });
+	await expect(preview).toContainText(
+		"Subtotal, tax and tip add up to $108.25, not the $120.00 total.",
+	);
+
+	await page.goto(`/documents/${r.id}`);
+	const total = page.getByLabel("Total", { exact: true });
+	await total.fill("108.25");
+	await total.press("Tab");
+	await expect(page.getByRole("status").getByText("Saved")).toBeVisible();
+
+	await page.goto(`/?selected=${r.id}`);
+	await expect(preview.getByRole("heading", { name: r.title })).toBeVisible();
+	await expect(preview).toContainText("$108.25");
+	await expect(preview).not.toContainText("add up");
+});
