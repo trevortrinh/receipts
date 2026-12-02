@@ -367,30 +367,36 @@ export const tidy = {
 const itemKey = (li: FormValues["lineItems"][number]) =>
 	JSON.stringify([li.description, li.quantity, li.amount, li.kind]);
 
-const sameValue = <K extends keyof FormValues>(
-	key: K,
-	a: FormValues[K],
-	b: FormValues[K],
-) =>
-	key === "lineItems"
-		? (a as FormValues["lineItems"]).map(itemKey).join() ===
-			(b as FormValues["lineItems"]).map(itemKey).join()
-		: a === b;
-
 /**
  * Takes the server's values for every field the person has not changed since
- * the last sync, and keeps their unsaved edits.
+ * the last sync, and keeps their unsaved edits. Fields are compared as the
+ * values they store, so "2.0" typed and "2" from the server are the same and
+ * the form keeps what was typed. A field that does not parse has no stored
+ * value and is compared as text.
  */
 export function mergeServer(
 	synced: FormValues,
 	draft: FormValues,
 	server: FormValues,
 ): { values: FormValues; changed: (keyof FormValues)[] } {
+	const stored = {
+		synced: parseForm(synced).fields,
+		draft: parseForm(draft).fields,
+		server: parseForm(server).fields,
+	};
+	const text = (v: FormValues, key: keyof FormValues) =>
+		key === "lineItems" ? v.lineItems.map(itemKey).join() : v[key];
+	const same = (key: keyof FormValues, other: "synced" | "server") => {
+		const [a, b] = [stored.draft, stored[other]];
+		const sides = { synced, server };
+		return key in a && key in b
+			? JSON.stringify(a[key]) === JSON.stringify(b[key])
+			: text(draft, key) === text(sides[other], key);
+	};
 	const values = { ...draft };
 	const changed: (keyof FormValues)[] = [];
 	for (const key of Object.keys(server) as (keyof FormValues)[]) {
-		if (!sameValue(key, draft[key], synced[key])) continue;
-		if (sameValue(key, draft[key], server[key])) continue;
+		if (!same(key, "synced") || same(key, "server")) continue;
 		(values as Record<string, unknown>)[key] = server[key];
 		changed.push(key);
 	}

@@ -13,6 +13,7 @@ function harness() {
 	const statuses: SaveStatus["kind"][] = [];
 	const gates: (() => void)[] = [];
 	let fail = false;
+	let changedListener: (keys: string[]) => void = () => {};
 	const saver = createAutosave({ ...form }, () => ({
 		form: () => form,
 		send: (patch) => {
@@ -26,6 +27,7 @@ function harness() {
 			);
 		},
 		onSaved: (_, merged) => {
+			changedListener(merged.changed);
 			for (const key of merged.changed)
 				Object.assign(form, { [key]: merged.values[key] });
 		},
@@ -46,6 +48,9 @@ function harness() {
 		statuses,
 		saver,
 		release,
+		onChanged: (listener: (keys: string[]) => void) => {
+			changedListener = listener;
+		},
 		failNext: () => {
 			fail = true;
 		},
@@ -150,4 +155,24 @@ test("an entry that cannot be saved yet survives a save of another field", async
 	expect(await saved).toBe(true);
 	expect(h.sent).toEqual([{ merchant: "Blue" }]);
 	expect(h.form.total).toBe("twelve");
+});
+
+test("a save keeps the rows the person typed when the server stores them in another form", async () => {
+	const h = harness();
+	h.form.lineItems = [
+		{
+			rowId: "typed-row",
+			description: "Latte",
+			quantity: "2.0",
+			amount: "9",
+			kind: null,
+		},
+	];
+	const changed: string[] = [];
+	h.onChanged((keys) => changed.push(...keys));
+	const saved = h.saver.save();
+	await h.release();
+	expect(await saved).toBe(true);
+	expect(h.form.lineItems.map((li) => li.rowId)).toEqual(["typed-row"]);
+	expect(changed).toEqual([]);
 });
