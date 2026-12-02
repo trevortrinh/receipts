@@ -71,7 +71,7 @@ The template sets these variables for you. `receipts` builds from `apps/api/Dock
 | Service    | Variable                                   | Value                                            |
 | ---------- | ------------------------------------------ | ------------------------------------------------ |
 | `receipts` | `RAILWAY_DOCKERFILE_PATH`                  | `apps/api/Dockerfile`                            |
-| `receipts` | `ROLE`, `PORT`                             | `all`, `3000`                                    |
+| `receipts` | `PORT`                                     | `3000`                                           |
 | `receipts` | `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}`                     |
 | `receipts` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | `${{photos.ENDPOINT}}`, `REGION`, `BUCKET`       |
 | `receipts` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `${{photos.ACCESS_KEY_ID}}`, `SECRET_ACCESS_KEY` |
@@ -156,7 +156,6 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `ANTHROPIC_API_KEY`                        | none                                                   | Claude API key                                                                  |
 | `EXTRACT_MODEL`                            | `claude-haiku-5-5`                                     | Model for extraction                                                            |
 | `EXTRACT_EFFORT`                           | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                        |
-| `PROMPT_VERSION`                           | `v3`                                                   | Prompt in `packages/extractor/src/prompts/`                                     |
 | `DATABASE_URL`                             | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                        |
 | `S3_ENDPOINT`                              | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                          |
 | `S3_BUCKET`                                | `receipts`                                             | Bucket for uploaded photos, created on startup                                  |

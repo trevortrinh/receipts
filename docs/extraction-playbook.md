@@ -77,7 +77,7 @@ Build and test on the cheapest model, then compare stronger ones on the eval set
 - About 6,300 input tokens per photo. The API scales large images down, so the input cost stays flat as photo resolution grows.
 - 1.5 to 3.5 seconds per extraction. OCR adds about 0.7 seconds per photo on Apple silicon with 4 onnxruntime threads.
 
-Model, effort, and prompt version are config values, and each is part of a run's identity.
+Model and effort are config values. The prompt version is a constant, `CURRENT_PROMPT_VERSION` in `packages/extractor/src/prompts/`, so a prompt change ships as code. Each of the three is part of a run's identity.
 
 ## Evals
 

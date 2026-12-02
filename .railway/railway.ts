@@ -50,7 +50,7 @@ export default defineRailway(() => {
 		build,
 		healthcheck: "/health",
 		replicas: { [REGION]: 1 },
-		env: { PORT: "8866", OCR_CONCURRENCY: "2", OCR_THREADS: "4" },
+		env: { PORT: "8866" },
 	});
 
 	// The API, the worker, and the built web app in one container. Both roles
@@ -63,7 +63,6 @@ export default defineRailway(() => {
 		env: {
 			ANTHROPIC_API_KEY: preserve(),
 			RAILWAY_DOCKERFILE_PATH: "apps/api/Dockerfile",
-			ROLE: "all",
 			PORT: "3000",
 			DATABASE_URL: db.env.DATABASE_URL,
 			S3_ENDPOINT: ref(photos, "ENDPOINT"),
