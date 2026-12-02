@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { join, normalize } from "node:path";
+import { existsSync } from "node:fs";
 import {
 	API_PREFIX,
 	Category,
@@ -33,6 +32,7 @@ import { buildReport } from "./report";
 import { queueRun } from "./runs";
 import { OI_SPAN_KIND, withSpan } from "./telemetry";
 import { loadThumb, parseThumbWidth } from "./thumbs";
+import { webHandler } from "./web";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
@@ -129,6 +129,11 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	const { db, storage, extractor } = deps;
 	const app = new Hono();
 	const api = new Hono();
+
+	app.use("*", async (c, next) => {
+		await next();
+		c.res.headers.set("x-content-type-options", "nosniff");
+	});
 
 	const fail = (
 		c: Context,
@@ -523,18 +528,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	app.route(API_PREFIX, api);
 
 	const { webDist } = opts;
-	if (webDist && existsSync(webDist)) {
-		app.get("*", async (c) => {
-			const rel = normalize(c.req.path).replace(/^(\.\.[/\\])+/, "");
-			const candidate = join(webDist, rel);
-			const inDist = candidate.startsWith(webDist);
-			const target =
-				inDist && existsSync(candidate) && statSync(candidate).isFile()
-					? candidate
-					: join(webDist, "index.html");
-			return new Response(Bun.file(target));
-		});
-	}
+	if (webDist && existsSync(webDist)) app.get("*", webHandler(webDist));
 
 	return app;
 }
