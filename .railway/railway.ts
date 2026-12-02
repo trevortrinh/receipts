@@ -19,8 +19,10 @@ import {
  * template people deploy from the button is a snapshot of a project built
  * from this file alone, made with `railway templates create`.
  *
- * That snapshot drops every variable written as plain text, so the file has
- * none: each value is a reference, a build setting, or a default in the image.
+ * That snapshot drops the value of every variable written as plain text, and
+ * each one has to be typed again in Railway's template editor. So the file
+ * keeps only two, the ports. Everything else is a reference, a build setting,
+ * or a default in the image.
  */
 /** Railway's reference syntax, for a value that embeds a reference in a longer string. */
 const railwayVar = (name: string) => `\${{${name}}}`;
@@ -33,7 +35,7 @@ export default defineRailway(() => {
 			checkSuites: false,
 			...(rootDirectory && { rootDirectory }),
 		});
-	const build = { buildEnvironment: "V3", builder: "DOCKERFILE" } as const;
+	const build = { buildEnvironment: "V3", builder: "RAILPACK" } as const;
 
 	const db = postgres("Postgres", { region: REGION });
 	db.deploy = { multiRegionConfig: { [REGION]: { numReplicas: 1 } } };
@@ -52,27 +54,28 @@ export default defineRailway(() => {
 		build,
 		healthcheck: "/health",
 		replicas: { [REGION]: 1 },
-		env: {},
+		// Railway health-checks the port named here.
+		env: { PORT: "8866" },
 	});
 
 	// The API, the worker, and the built web app in one container. Both roles
 	// run migrations on startup, so one process avoids a race between two.
 	const receipts = service("receipts", {
 		source: repo(),
-		build: { ...build, dockerfilePath: "apps/api/Dockerfile" },
+		build: { ...build, builder: "DOCKERFILE", dockerfilePath: "apps/api/Dockerfile" },
 		healthcheck: "/api/health",
-		// A generated public domain. Railway picks the port the service listens on.
-		networking: { serviceDomains: { "<hasDomain>": {} } },
+		// A generated public domain.
+		networking: { serviceDomains: { "<hasDomain>": { port: 3000 } } },
 		replicas: { [REGION]: 1 },
 		env: {
 			ANTHROPIC_API_KEY: preserve(),
+			PORT: "3000",
 			DATABASE_URL: db.env.DATABASE_URL,
 			S3_ENDPOINT: ref(photos, "ENDPOINT"),
 			S3_REGION: ref(photos, "REGION"),
 			S3_BUCKET: ref(photos, "BUCKET"),
 			S3_ACCESS_KEY_ID: ref(photos, "ACCESS_KEY_ID"),
 			S3_SECRET_ACCESS_KEY: ref(photos, "SECRET_ACCESS_KEY"),
-			// The OCR image always listens on 8866.
 			OCR_URL: `http://${railwayVar("ocr.RAILWAY_PRIVATE_DOMAIN")}:8866`,
 			WEB_ORIGIN: `https://${railwayVar("RAILWAY_PUBLIC_DOMAIN")}`,
 		},

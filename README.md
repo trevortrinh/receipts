@@ -70,12 +70,10 @@ The template sets these variables for you. `receipts` builds from `apps/api/Dock
 
 | Service    | Variable                                   | Value                                            |
 | ---------- | ------------------------------------------ | ------------------------------------------------ |
-| `receipts` | `RAILWAY_DOCKERFILE_PATH`                  | `apps/api/Dockerfile`                            |
 | `receipts` | `PORT`                                     | `3000`                                           |
 | `receipts` | `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}`                     |
 | `receipts` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | `${{photos.ENDPOINT}}`, `REGION`, `BUCKET`       |
 | `receipts` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `${{photos.ACCESS_KEY_ID}}`, `SECRET_ACCESS_KEY` |
-| `receipts` | `S3_FORCE_PATH_STYLE`                      | `false`                                          |
 | `receipts` | `OCR_URL`                                  | `http://${{ocr.RAILWAY_PRIVATE_DOMAIN}}:8866`    |
 | `receipts` | `WEB_ORIGIN`                               | `https://${{RAILWAY_PUBLIC_DOMAIN}}`             |
 | `ocr`      | `PORT`                                     | `8866`                                           |
@@ -84,16 +82,17 @@ The template has no Phoenix service, and the production image exports no traces 
 
 ### The Railway project as code
 
-`.railway/railway.ts` describes the Railway project that the template was generated from: both services, Postgres, the bucket, and every variable. `ANTHROPIC_API_KEY` is the one value kept out of the file. It stays on Railway.
+`.railway/railway.ts` describes the whole Railway project: both services, Postgres, the bucket, the public domain, and every variable. The template behind the Deploy button is a snapshot of a project built from this file and nothing else. `ANTHROPIC_API_KEY` is the one value kept out of the file. It stays on Railway.
 
-Railway does not read the file when it deploys, and the Deploy button does not use it. It takes effect only when you run the Railway CLI against a project you have linked with `railway link`:
+Railway does not read the file when it deploys, and the Deploy button does not use it. It takes effect only when you run the Railway CLI. To build the project from nothing and make a template from it:
 
 ```bash
-railway config plan   # show how the file differs from the live project
-railway config apply  # push the difference, after you confirm
+railway init              # create an empty project and link this folder to it
+railway config apply      # create everything the file describes
+railway templates create  # snapshot the project as a template
 ```
 
-The template is a snapshot of that project. After a change to the file, apply it, then update the template in Railway's template editor.
+On a project that already exists, `railway config plan` shows how the file differs from it, and `railway config apply` pushes the difference.
 
 ## Run it locally
 
@@ -151,28 +150,28 @@ Run `just` to list every command. The common ones:
 
 Every setting except the API key has a default that matches `docker-compose.yml`. Set a variable in `.env` only to change it. The API and worker defaults are in `apps/api/src/config.ts`.
 
-| Variable                                   | Default                                                | Purpose                                                                         |
-| ------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY`                        | none                                                   | Claude API key                                                                  |
-| `EXTRACT_MODEL`                            | `claude-haiku-5-5`                                     | Model for extraction                                                            |
-| `EXTRACT_EFFORT`                           | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                        |
-| `DATABASE_URL`                             | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                        |
-| `S3_ENDPOINT`                              | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                          |
-| `S3_BUCKET`                                | `receipts`                                             | Bucket for uploaded photos, created on startup                                  |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `receipts`, `receipts-secret`                          | Storage credentials                                                             |
-| `S3_REGION`                                | `us-east-1`                                            | Storage region                                                                  |
-| `S3_FORCE_PATH_STYLE`                      | `true`                                                 | Put the bucket in the URL path. Set `false` for stores that want it in the host |
-| `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                     |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces. Empty exports none, as in the production image             |
-| `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                        |
-| `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                          |
-| `PORT`                                     | `3000`                                                 | API port                                                                        |
-| `WEB_ORIGIN`                               | `http://localhost:5173`                                | The one other origin allowed to send writes to the API                          |
-| `WORKER_CONCURRENCY`                       | `4`                                                    | Jobs one worker process runs at once                                            |
-| `FAKE_EXTRACTOR`                           | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests     |
-| `OCR_CONCURRENCY`                          | `2`                                                    | OCR service: photos read at once, about 500 MB each                             |
-| `OCR_THREADS`                              | `4`                                                    | OCR service: onnxruntime threads per photo                                      |
-| `OCR_REPLICAS`                             | `1`                                                    | Docker Compose only: OCR containers behind `ocr-lb`                             |
+| Variable                                   | Default                                                | Purpose                                                                     |
+| ------------------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                        | none                                                   | Claude API key                                                              |
+| `EXTRACT_MODEL`                            | `claude-haiku-5-5`                                     | Model for extraction                                                        |
+| `EXTRACT_EFFORT`                           | `low`                                                  | Effort level: `low`, `medium`, `high`, `xhigh`, or `max`                    |
+| `DATABASE_URL`                             | `postgres://receipts:receipts@localhost:5432/receipts` | Postgres                                                                    |
+| `S3_ENDPOINT`                              | `http://localhost:9000`                                | S3-compatible storage (RustFS locally)                                      |
+| `S3_BUCKET`                                | `receipts`                                             | Bucket for uploaded photos, created on startup                              |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `receipts`, `receipts-secret`                          | Storage credentials                                                         |
+| `S3_REGION`                                | `us-east-1`                                            | Storage region                                                              |
+| `S3_FORCE_PATH_STYLE`                      | `true`                                                 | Put the bucket in the URL path. The production image defaults to `false`    |
+| `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces. Empty exports none, as in the production image         |
+| `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
+| `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                      |
+| `PORT`                                     | `3000`                                                 | API port                                                                    |
+| `WEB_ORIGIN`                               | `http://localhost:5173`                                | The one other origin allowed to send writes to the API                      |
+| `WORKER_CONCURRENCY`                       | `4`                                                    | Jobs one worker process runs at once                                        |
+| `FAKE_EXTRACTOR`                           | `false`                                                | Replace the Claude call with a fixed answer. OCR still runs. For load tests |
+| `OCR_CONCURRENCY`                          | `2`                                                    | OCR service: photos read at once, about 500 MB each                         |
+| `OCR_THREADS`                              | `4`                                                    | OCR service: onnxruntime threads per photo                                  |
+| `OCR_REPLICAS`                             | `1`                                                    | Docker Compose only: OCR containers behind `ocr-lb`                         |
 
 To try a stronger model, set `EXTRACT_MODEL=claude-opus-5-5` and `EXTRACT_EFFORT=medium`, then rerun a receipt from its review page. Each combination of model, effort, and prompt is stored as its own run, so you can compare them.
 
