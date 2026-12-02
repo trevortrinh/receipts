@@ -2,8 +2,9 @@
 const AMOUNT_RE = /-?\$?\s*\d[\d,]*[.\u00B7]\d{1,2}(?!\d)/g;
 // A whole number that is not part of a decimal one, with commas only as
 // thousands separators: "¥4,480" but not the "12" of "12,50" or "12.50".
+// A rate ("8%"), a time ("12:30") and a date ("2026-03-01") are not amounts.
 const WHOLE_AMOUNT_RE =
-	/(?<![\d.,\u00B7])(?:\d{1,3}(?:,\d{3})+|\d+)(?![\d,]|[.\u00B7]\d)/g;
+	/(?<![\d.,\u00B7]|\d[-/:])(?:\d{1,3}(?:,\d{3})+|\d+)(?![\d,]|[.\u00B7]\d|\s?%|[-/:]\d)/g;
 
 export function parseCents(value: string): number | null {
 	const cleaned = value.replace(/[$,\s]/g, "");

@@ -155,6 +155,23 @@ describe("amounts", () => {
 		expect(g.total).toBeNull();
 	});
 
+	test.each([
+		["tax", "8", "Tax 8%"],
+		["tax", "8", "Tax 8 %"],
+		["total", "12", "Total 12:30"],
+		["total", "3", "Total 2026-03-01"],
+		["total", "10", "Total 10/15/2026"],
+	] as const)(
+		"a whole-number %s of %s does not ground on a rate, time or date: %s",
+		(field, value, text) => {
+			const g = groundReceipt(
+				{ ...base, currency: "JPY", [field]: value },
+				ocrOf([[text, top(0.5)]]),
+			);
+			expect(g[field]).toBeNull();
+		},
+	);
+
 	test("a total with cents does not ground to a whole number", () => {
 		const g = groundReceipt(
 			{ ...base, total: "12.00" },
