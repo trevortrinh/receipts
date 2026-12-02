@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { SQL } from "bun";
 import { sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
@@ -135,10 +137,35 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 
 export type Harness = Awaited<ReturnType<typeof createTestHarness>>;
 
+function pngChunk(type: string, data: Uint8Array) {
+	const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+	const length = Buffer.alloc(4);
+	length.writeUInt32BE(data.byteLength);
+	const crc = Buffer.alloc(4);
+	crc.writeUInt32BE(crc32(body));
+	return Buffer.concat([length, body, crc]);
+}
+
+/** A real 16x1 PNG whose pixels come from `seed`, so each seed is a different photo. */
+export function pngBytes(seed: string) {
+	const hash = createHash("sha256").update(seed).digest();
+	const header = Buffer.alloc(13);
+	header.writeUInt32BE(16, 0);
+	header.writeUInt32BE(1, 4);
+	header.set([8, 2, 0, 0, 0], 8);
+	const row = Buffer.concat([Buffer.from([0]), hash, hash.subarray(0, 16)]);
+	return new Uint8Array(
+		Buffer.concat([
+			Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+			pngChunk("IHDR", header),
+			pngChunk("IDAT", deflateSync(row)),
+			pngChunk("IEND", new Uint8Array()),
+		]),
+	);
+}
+
 export function pngBlob(seed: string) {
-	return new File([new TextEncoder().encode(`fake-png-${seed}`)], "r.png", {
-		type: "image/png",
-	});
+	return new File([pngBytes(seed)], "r.png", { type: "image/png" });
 }
 
 export async function upload(h: Harness, file: File) {

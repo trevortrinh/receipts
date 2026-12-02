@@ -82,13 +82,15 @@ describe("GET /documents/:id/thumb", () => {
 	});
 
 	test("answers 422 for a photo that is not a readable image", async () => {
-		const res = await upload(
-			h,
-			new File([new Uint8Array(70).fill(7)], "broken.png", {
-				type: "image/png",
-			}),
+		const id = await sidewaysPhoto();
+		const [doc] = await h.db
+			.select({ storageKey: documents.storageKey })
+			.from(documents)
+			.where(eq(documents.id, id));
+		h.blobs.set(
+			(doc as { storageKey: string }).storageKey,
+			new Uint8Array(70).fill(7),
 		);
-		const id = ((await res.json()) as UploadResponse).document.id;
 		expect((await thumb(id, "96")).status).toBe(422);
 		expect(storedKeysFor(id)).toEqual([]);
 	});
