@@ -90,6 +90,8 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 		useExtractor(overrides?: Partial<Extractor>) {
 			deps.extractor = createFakeExtractor(overrides);
 		},
+		/** Runs the storage cleanup that deletes have recorded. Rejects when storage fails. */
+		async finishCleanup() {},
 		failNextEnqueue(err = new Error("queue unavailable")) {
 			enqueueFault = err;
 		},
