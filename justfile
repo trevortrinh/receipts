@@ -39,6 +39,11 @@ web:
 test: test-db
     bun test
 
+# Run the browser tests headless against their own API, database and bucket (needs `just infra`), e.g. `just e2e --headed` or `just e2e -g autosave`
+[positional-arguments]
+e2e *args:
+    cd e2e && ./node_modules/.bin/playwright test "$@"
+
 # Lint, format check and typecheck
 check:
     ./node_modules/.bin/biome check .

@@ -6,7 +6,8 @@
 		"apps/api",
 		"apps/web",
 		"packages/*",
-		"evals"
+		"evals",
+		"e2e"
 	],
 	"scripts": {
 		"infra": "docker compose up -d",

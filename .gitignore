@@ -11,3 +11,5 @@ __pycache__/
 .claude/worktrees/
 samples/
 .bench/
+e2e/test-results/
+e2e/playwright-report/
