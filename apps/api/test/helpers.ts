@@ -2,6 +2,13 @@ import { SQL } from "bun";
 import { sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { type AppOptions, createApp } from "../src/app";
+import {
+	CLEANUP_QUEUE,
+	type CleanupJob,
+	createCleanupQueue,
+	processCleanup,
+	sendCleanupJob,
+} from "../src/cleanup";
 import { loadConfig } from "../src/config";
 import { createDb, runMigrations } from "../src/db/client";
 import type { Deps, Extractor } from "../src/deps";
@@ -56,6 +63,8 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 	await boss.start();
 	await createExtractQueue(boss);
 	await boss.deleteAllJobs(EXTRACT_QUEUE);
+	await createCleanupQueue(boss);
+	await boss.deleteAllJobs(CLEANUP_QUEUE);
 
 	let enqueueFault: Error | undefined;
 	const deps: Deps = {
@@ -69,6 +78,7 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 			if (fault) throw fault;
 			await sendExtractJob(boss, tx, runId);
 		},
+		enqueueCleanup: (tx, job) => sendCleanupJob(boss, tx, job),
 	};
 	const app = createApp(deps, {} satisfies AppOptions);
 
@@ -90,8 +100,28 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 		useExtractor(overrides?: Partial<Extractor>) {
 			deps.extractor = createFakeExtractor(overrides);
 		},
-		/** Runs the storage cleanup that deletes have recorded. Rejects when storage fails. */
-		async finishCleanup() {},
+		/**
+		 * Runs every waiting cleanup job once, as a worker would, without
+		 * waiting out a retry delay. Rejects when storage fails, and the
+		 * failed job stays for the next call.
+		 */
+		async finishCleanup() {
+			const jobs = await boss.fetch<CleanupJob>(CLEANUP_QUEUE, {
+				batchSize: 100,
+				ignoreStartAfter: true,
+			});
+			const failures: unknown[] = [];
+			for (const job of jobs) {
+				try {
+					await processCleanup(storage, job.data);
+					await boss.complete(CLEANUP_QUEUE, job.id);
+				} catch (err) {
+					await boss.fail(CLEANUP_QUEUE, job.id, { message: String(err) });
+					failures.push(err);
+				}
+			}
+			if (failures.length > 0) throw failures[0];
+		},
 		failNextEnqueue(err = new Error("queue unavailable")) {
 			enqueueFault = err;
 		},

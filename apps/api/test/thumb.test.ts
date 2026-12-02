@@ -85,10 +85,10 @@ describe("GET /documents/:id/thumb", () => {
 		const id = await sidewaysPhoto();
 		const first = new Uint8Array(await (await thumb(id, "96")).arrayBuffer());
 		const [doc] = await h.db
-			.select({ sha256: documents.sha256 })
+			.select({ storageKey: documents.storageKey })
 			.from(documents)
 			.where(eq(documents.id, id));
-		h.blobs.delete((doc as { sha256: string }).sha256);
+		h.blobs.delete((doc as { storageKey: string }).storageKey);
 
 		const again = await thumb(id, "96");
 		expect(again.status).toBe(200);
@@ -105,6 +105,30 @@ describe("GET /documents/:id/thumb", () => {
 			method: "DELETE",
 		});
 		expect(res.status).toBe(204);
+		await h.finishCleanup();
+		expect(storedKeysFor(id)).toEqual([]);
+	});
+
+	test("a thumbnail made while its receipt is deleted is not left in storage", async () => {
+		const id = await sidewaysPhoto();
+		const storage = h.deps.storage;
+		const putObject = storage.put;
+		storage.put = async (key, bytes, mimeType) => {
+			storage.put = putObject;
+			const res = await h.app.request(`/api/documents/${id}`, {
+				method: "DELETE",
+			});
+			expect(res.status).toBe(204);
+			await h.finishCleanup();
+			return putObject(key, bytes, mimeType);
+		};
+		try {
+			expect((await thumb(id, "96")).status).toBe(404);
+		} finally {
+			storage.put = putObject;
+		}
+
+		await h.finishCleanup();
 		expect(storedKeysFor(id)).toEqual([]);
 	});
 });

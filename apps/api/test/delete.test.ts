@@ -25,10 +25,13 @@ async function extractedDoc() {
 		.where(eq(extractionRuns.documentId, document.id));
 	await runExtract(h, (run as { id: string }).id);
 	const [doc] = await h.db
-		.select({ sha256: documents.sha256 })
+		.select({ storageKey: documents.storageKey })
 		.from(documents)
 		.where(eq(documents.id, document.id));
-	return { id: document.id, sha256: (doc as { sha256: string }).sha256 };
+	return {
+		id: document.id,
+		storageKey: (doc as { storageKey: string }).storageKey,
+	};
 }
 
 const remove = (id: string, headers: Record<string, string> = {}) =>
@@ -40,7 +43,7 @@ const remove = (id: string, headers: Record<string, string> = {}) =>
 describe("DELETE /documents/:id", () => {
 	test("removes the document, its runs, its receipt and its image", async () => {
 		const doc = await extractedDoc();
-		expect(h.blobs.has(doc.sha256)).toBe(true);
+		expect(h.blobs.has(doc.storageKey)).toBe(true);
 
 		const res = await remove(doc.id);
 		expect(res.status).toBe(204);
@@ -60,7 +63,8 @@ describe("DELETE /documents/:id", () => {
 			.where(eq(receipts.documentId, doc.id));
 		expect(runs).toHaveLength(0);
 		expect(rcpts).toHaveLength(0);
-		expect(h.blobs.has(doc.sha256)).toBe(false);
+		await h.finishCleanup();
+		expect(h.blobs.has(doc.storageKey)).toBe(false);
 	});
 
 	test("lets the same photo be uploaded again afterwards", async () => {

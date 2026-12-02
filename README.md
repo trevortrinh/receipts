@@ -134,7 +134,7 @@ sequenceDiagram
 
 	W->>A: POST /api/documents (photo)
 	A->>A: SHA-256 of the bytes
-	A->>S: put photo under its hash
+	A->>S: put photo under a new key
 	A->>P: one transaction: document, run (queued), job
 	A-->>W: 201, status queued
 	P->>K: extract job
@@ -153,6 +153,7 @@ sequenceDiagram
 Details that the diagram leaves out:
 
 - **Duplicates.** A photo whose hash is already stored returns the existing document with a 200, and nothing is queued.
+- **Deletes.** Deleting a receipt removes its rows and queues a cleanup job in one transaction, and the worker removes the photo and its thumbnails. If storage is down the delete still succeeds, and the job retries until storage answers.
 - **OCR is saved and optional.** A rerun reuses the OCR result saved on the document. If the OCR service fails, the worker continues without OCR, and the run ends as `needs_review` because no value can be matched to a line.
 - **Grounding and checks are plain code.** `packages/extractor` matches each value to the OCR line it came from, then runs the checks: a total and a date are present, the line items add up to the subtotal, the subtotal, tax, and tip add up to the total, and a slip that shows tip amounts has a tip.
 - **Your edits win.** The worker writes the values into `receipts` only while both `editedAt` and `reviewedAt` are null. A save in the review page sets `editedAt`, and approval sets `reviewedAt`. A rerun from the review page clears `editedAt` on an unapproved receipt, so the new read replaces your edits. An approved receipt keeps its values through every rerun.

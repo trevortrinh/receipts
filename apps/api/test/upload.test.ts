@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { UploadResponse } from "@receipts/schemas";
-import { extractionRuns } from "../src/db/schema";
+import { eq } from "drizzle-orm";
+import { documents, extractionRuns } from "../src/db/schema";
 import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
 
 let h: Harness;
@@ -25,6 +26,43 @@ describe("upload", () => {
 
 		expect(await h.queuedRunIds()).toHaveLength(1);
 		expect(await h.db.select().from(extractionRuns)).toHaveLength(1);
+	});
+
+	test("an upload that loses to another upload of the same photo leaves no extra image", async () => {
+		const file = pngBlob("raced");
+		const before = new Set(h.blobs.keys());
+		const storage = h.deps.storage;
+		const putObject = storage.put;
+		let winner: UploadResponse | undefined;
+		storage.put = async (key, bytes, mimeType) => {
+			storage.put = putObject;
+			await putObject(key, bytes, mimeType);
+			winner = (await (await upload(h, file)).json()) as UploadResponse;
+		};
+		let loser: Response;
+		try {
+			loser = await upload(h, file);
+		} finally {
+			storage.put = putObject;
+		}
+		expect(winner?.created).toBe(true);
+		expect(loser.status).toBe(200);
+		const body = (await loser.json()) as UploadResponse;
+		expect(body.created).toBe(false);
+		expect(body.document.id).toBe(winner?.document.id as string);
+
+		await h.finishCleanup();
+		const [doc] = await h.db
+			.select({ storageKey: documents.storageKey })
+			.from(documents)
+			.where(eq(documents.id, body.document.id));
+		expect([...h.blobs.keys()].filter((key) => !before.has(key))).toEqual([
+			(doc as { storageKey: string }).storageKey,
+		]);
+		const image = await h.app.request(
+			`/api/documents/${body.document.id}/file`,
+		);
+		expect(image.status).toBe(200);
 	});
 
 	test("rejects unsupported types and oversized files", async () => {

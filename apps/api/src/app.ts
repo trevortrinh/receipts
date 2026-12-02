@@ -16,14 +16,19 @@ import {
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import { documents, extractionRuns, receipts } from "./db/schema";
+import {
+	documents,
+	extractionRuns,
+	newStorageKey,
+	receipts,
+} from "./db/schema";
 import type { Deps } from "./deps";
 import { toReceiptDto, toRunDto, toSummaryDto } from "./dto";
 import { buildInsights } from "./insights";
 import { buildReport } from "./report";
 import { queueRun } from "./runs";
 import { OI_SPAN_KIND, withSpan } from "./telemetry";
-import { deleteThumbs, loadThumb, parseThumbWidth } from "./thumbs";
+import { loadThumb, parseThumbWidth } from "./thumbs";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
@@ -191,19 +196,28 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 			.where(eq(documents.sha256, sha256));
 		if (existing[0]) return duplicate(c, existing[0]);
 
-		await storage.put(sha256, bytes, file.type);
+		// A crash between the put and the insert leaves one object that no row
+		// names. Nothing reads it, and nothing removes it.
+		const storageKey = newStorageKey();
+		await storage.put(storageKey, bytes, file.type);
 		const created = await db.transaction(async (tx) => {
 			const [inserted] = await tx
 				.insert(documents)
 				.values({
 					sha256,
+					storageKey,
 					filename: file.name || "receipt",
 					mimeType: file.type,
 					sizeBytes: bytes.byteLength,
 				})
 				.onConflictDoNothing({ target: documents.sha256 })
 				.returning();
-			if (!inserted) return undefined;
+			if (!inserted) {
+				// Another upload of the same photo won, so no document owns the
+				// object this one stored.
+				await deps.enqueueCleanup(tx, { storageKey, documentId: null });
+				return undefined;
+			}
 			return { inserted, run: await queueRun(tx, deps, inserted.id) };
 		});
 
@@ -262,7 +276,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
 		const [doc] = await db.select().from(documents).where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
-		const bytes = await storage.get(doc.sha256);
+		const bytes = await storage.get(doc.storageKey);
 		return new Response(bytes, {
 			headers: {
 				"content-type": doc.mimeType,
@@ -277,11 +291,31 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		const id = c.req.param("id");
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
 		const [doc] = await db
-			.select({ id: documents.id, sha256: documents.sha256 })
+			.select({ id: documents.id, storageKey: documents.storageKey })
 			.from(documents)
 			.where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
-		return new Response(await loadThumb(storage, doc, width), {
+		const thumb = await loadThumb(storage, doc, width);
+		if (thumb.stored) {
+			// A delete whose cleanup ran before this write would leave the
+			// thumbnail behind, so a write that finds its document gone sends
+			// the cleanup again. A delete that commits after this check runs
+			// its cleanup after the write and removes the thumbnail itself.
+			const gone = await db.transaction(async (tx) => {
+				const [still] = await tx
+					.select({ id: documents.id })
+					.from(documents)
+					.where(eq(documents.id, id));
+				if (still) return false;
+				await deps.enqueueCleanup(tx, {
+					storageKey: doc.storageKey,
+					documentId: id,
+				});
+				return true;
+			});
+			if (gone) return fail(c, 404, "not found");
+		}
+		return new Response(thumb.bytes, {
 			headers: { "content-type": "image/webp", "cache-control": IMMUTABLE },
 		});
 	});
@@ -309,13 +343,21 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		const id = c.req.param("id");
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
 		// Runs and the receipt go with the document through ON DELETE CASCADE.
-		const [doc] = await db
-			.delete(documents)
-			.where(eq(documents.id, id))
-			.returning({ sha256: documents.sha256 });
-		if (!doc) return fail(c, 404, "not found");
-		await storage.delete(doc.sha256);
-		await deleteThumbs(storage, id);
+		// The stored objects go through a job sent in the same transaction, so
+		// a storage outage delays their removal without failing the delete.
+		const deleted = await db.transaction(async (tx) => {
+			const [doc] = await tx
+				.delete(documents)
+				.where(eq(documents.id, id))
+				.returning({ storageKey: documents.storageKey });
+			if (!doc) return false;
+			await deps.enqueueCleanup(tx, {
+				storageKey: doc.storageKey,
+				documentId: id,
+			});
+			return true;
+		});
+		if (!deleted) return fail(c, 404, "not found");
 		return c.body(null, 204);
 	});
 
