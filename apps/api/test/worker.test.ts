@@ -11,12 +11,14 @@ import { documents, extractionRuns, receipts } from "../src/db/schema";
 import { extractConfigOf } from "../src/deps";
 import { createFakeExtractor, fakeReceipt } from "../src/fake-extractor";
 import { queueRun } from "../src/runs";
+import { receiptValues, requeueStrandedRuns } from "../src/worker";
 import {
-	processExtract,
-	receiptValues,
-	requeueStrandedRuns,
-} from "../src/worker";
-import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
+	createTestHarness,
+	type Harness,
+	pngBlob,
+	runExtract,
+	upload,
+} from "./helpers";
 
 let shared: Harness;
 beforeAll(async () => {
@@ -72,7 +74,7 @@ async function detail(h: Harness, docId: string) {
 describe("extract job", () => {
 	test("happy path saves the run, ocr and receipt", async () => {
 		const { h, docId, runId } = await setup();
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 
 		const d = await detail(h, docId);
 		expect(d.latestRun?.status).toBe("succeeded");
@@ -101,7 +103,7 @@ describe("extract job", () => {
 				return base.extract(input, cfg);
 			},
 		});
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		expect(seenOcr).toBeNull();
 		const d = await detail(h, docId);
 		expect(d.ocr).toBeNull();
@@ -118,9 +120,7 @@ describe("extract job", () => {
 				usage: { inputTokens: 1, outputTokens: 1 },
 			}),
 		});
-		await processExtract(failedCheck.h.deps, failedCheck.runId, {
-			finalAttempt: false,
-		});
+		await runExtract(failedCheck.h, failedCheck.runId);
 		expect(
 			(await detail(failedCheck.h, failedCheck.docId)).latestRun?.status,
 		).toBe("needs_review");
@@ -134,9 +134,7 @@ describe("extract job", () => {
 				usage: { inputTokens: 1, outputTokens: 1 },
 			}),
 		});
-		await processExtract(ungrounded.h.deps, ungrounded.runId, {
-			finalAttempt: false,
-		});
+		await runExtract(ungrounded.h, ungrounded.runId);
 		expect(
 			(await detail(ungrounded.h, ungrounded.docId)).latestRun?.status,
 		).toBe("needs_review");
@@ -151,20 +149,21 @@ describe("extract job", () => {
 			},
 		});
 
-		await expect(
-			processExtract(h.deps, runId, { finalAttempt: false }),
-		).rejects.toThrow("model exploded");
+		const jobId = crypto.randomUUID();
+		await expect(runExtract(h, runId, { jobId })).rejects.toThrow(
+			"model exploded",
+		);
 		expect((await detail(h, docId)).latestRun?.status).toBe("running");
 
 		await expect(
-			processExtract(h.deps, runId, { finalAttempt: true }),
+			runExtract(h, runId, { jobId, finalAttempt: true }),
 		).rejects.toThrow("model exploded");
 		const run = (await detail(h, docId)).latestRun;
 		expect(run?.status).toBe("failed");
 		expect(run?.error).toBe("model exploded");
 		expect(run?.finishedAt).not.toBeNull();
 
-		await processExtract(h.deps, runId, { finalAttempt: true });
+		await runExtract(h, runId, { finalAttempt: true });
 		expect(calls).toBe(2);
 	});
 
@@ -177,14 +176,14 @@ describe("extract job", () => {
 				return base.extract(i, c);
 			},
 		});
-		await processExtract(h.deps, runId, { finalAttempt: false });
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
+		await runExtract(h, runId);
 		expect(calls).toBe(1);
 	});
 
 	test("never overwrites a reviewed receipt", async () => {
 		const { h, docId, runId } = await setup();
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 
 		const patch = await h.app.request(`/api/documents/${docId}/receipt`, {
 			method: "PATCH",
@@ -205,7 +204,7 @@ describe("extract job", () => {
 		});
 		expect(rerun.status).toBe(200);
 		expect(((await rerun.json()) as { id: string }).id).toBe(runId);
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 
 		const [row] = await h.db
 			.select()
@@ -273,7 +272,7 @@ describe("value cleaning", () => {
 		const { h, docId, runId } = await setup(
 			reading({ purchased_on: "2026-02-30" }),
 		);
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		const d = await detail(h, docId);
 		expect(d.latestRun?.status).not.toBe("failed");
 		expect(d.receipt?.purchasedOn).toBeNull();
@@ -283,7 +282,7 @@ describe("value cleaning", () => {
 		const { h, docId, runId } = await setup(
 			reading({ payment_last4: "Visa ending 1234" }),
 		);
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		const { receipt } = await detail(h, docId);
 		expect(receipt?.paymentLast4).toBe("1234");
 		const res = await patch(h, docId, {
@@ -301,10 +300,10 @@ describe("reruns", () => {
 		const config = h.deps.config;
 		const model = config.EXTRACT_MODEL;
 		try {
-			await processExtract(h.deps, haiku, { finalAttempt: false });
+			await runExtract(h, haiku);
 			config.EXTRACT_MODEL = "claude-opus-5-5";
 			const opus = await rerun(h, docId);
-			await processExtract(h.deps, opus.id, { finalAttempt: false });
+			await runExtract(h, opus.id);
 			expect((await detail(h, docId)).latestRun?.id).toBe(opus.id);
 
 			config.EXTRACT_MODEL = model;
@@ -331,7 +330,7 @@ describe("reruns", () => {
 
 	test("a saved edit survives a background rerun", async () => {
 		const { h, docId, runId } = await setup();
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		const saved = await patch(h, docId, { merchant: "Lowe's" });
 		expect(saved.status).toBe(200);
 		expect(
@@ -339,30 +338,146 @@ describe("reruns", () => {
 		).toBeTruthy();
 
 		await h.db.transaction((tx) => queueRun(tx, h.deps, docId));
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		expect((await detail(h, docId)).receipt?.merchant).toBe("Lowe's");
 	});
 
 	test("rerunning one unapproved document replaces its edits", async () => {
 		const { h, docId, runId } = await setup();
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		await patch(h, docId, { merchant: "Lowe's" });
 
 		await rerun(h, docId);
 		expect((await detail(h, docId)).receipt?.editedAt).toBeNull();
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		expect((await detail(h, docId)).receipt?.merchant).toBe("Home Depot");
 	});
 
 	test("rerunning an approved document keeps its edits", async () => {
 		const { h, docId, runId } = await setup();
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		await patch(h, docId, { merchant: "Lowe's", approve: true });
 
 		await rerun(h, docId);
 		expect((await detail(h, docId)).receipt?.editedAt).not.toBeNull();
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		expect((await detail(h, docId)).receipt?.merchant).toBe("Lowe's");
+	});
+});
+
+describe("overlapping attempts", () => {
+	/** A reading whose model call waits until the test lets it answer. */
+	function held(output: Partial<Receipt>, fault?: Error) {
+		const entered = Promise.withResolvers<void>();
+		const answer = Promise.withResolvers<void>();
+		const inner = reading(output);
+		let calls = 0;
+		return {
+			entered: entered.promise,
+			answer: answer.resolve,
+			calls: () => calls,
+			extract: async (...args: Parameters<typeof inner.extract>) => {
+				calls++;
+				entered.resolve();
+				await answer.promise;
+				if (fault) throw fault;
+				return inner.extract(...args);
+			},
+		};
+	}
+
+	test("an attempt that finishes after a rerun's attempt leaves the rerun's result", async () => {
+		const slow = held({ merchant: "Old read" });
+		const { h, docId, runId } = await setup(slow);
+		const original = runExtract(h, runId);
+		await slow.entered;
+
+		await rerun(h, docId);
+		h.useExtractor(reading({ merchant: "New read" }));
+		await runExtract(h, runId);
+		slow.answer();
+		await original;
+
+		const d = await detail(h, docId);
+		expect(d.latestRun?.output?.merchant).toBe("New read");
+		expect(d.receipt?.merchant).toBe("New read");
+	});
+
+	test("an attempt that fails after a rerun's attempt finished leaves the run succeeded", async () => {
+		const slow = held({}, new Error("model exploded"));
+		const { h, docId, runId } = await setup(slow);
+		const original = runExtract(h, runId, { finalAttempt: true });
+		await slow.entered;
+
+		await rerun(h, docId);
+		h.useExtractor();
+		await runExtract(h, runId);
+		slow.answer();
+		await expect(original).rejects.toThrow("model exploded");
+
+		const run = (await detail(h, docId)).latestRun;
+		expect(run?.status).toBe("succeeded");
+		expect(run?.error).toBeNull();
+	});
+
+	test("a second job for a run that another job is extracting does not call the model", async () => {
+		const slow = held({});
+		const { h, docId, runId } = await setup(slow);
+		const first = runExtract(h, runId);
+		await slow.entered;
+
+		await runExtract(h, runId);
+		expect(slow.calls()).toBe(1);
+		expect((await detail(h, docId)).latestRun?.status).toBe("running");
+
+		slow.answer();
+		await first;
+		expect((await detail(h, docId)).latestRun?.status).toBe("succeeded");
+	});
+
+	test("after a rerun, a job waiting to retry and the rerun's job make one model call", async () => {
+		let calls = 0;
+		const { h, docId, runId } = await setup({
+			extract: async () => {
+				calls++;
+				throw new Error("model exploded");
+			},
+		});
+		const retrying = crypto.randomUUID();
+		await expect(runExtract(h, runId, { jobId: retrying })).rejects.toThrow();
+
+		await rerun(h, docId);
+		const slow = held({});
+		h.useExtractor(slow);
+		const rerunJob = runExtract(h, runId);
+		await slow.entered;
+		await runExtract(h, runId, { jobId: retrying });
+		slow.answer();
+		await rerunJob;
+
+		expect(calls + slow.calls()).toBe(2);
+		expect((await detail(h, docId)).latestRun?.status).toBe("succeeded");
+	});
+
+	test("an attempt that outlives its job leaves the result of the requeued run", async () => {
+		const slow = held({ merchant: "Old read" });
+		const { h, docId, runId } = await setup(slow);
+		const outlived = runExtract(h, runId);
+		await slow.entered;
+		await h.db
+			.update(extractionRuns)
+			.set({ startedAt: new Date(Date.now() - 20 * 60_000) })
+			.where(eq(extractionRuns.id, runId));
+
+		await requeueStrandedRuns(h.deps);
+		h.useExtractor(reading({ merchant: "New read" }));
+		await runExtract(h, runId);
+		slow.answer();
+		await outlived;
+
+		const d = await detail(h, docId);
+		expect(d.latestRun?.output?.merchant).toBe("New read");
+		expect(d.receipt?.merchant).toBe("New read");
 	});
 });
 
@@ -375,11 +490,11 @@ describe("failures", () => {
 				throw new ExtractionError("refusal", "Model refused");
 			},
 		});
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		const run = (await detail(h, docId)).latestRun;
 		expect(run?.status).toBe("failed");
 		expect(run?.error).toBe("Model refused");
-		await processExtract(h.deps, runId, { finalAttempt: false });
+		await runExtract(h, runId);
 		expect(calls).toBe(1);
 	});
 

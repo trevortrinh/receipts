@@ -2,8 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { DocumentSummaryDto, UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { extractionRuns } from "../src/db/schema";
-import { processExtract } from "../src/worker";
-import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
+import {
+	createTestHarness,
+	type Harness,
+	pngBlob,
+	runExtract,
+	upload,
+} from "./helpers";
 
 let h: Harness;
 beforeAll(async () => {
@@ -18,9 +23,7 @@ async function extractedDoc() {
 		.select({ id: extractionRuns.id })
 		.from(extractionRuns)
 		.where(eq(extractionRuns.documentId, document.id));
-	await processExtract(h.deps, (run as { id: string }).id, {
-		finalAttempt: false,
-	});
+	await runExtract(h, (run as { id: string }).id);
 	return document.id;
 }
 

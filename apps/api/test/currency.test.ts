@@ -7,8 +7,13 @@ import type {
 import { asc, eq, sql } from "drizzle-orm";
 import { documents, extractionRuns, receipts } from "../src/db/schema";
 import { createFakeExtractor, fakeReceipt } from "../src/fake-extractor";
-import { processExtract } from "../src/worker";
-import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
+import {
+	createTestHarness,
+	type Harness,
+	pngBlob,
+	runExtract,
+	upload,
+} from "./helpers";
 
 const open: Harness[] = [];
 afterAll(() => Promise.all(open.map((h) => h.close())));
@@ -34,9 +39,7 @@ async function extractUpload(h: Harness, seed: string) {
 		.select({ id: extractionRuns.id })
 		.from(extractionRuns)
 		.where(eq(extractionRuns.documentId, document.id));
-	await processExtract(h.deps, (run as { id: string }).id, {
-		finalAttempt: false,
-	});
+	await runExtract(h, (run as { id: string }).id);
 	const detail = await h.app.request(`/api/documents/${document.id}`);
 	return ((await detail.json()) as DocumentDetailDto).receipt?.currency;
 }

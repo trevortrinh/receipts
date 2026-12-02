@@ -9,6 +9,7 @@ import type { Storage } from "../src/storage";
 import {
 	createExtractQueue,
 	EXTRACT_QUEUE,
+	processExtract,
 	sendExtractJob,
 } from "../src/worker";
 
@@ -102,4 +103,13 @@ export async function upload(h: Harness, file: File) {
 	const form = new FormData();
 	form.set("file", file);
 	return h.app.request("/api/documents", { method: "POST", body: form });
+}
+
+/** Runs one attempt of a run's extract job, as a new job unless `jobId` names one. */
+export function runExtract(
+	h: Harness,
+	runId: string,
+	{ jobId = crypto.randomUUID(), finalAttempt = false } = {},
+) {
+	return processExtract(h.deps, runId, { jobId, finalAttempt });
 }

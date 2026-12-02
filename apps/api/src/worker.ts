@@ -9,7 +9,7 @@ import {
 	StoredAmount,
 	SUPPORTED_MIME_TYPES,
 } from "@receipts/schemas";
-import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type PgBoss } from "pg-boss";
 import { z } from "zod";
 import type { Tx } from "./db/client";
@@ -41,7 +41,7 @@ export async function createExtractQueue(boss: PgBoss) {
 // The short policy keeps at most one created job per singletonKey, so a
 // retried upload, a rerun, or a requeue adds no second job while the first
 // waits. It does not dedupe against a job already active or in retry, so a
-// rerun or requeue then adds a second live job for the run (issue #11).
+// run can have two live jobs. processExtract lets one of them hold the run.
 export async function sendExtractJob(boss: PgBoss, tx: Tx, runId: string) {
 	await boss.send(
 		EXTRACT_QUEUE,
@@ -62,7 +62,12 @@ export async function requeueStrandedRuns(deps: Deps) {
 	await deps.db.transaction(async (tx) => {
 		await tx
 			.update(extractionRuns)
-			.set({ status: "queued", queuedAt: sql`now()` })
+			.set({
+				status: "queued",
+				queuedAt: sql`now()`,
+				attempt: sql`${extractionRuns.attempt} + 1`,
+				claimedBy: null,
+			})
 			.where(
 				and(
 					eq(extractionRuns.status, "running"),
@@ -138,24 +143,45 @@ function isSupportedMime(mime: string): mime is ImageMimeType {
 	return (SUPPORTED_MIME_TYPES as readonly string[]).includes(mime);
 }
 
+// A run can have two live jobs, and a rerun can queue it again while an
+// attempt is still calling the model. So a job takes a run only when it is
+// queued or when the job itself already holds it, and each claim gets its own
+// attempt number. Every later write checks that number, so an attempt that a
+// rerun or a requeue has replaced changes nothing when it finishes.
 export async function processExtract(
 	deps: Deps,
 	runId: string,
-	opts: { finalAttempt: boolean },
+	opts: { jobId: string; finalAttempt: boolean },
 ): Promise<void> {
 	const { db, storage, extractor, config } = deps;
 
 	const [run] = await db
 		.update(extractionRuns)
-		.set({ status: "running", error: null, startedAt: sql`now()` })
+		.set({
+			status: "running",
+			error: null,
+			startedAt: sql`now()`,
+			attempt: sql`${extractionRuns.attempt} + 1`,
+			claimedBy: opts.jobId,
+		})
 		.where(
 			and(
 				eq(extractionRuns.id, runId),
-				inArray(extractionRuns.status, ["queued", "running"]),
+				or(
+					eq(extractionRuns.status, "queued"),
+					and(
+						eq(extractionRuns.status, "running"),
+						eq(extractionRuns.claimedBy, opts.jobId),
+					),
+				),
 			),
 		)
 		.returning();
 	if (!run) return;
+	const stillThisAttempt = and(
+		eq(extractionRuns.id, run.id),
+		eq(extractionRuns.attempt, run.attempt),
+	);
 
 	try {
 		const [doc] = await db
@@ -216,7 +242,7 @@ export async function processExtract(
 		const values = receiptValues(result.output);
 
 		await db.transaction(async (tx) => {
-			await tx
+			const [finished] = await tx
 				.update(extractionRuns)
 				.set({
 					status,
@@ -229,7 +255,9 @@ export async function processExtract(
 					traceId: currentTraceId(),
 					finishedAt: new Date(),
 				})
-				.where(eq(extractionRuns.id, run.id));
+				.where(stillThisAttempt)
+				.returning({ id: extractionRuns.id });
+			if (!finished) return;
 			await tx
 				.insert(receipts)
 				.values({ documentId: run.documentId, ...values })
@@ -256,7 +284,7 @@ export async function processExtract(
 						}
 					: { error: message },
 			)
-			.where(eq(extractionRuns.id, run.id));
+			.where(stillThisAttempt);
 		if (!deterministic) throw err;
 	}
 }
@@ -274,6 +302,7 @@ export async function startWorker(boss: PgBoss, deps: Deps) {
 			},
 			() =>
 				processExtract(deps, job.data.runId, {
+					jobId: job.id,
 					finalAttempt: job.retryCount >= RETRY_LIMIT,
 				}),
 		);
