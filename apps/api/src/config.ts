@@ -10,6 +10,7 @@ const ConfigSchema = z.object({
 	S3_BUCKET: z.string().default("receipts"),
 	S3_ACCESS_KEY_ID: z.string().default("receipts"),
 	S3_SECRET_ACCESS_KEY: z.string().default("receipts-secret"),
+	S3_FORCE_PATH_STYLE: z.stringbool().default(true),
 	OCR_URL: z.string().default("http://localhost:8866"),
 	OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default("http://localhost:6006"),
 	EXTRACT_MODEL: z.string().default("claude-haiku-5-5"),
