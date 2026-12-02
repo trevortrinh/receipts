@@ -5,7 +5,7 @@ import type {
 	UploadResponse,
 } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
-import { extractionRuns } from "../src/db/schema";
+import { extractionRuns, receipts } from "../src/db/schema";
 import {
 	createTestHarness,
 	type Harness,
@@ -48,6 +48,34 @@ describe("PATCH validation", () => {
 		{ purchasedOn: "2026-02-30" },
 		{ total: "99999999999.99" },
 		{ total: "12.345" },
+		{ purchasedOn: "0000-01-01" },
+		{ purchasedOn: "1026-05-01" },
+		{ purchasedOn: "2201-01-01" },
+		{ merchant: "Cafe\u0000" },
+		{ merchant: "x".repeat(201) },
+		{
+			lineItems: [
+				{ description: "La\u0000tte", quantity: 1, amount: "4.50", kind: null },
+			],
+		},
+		{
+			lineItems: [
+				{
+					description: "x".repeat(501),
+					quantity: 1,
+					amount: "4.50",
+					kind: null,
+				},
+			],
+		},
+		{
+			lineItems: Array.from({ length: 501 }, () => ({
+				description: "Latte",
+				quantity: 1,
+				amount: "4.50",
+				kind: null,
+			})),
+		},
 		{ paymentLast4: "Visa ending 1234" },
 		{
 			lineItems: [
@@ -62,6 +90,29 @@ describe("PATCH validation", () => {
 	])("rejects %j with 400", async (body) => {
 		const docId = await extractedDoc();
 		expect((await patch(docId, body)).status).toBe(400);
+	});
+
+	test("answers 413 for a body over 1 MB", async () => {
+		const docId = await extractedDoc();
+		const res = await patch(docId, { merchant: "x".repeat(1024 * 1024) });
+		expect(res.status).toBe(413);
+	});
+
+	test("accepts the longest values allowed and the edges of the year range", async () => {
+		const docId = await extractedDoc();
+		for (const purchasedOn of ["1900-01-01", "2200-12-31"]) {
+			const res = await patch(docId, {
+				purchasedOn,
+				merchant: "m".repeat(200),
+				lineItems: Array.from({ length: 500 }, () => ({
+					description: "d".repeat(500),
+					quantity: 1,
+					amount: "4.50",
+					kind: null,
+				})),
+			});
+			expect(res.status).toBe(200);
+		}
 	});
 
 	test("accepts the largest amount the column holds and a leap day", async () => {
@@ -135,6 +186,32 @@ describe("approval", () => {
 		expect(
 			((await res.json()) as { reviewedAt: string | null }).reviewedAt,
 		).not.toBeNull();
+	});
+
+	test("an approval racing a cleared total never leaves an approved receipt without one", async () => {
+		for (let round = 0; round < 10; round++) {
+			const docId = await extractedDoc();
+			const responses = await Promise.all([
+				...Array.from({ length: 9 }, () => patch(docId, { approve: true })),
+				patch(docId, { total: null }),
+			]);
+			for (const res of responses) expect([200, 400]).toContain(res.status);
+			const [row] = await h.db
+				.select({ total: receipts.total, reviewedAt: receipts.reviewedAt })
+				.from(receipts)
+				.where(eq(receipts.documentId, docId));
+			if (row?.reviewedAt) expect(row.total).not.toBeNull();
+		}
+	});
+
+	test("the database refuses an approved receipt without a total", async () => {
+		const docId = await extractedDoc();
+		const write = h.db
+			.update(receipts)
+			.set({ total: null, reviewedAt: new Date() })
+			.where(eq(receipts.documentId, docId))
+			.execute();
+		await expect(write).rejects.toThrow();
 	});
 
 	test("approving alone does not mark the receipt edited", async () => {

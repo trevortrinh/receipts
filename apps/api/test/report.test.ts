@@ -209,6 +209,7 @@ test("report counts receipts with no date, which no year includes", async () => 
 		purchasedOn: null,
 		total: "40.00",
 		deductiblePct: 100,
+		reviewedAt: null,
 	});
 	await addReceipt(21, {
 		currency: "EUR",
@@ -216,6 +217,7 @@ test("report counts receipts with no date, which no year includes", async () => 
 		purchasedOn: null,
 		total: null,
 		deductiblePct: null,
+		reviewedAt: null,
 	});
 
 	for (const year of [2024, 2026, 2031]) {
@@ -313,3 +315,27 @@ test("patch validation rejects bad input", async () => {
 	);
 	expect(res.status).toBe(400);
 });
+
+test("report rounds each receipt's write-off before adding, as the web app does", async () => {
+	const totals = ["26.60", "26.60", "10.01", "10.01"];
+	for (const [i, total] of totals.entries())
+		await addReceipt(70 + i, {
+			currency: "USD",
+			category: "meals",
+			purchasedOn: "2019-04-01",
+			total,
+			deductiblePct: total === "26.60" ? 50 : 33,
+		});
+	const [usd] = (await report(2019)).currencies;
+	expect(usd?.rows[0]?.writeOff).toBe("33.20");
+	expect(usd?.totalWriteOff).toBe("33.20");
+});
+
+test.each(["0x7E9", "2e3", " 2026", "2026.0", "+2026", "1899", "2201", ""])(
+	"report and insights answer 400 for year=%j",
+	async (year) => {
+		const q = encodeURIComponent(year);
+		expect((await h.app.request(`/api/report?year=${q}`)).status).toBe(400);
+		expect((await h.app.request(`/api/insights?year=${q}`)).status).toBe(400);
+	},
+);

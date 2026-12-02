@@ -28,7 +28,7 @@ export async function buildReport(db: Db, year: number): Promise<ReportDto> {
 				category: receipts.category,
 				count: sql<number>`count(*)::int`,
 				total: sql<string>`coalesce(sum(${receipts.total}), 0)::numeric(14,2)::text`,
-				writeOff: sql<string>`coalesce(round(sum(${receipts.total} * ${receipts.deductiblePct} / 100.0), 2), 0)::numeric(14,2)::text`,
+				writeOff: sql<string>`coalesce(sum(round(${receipts.total} * ${receipts.deductiblePct} / 100.0, 2)), 0)::numeric(14,2)::text`,
 				undecidedCount: sql<number>`(count(*) filter (where ${receipts.deductiblePct} is null))::int`,
 			})
 			.from(receipts)
