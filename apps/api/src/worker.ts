@@ -148,6 +148,8 @@ function isSupportedMime(mime: string): mime is ImageMimeType {
 // queued or when the job itself already holds it, and each claim gets its own
 // attempt number. Every later write checks that number, so an attempt that a
 // rerun or a requeue has replaced changes nothing when it finishes.
+// A running run that no job holds was claimed by a worker from before
+// claimedBy existed, so the retry of that worker's job may take it.
 export async function processExtract(
 	deps: Deps,
 	runId: string,
@@ -171,7 +173,10 @@ export async function processExtract(
 					eq(extractionRuns.status, "queued"),
 					and(
 						eq(extractionRuns.status, "running"),
-						eq(extractionRuns.claimedBy, opts.jobId),
+						or(
+							eq(extractionRuns.claimedBy, opts.jobId),
+							isNull(extractionRuns.claimedBy),
+						),
 					),
 				),
 			),

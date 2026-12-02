@@ -459,6 +459,18 @@ describe("overlapping attempts", () => {
 		expect((await detail(h, docId)).latestRun?.status).toBe("succeeded");
 	});
 
+	test("a job resumes a run that a worker from before the upgrade left running", async () => {
+		const { h, docId, runId } = await setup();
+		await h.db
+			.update(extractionRuns)
+			.set({ status: "running", claimedBy: null })
+			.where(eq(extractionRuns.id, runId));
+
+		await runExtract(h, runId);
+
+		expect((await detail(h, docId)).latestRun?.status).toBe("succeeded");
+	});
+
 	test("an attempt that outlives its job leaves the result of the requeued run", async () => {
 		const slow = held({ merchant: "Old read" });
 		const { h, docId, runId } = await setup(slow);
