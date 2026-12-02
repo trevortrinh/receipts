@@ -78,7 +78,8 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 			if (fault) throw fault;
 			await sendExtractJob(boss, tx, runId);
 		},
-		enqueueCleanup: (tx, job) => sendCleanupJob(boss, tx, job),
+		enqueueCleanup: (tx, job, startAfterSeconds) =>
+			sendCleanupJob(boss, tx, job, startAfterSeconds),
 	};
 	const app = createApp(deps, {} satisfies AppOptions);
 
@@ -113,7 +114,7 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 			const failures: unknown[] = [];
 			for (const job of jobs) {
 				try {
-					await runCleanupJob(storage, job);
+					await runCleanupJob(deps, job);
 					await boss.complete(CLEANUP_QUEUE, job.id);
 				} catch (err) {
 					await boss.fail(CLEANUP_QUEUE, job.id, { message: String(err) });

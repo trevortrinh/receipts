@@ -26,7 +26,11 @@ export type Deps = {
 	storage: Storage;
 	extractor: Extractor;
 	enqueueExtract(tx: Tx, runId: string): Promise<void>;
-	enqueueCleanup(tx: Tx, job: CleanupJob): Promise<void>;
+	enqueueCleanup(
+		tx: Tx,
+		job: CleanupJob,
+		startAfterSeconds?: number,
+	): Promise<void>;
 };
 
 export function extractConfigOf(config: Config): ExtractConfig {

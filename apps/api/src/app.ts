@@ -16,6 +16,7 @@ import {
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
+import { UNSURE_COMMIT_DELAY_SECONDS } from "./cleanup";
 import {
 	documents,
 	extractionRuns,
@@ -175,26 +176,22 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		return c.json(body, 200);
 	}
 
-	// A failed upload has already stored its photo. The key is new to that
-	// upload, so removing it is safe once no row names it. A lost connection
-	// can report a commit that succeeded as failed, so the row is checked
-	// first, and a check that fails leaves the object in place. Only that
-	// case and a crash between the put and the insert leave an object that
-	// no row names.
-	async function removeUnownedPhoto(storageKey: string) {
+	// A failed upload has already stored its photo. A lost connection can
+	// report a commit that landed as failed, so the upload never removes the
+	// photo itself. It sends a delayed cleanup job, which removes the photo
+	// only if no document names it by then. Three cases still leave an object
+	// that no row names: a crash between the put and the insert, a failed
+	// upload whose cleanup job could not be sent, and a put that the store
+	// kept while the upload saw it fail.
+	async function sendUnsureCleanup(storageKey: string) {
 		try {
-			const [owner] = await db
-				.select({ id: documents.id })
-				.from(documents)
-				.where(eq(documents.storageKey, storageKey));
-			if (owner) return;
-			await storage
-				.delete(storageKey)
-				.catch(() =>
-					db.transaction((tx) =>
-						deps.enqueueCleanup(tx, { storageKey, documentId: null }),
-					),
-				);
+			await db.transaction((tx) =>
+				deps.enqueueCleanup(
+					tx,
+					{ storageKey, documentId: null },
+					UNSURE_COMMIT_DELAY_SECONDS,
+				),
+			);
 		} catch (err) {
 			console.error(`upload failed and left ${storageKey} in storage:`, err);
 		}
@@ -245,7 +242,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 				return { inserted, run: await queueRun(tx, deps, inserted.id) };
 			})
 			.catch(async (err) => {
-				await removeUnownedPhoto(storageKey);
+				await sendUnsureCleanup(storageKey);
 				throw err;
 			});
 

@@ -37,7 +37,8 @@ const deps: Deps = {
 	storage,
 	extractor,
 	enqueueExtract: (tx, runId) => sendExtractJob(boss, tx, runId),
-	enqueueCleanup: (tx, job) => sendCleanupJob(boss, tx, job),
+	enqueueCleanup: (tx, job, startAfterSeconds) =>
+		sendCleanupJob(boss, tx, job, startAfterSeconds),
 };
 
 if (config.ROLE !== "api") await startWorker(boss, deps);

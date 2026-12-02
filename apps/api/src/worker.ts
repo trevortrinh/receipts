@@ -325,6 +325,6 @@ export async function startWorker(boss: PgBoss, deps: Deps) {
 	if (await boss.getQueue(LEGACY_EXTRACT_QUEUE))
 		await boss.work(LEGACY_EXTRACT_QUEUE, options, handle);
 	await boss.work(CLEANUP_QUEUE, options, async ([job]: Job<CleanupJob>[]) => {
-		if (job) await runCleanupJob(deps.storage, job);
+		if (job) await runCleanupJob(deps, job);
 	});
 }
