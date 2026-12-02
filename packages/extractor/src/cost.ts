@@ -15,9 +15,10 @@ export function estimateCostUsd(
 ): number | null {
 	const price = PRICES[model];
 	if (!price) return null;
-	return (
+	const cost =
 		(usage.inputTokens * price.inputPerMTok +
 			usage.outputTokens * price.outputPerMTok) /
-		1_000_000
-	);
+		1_000_000;
+	// Prices are whole cents per million tokens, so a cost is exact to 1e-8.
+	return Math.round(cost * 1e8) / 1e8;
 }
