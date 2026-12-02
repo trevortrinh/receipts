@@ -11,6 +11,7 @@ import type {
 import { CATEGORIES, EFFORTS, RUN_STATUSES } from "@receipts/schemas";
 import { sql } from "drizzle-orm";
 import {
+	check,
 	date,
 	integer,
 	jsonb,
@@ -87,25 +88,34 @@ export const extractionRuns = pgTable(
 	],
 );
 
-export const receipts = pgTable("receipts", {
-	id: uuid().primaryKey().defaultRandom(),
-	documentId: uuid()
-		.notNull()
-		.unique()
-		.references(() => documents.id, { onDelete: "cascade" }),
-	merchant: text(),
-	purchasedOn: date(),
-	currency: text(),
-	subtotal: numeric({ precision: 12, scale: 2 }),
-	tax: numeric({ precision: 12, scale: 2 }),
-	tip: numeric({ precision: 12, scale: 2 }),
-	total: numeric({ precision: 12, scale: 2 }),
-	paymentLast4: text(),
-	category: category(),
-	lineItems: jsonb().$type<LineItem[]>().notNull().default(sql`'[]'::jsonb`),
-	deductiblePct: integer(),
-	/** Set when a person saves a change; extraction never overwrites the row after that. */
-	editedAt: timestamp({ withTimezone: true }),
-	reviewedAt: timestamp({ withTimezone: true }),
-	updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+export const receipts = pgTable(
+	"receipts",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		documentId: uuid()
+			.notNull()
+			.unique()
+			.references(() => documents.id, { onDelete: "cascade" }),
+		merchant: text(),
+		purchasedOn: date(),
+		currency: text(),
+		subtotal: numeric({ precision: 12, scale: 2 }),
+		tax: numeric({ precision: 12, scale: 2 }),
+		tip: numeric({ precision: 12, scale: 2 }),
+		total: numeric({ precision: 12, scale: 2 }),
+		paymentLast4: text(),
+		category: category(),
+		lineItems: jsonb().$type<LineItem[]>().notNull().default(sql`'[]'::jsonb`),
+		deductiblePct: integer(),
+		/** Set when a person saves a change; extraction never overwrites the row after that. */
+		editedAt: timestamp({ withTimezone: true }),
+		reviewedAt: timestamp({ withTimezone: true }),
+		updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [
+		check(
+			"receipts_approved_has_date_and_total",
+			sql`${t.reviewedAt} is null or (${t.purchasedOn} is not null and ${t.total} is not null)`,
+		),
+	],
+);

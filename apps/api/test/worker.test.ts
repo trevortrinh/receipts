@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { ExtractionError } from "@receipts/extractor";
 import type {
 	DocumentDetailDto,
@@ -7,6 +7,7 @@ import type {
 	RunDto,
 } from "@receipts/schemas";
 import { eq, inArray } from "drizzle-orm";
+import sharp from "sharp";
 import { documents, extractionRuns, receipts } from "../src/db/schema";
 import { extractConfigOf } from "../src/deps";
 import { createFakeExtractor, fakeReceipt } from "../src/fake-extractor";
@@ -160,7 +161,9 @@ describe("extract job", () => {
 		).rejects.toThrow("model exploded");
 		const run = (await detail(h, docId)).latestRun;
 		expect(run?.status).toBe("failed");
-		expect(run?.error).toBe("model exploded");
+		expect(run?.error).toBe(
+			"The reading service is busy or unreachable. Try again in a few minutes.",
+		);
 		expect(run?.finishedAt).not.toBeNull();
 
 		await runExtract(h, runId, { finalAttempt: true });
@@ -237,6 +240,10 @@ describe("value cleaning", () => {
 		["99999999999.99", null],
 		["9999999999.99", "9999999999.99"],
 		["N/A", null],
+		[".13", "0.13"],
+		["$.88", "0.88"],
+		["-.5", "-0.5"],
+		[".", null],
 	])("amount %p is stored as %p", (raw, stored) => {
 		const values = clean({
 			total: raw,
@@ -254,6 +261,9 @@ describe("value cleaning", () => {
 		["2026-02-30", null],
 		["2026-13-01", null],
 		["03/14/2026", null],
+		["1026-07-22", null],
+		["2201-01-01", null],
+		["1900-01-01", "1900-01-01"],
 	])("date %p is stored as %p", (raw, stored) => {
 		expect(clean({ purchased_on: raw }).purchasedOn).toBe(stored);
 	});
@@ -340,6 +350,51 @@ describe("reruns", () => {
 		await h.db.transaction((tx) => queueRun(tx, h.deps, docId));
 		await runExtract(h, runId);
 		expect((await detail(h, docId)).receipt?.merchant).toBe("Lowe's");
+	});
+
+	test("an edit saved before the first read finishes keeps the edit and gets the rest", async () => {
+		const { h, docId, runId } = await setup();
+		await patch(h, docId, { merchant: "Lowe's" });
+		await runExtract(h, runId);
+		const { receipt } = await detail(h, docId);
+		expect(receipt).toMatchObject({
+			merchant: "Lowe's",
+			purchasedOn: "2026-03-14",
+			total: "108.25",
+			category: "supplies",
+		});
+		expect(receipt?.lineItems).toHaveLength(1);
+		expect(receipt?.editedAt).not.toBeNull();
+	});
+
+	test("a read fills an edited receipt's empty fields and keeps its line items", async () => {
+		const { h, docId, runId } = await setup();
+		const mine = [
+			{
+				description: "Nails",
+				quantity: 1,
+				amount: "5.00",
+				kind: "other" as const,
+			},
+		];
+		await patch(h, docId, { total: "5.00", lineItems: mine });
+		await runExtract(h, runId);
+		const { receipt } = await detail(h, docId);
+		expect(receipt?.total).toBe("5.00");
+		expect(receipt?.merchant).toBe("Home Depot");
+		expect(receipt?.lineItems).toEqual(mine);
+	});
+
+	test("an edit saved while a rerun reads is kept", async () => {
+		const { h, docId, runId } = await setup(reading({ merchant: null }));
+		await runExtract(h, runId);
+		h.useExtractor();
+		await rerun(h, docId);
+		await patch(h, docId, { total: "99.00" });
+		await runExtract(h, runId);
+		const { receipt } = await detail(h, docId);
+		expect(receipt?.total).toBe("99.00");
+		expect(receipt?.merchant).toBe("Home Depot");
 	});
 
 	test("rerunning one unapproved document replaces its edits", async () => {
@@ -505,9 +560,78 @@ describe("failures", () => {
 		await runExtract(h, runId);
 		const run = (await detail(h, docId)).latestRun;
 		expect(run?.status).toBe("failed");
-		expect(run?.error).toBe("Model refused");
+		expect(run?.error).toBe("Claude declined to read this photo.");
 		await runExtract(h, runId);
 		expect(calls).toBe(1);
+	});
+
+	test.each([
+		[
+			new ExtractionError(
+				"rejected",
+				'API rejected the request: 400 {"type":"error","request_id":"req_1"}',
+			),
+			"Claude could not open this file as an image. Upload the photo again as a JPEG, PNG or WebP.",
+		],
+		[
+			new ExtractionError(
+				"credentials",
+				"Could not resolve authentication method. Expected one of apiKey...",
+			),
+			"The server's Anthropic API key is missing or was refused. Check ANTHROPIC_API_KEY.",
+		],
+	])(
+		"a failed read stores a sentence and logs the raw error",
+		async (err, sentence) => {
+			const logged = spyOn(console, "error").mockImplementation(() => {});
+			try {
+				const { h, docId, runId } = await setup({
+					extract: async () => {
+						throw err;
+					},
+				});
+				await runExtract(h, runId);
+				expect((await detail(h, docId)).latestRun?.error).toBe(sentence);
+				expect(logged.mock.calls.flat()).toContain(err);
+			} finally {
+				logged.mockRestore();
+			}
+		},
+	);
+
+	test("a photo too wide for Claude is sent smaller, while OCR reads the original", async () => {
+		const h = shared;
+		let ocrBytes: Uint8Array | undefined;
+		let sent: { width?: number; mimeType?: string } = {};
+		const base = createFakeExtractor();
+		h.useExtractor({
+			ocr: async (image, mimeType, url) => {
+				ocrBytes = image;
+				return base.ocr(image, mimeType, url);
+			},
+			extract: async (input, cfg) => {
+				const { width } = await sharp(input.image).metadata();
+				sent = { width, mimeType: input.mimeType };
+				return base.extract(input, cfg);
+			},
+		});
+		const wide = await sharp({
+			create: { width: 9000, height: 600, channels: 3, background: "#fff" },
+		})
+			.png()
+			.toBuffer();
+		const res = await upload(
+			h,
+			new File([new Uint8Array(wide)], "wide.png", { type: "image/png" }),
+		);
+		const { document } = (await res.json()) as { document: { id: string } };
+		const [run] = await h.db
+			.select({ id: extractionRuns.id })
+			.from(extractionRuns)
+			.where(eq(extractionRuns.documentId, document.id));
+		await runExtract(h, (run as { id: string }).id);
+		expect(sent).toEqual({ width: 2576, mimeType: "image/jpeg" });
+		expect(ocrBytes && Buffer.from(ocrBytes).equals(wide)).toBe(true);
 	});
 
 	test("worker start requeues a run left running past the job expiry", async () => {

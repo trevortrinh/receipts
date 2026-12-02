@@ -20,6 +20,15 @@ describe("estimateCostUsd", () => {
 		).toBeCloseTo(0.0004);
 	});
 
+	test("has no floating-point noise", () => {
+		expect(
+			estimateCostUsd("claude-haiku-5-5", {
+				inputTokens: 3967,
+				outputTokens: 200,
+			}),
+		).toBe(0.0004967);
+	});
+
 	test("unknown model returns null", () => {
 		expect(estimateCostUsd("gpt-whatever", usage)).toBeNull();
 	});

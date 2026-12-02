@@ -1,0 +1,447 @@
+{
+	"id": "01e61d03-5c21-4f97-862c-9fdcfd69b769",
+	"prevId": "d74b6331-8c76-43dc-9f2f-f806887cd87d",
+	"version": "7",
+	"dialect": "postgresql",
+	"tables": {
+		"public.documents": {
+			"name": "documents",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"sha256": {
+					"name": "sha256",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"storageKey": {
+					"name": "storageKey",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"filename": {
+					"name": "filename",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"mimeType": {
+					"name": "mimeType",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"sizeBytes": {
+					"name": "sizeBytes",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"docType": {
+					"name": "docType",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'receipt'"
+				},
+				"ocr": {
+					"name": "ocr",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"createdAt": {
+					"name": "createdAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {
+				"documents_sha256_unique": {
+					"name": "documents_sha256_unique",
+					"nullsNotDistinct": false,
+					"columns": ["sha256"]
+				},
+				"documents_storageKey_unique": {
+					"name": "documents_storageKey_unique",
+					"nullsNotDistinct": false,
+					"columns": ["storageKey"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.extraction_runs": {
+			"name": "extraction_runs",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"documentId": {
+					"name": "documentId",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"model": {
+					"name": "model",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"effort": {
+					"name": "effort",
+					"type": "effort",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"promptVersion": {
+					"name": "promptVersion",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"status": {
+					"name": "status",
+					"type": "run_status",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'queued'"
+				},
+				"output": {
+					"name": "output",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"grounding": {
+					"name": "grounding",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"itemGrounding": {
+					"name": "itemGrounding",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"failedChecks": {
+					"name": "failedChecks",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'[]'::jsonb"
+				},
+				"error": {
+					"name": "error",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"inputTokens": {
+					"name": "inputTokens",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"outputTokens": {
+					"name": "outputTokens",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"traceId": {
+					"name": "traceId",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"createdAt": {
+					"name": "createdAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"queuedAt": {
+					"name": "queuedAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"startedAt": {
+					"name": "startedAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"attempt": {
+					"name": "attempt",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"default": 0
+				},
+				"claimedBy": {
+					"name": "claimedBy",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"finishedAt": {
+					"name": "finishedAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				}
+			},
+			"indexes": {
+				"extraction_runs_identity": {
+					"name": "extraction_runs_identity",
+					"columns": [
+						{
+							"expression": "documentId",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "model",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "effort",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "promptVersion",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"extraction_runs_documentId_documents_id_fk": {
+					"name": "extraction_runs_documentId_documents_id_fk",
+					"tableFrom": "extraction_runs",
+					"tableTo": "documents",
+					"columnsFrom": ["documentId"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.receipts": {
+			"name": "receipts",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"documentId": {
+					"name": "documentId",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"merchant": {
+					"name": "merchant",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"purchasedOn": {
+					"name": "purchasedOn",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"currency": {
+					"name": "currency",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"subtotal": {
+					"name": "subtotal",
+					"type": "numeric(12, 2)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"tax": {
+					"name": "tax",
+					"type": "numeric(12, 2)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"tip": {
+					"name": "tip",
+					"type": "numeric(12, 2)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"total": {
+					"name": "total",
+					"type": "numeric(12, 2)",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"paymentLast4": {
+					"name": "paymentLast4",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"category": {
+					"name": "category",
+					"type": "category",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"lineItems": {
+					"name": "lineItems",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'[]'::jsonb"
+				},
+				"deductiblePct": {
+					"name": "deductiblePct",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"editedAt": {
+					"name": "editedAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"reviewedAt": {
+					"name": "reviewedAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"updatedAt": {
+					"name": "updatedAt",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"receipts_documentId_documents_id_fk": {
+					"name": "receipts_documentId_documents_id_fk",
+					"tableFrom": "receipts",
+					"tableTo": "documents",
+					"columnsFrom": ["documentId"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {
+				"receipts_documentId_unique": {
+					"name": "receipts_documentId_unique",
+					"nullsNotDistinct": false,
+					"columns": ["documentId"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {
+				"receipts_approved_has_date_and_total": {
+					"name": "receipts_approved_has_date_and_total",
+					"value": "\"receipts\".\"reviewedAt\" is null or (\"receipts\".\"purchasedOn\" is not null and \"receipts\".\"total\" is not null)"
+				}
+			},
+			"isRLSEnabled": false
+		}
+	},
+	"enums": {
+		"public.category": {
+			"name": "category",
+			"schema": "public",
+			"values": [
+				"meals",
+				"travel",
+				"lodging",
+				"vehicle",
+				"supplies",
+				"software",
+				"equipment",
+				"advertising",
+				"utilities",
+				"professional_services",
+				"other"
+			]
+		},
+		"public.effort": {
+			"name": "effort",
+			"schema": "public",
+			"values": ["low", "medium", "high", "xhigh", "max"]
+		},
+		"public.run_status": {
+			"name": "run_status",
+			"schema": "public",
+			"values": ["queued", "running", "succeeded", "needs_review", "failed"]
+		}
+	},
+	"schemas": {},
+	"sequences": {},
+	"roles": {},
+	"policies": {},
+	"views": {},
+	"_meta": {
+		"columns": {},
+		"schemas": {},
+		"tables": {}
+	}
+}

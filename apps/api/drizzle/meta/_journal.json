@@ -43,6 +43,13 @@
 			"when": 1796174158473,
 			"tag": "0005_document_storage_key",
 			"breakpoints": true
+		},
+		{
+			"idx": 6,
+			"version": "7",
+			"when": 1796226841012,
+			"tag": "0006_approved_receipts_have_date_and_total",
+			"breakpoints": true
 		}
 	]
 }

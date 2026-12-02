@@ -1,20 +1,21 @@
 import { createHash } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { join, normalize } from "node:path";
+import { existsSync } from "node:fs";
 import {
 	API_PREFIX,
 	Category,
 	type DocumentDetailDto,
-	type ImageMimeType,
 	LineItem,
+	MAX_RECEIPT_YEAR,
+	MIN_RECEIPT_YEAR,
 	type ReceiptPatch,
 	StoredAmount,
-	SUPPORTED_MIME_TYPES,
+	StoredDate,
 	THUMB_WIDTHS,
 	type UploadResponse,
 } from "@receipts/schemas";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { UNSURE_COMMIT_DELAY_SECONDS } from "./cleanup";
 import {
@@ -25,11 +26,13 @@ import {
 } from "./db/schema";
 import type { Deps } from "./deps";
 import { toReceiptDto, toRunDto, toSummaryDto } from "./dto";
+import { imageTypeOf } from "./image-type";
 import { buildInsights } from "./insights";
 import { buildReport } from "./report";
 import { queueRun } from "./runs";
 import { OI_SPAN_KIND, withSpan } from "./telemetry";
 import { loadThumb, parseThumbWidth } from "./thumbs";
+import { webHandler } from "./web";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
@@ -54,10 +57,23 @@ const summaryReceiptColumns = {
 	reviewedAt: receipts.reviewedAt,
 };
 
+/** Postgres text and jsonb cannot hold a null byte. */
+const Text = (max: number) =>
+	z
+		.string()
+		.max(max)
+		.refine((s) => !s.includes("\u0000"), "must not contain a null byte");
+
+// Far past any printed receipt, and small enough that the list stays light.
+const MAX_MERCHANT_LENGTH = 200;
+const MAX_ITEM_DESCRIPTION_LENGTH = 500;
+const MAX_LINE_ITEMS = 500;
+const MAX_JSON_BODY_BYTES = 1024 * 1024;
+
 const PatchSchema = z
 	.object({
-		merchant: z.string().nullable(),
-		purchasedOn: z.iso.date().nullable(),
+		merchant: Text(MAX_MERCHANT_LENGTH).nullable(),
+		purchasedOn: StoredDate.nullable(),
 		currency: z
 			.string()
 			.regex(/^[A-Z]{3}$/)
@@ -71,26 +87,41 @@ const PatchSchema = z
 			.regex(/^\d{4}$/)
 			.nullable(),
 		category: Category.nullable(),
-		lineItems: z.array(
-			LineItem.extend({
-				amount: StoredAmount.nullable(),
-				kind: LineItem.shape.kind.default(null),
-			}),
-		),
+		lineItems: z
+			.array(
+				LineItem.extend({
+					description: Text(MAX_ITEM_DESCRIPTION_LENGTH),
+					amount: StoredAmount.nullable(),
+					kind: LineItem.shape.kind.default(null),
+				}),
+			)
+			.max(MAX_LINE_ITEMS),
 		deductiblePct: z.number().int().min(0).max(100).nullable(),
 		approve: z.boolean(),
 	})
 	.partial()
 	.strict();
 
-const YearSchema = z.coerce.number().int().min(1900).max(2200);
+const YearSchema = z
+	.string()
+	.regex(/^\d{4}$/)
+	.transform(Number)
+	.pipe(z.number().min(MIN_RECEIPT_YEAR).max(MAX_RECEIPT_YEAR));
+const yearOf = (c: Context) =>
+	YearSchema.safeParse(c.req.query("year") ?? String(new Date().getFullYear()));
 
 const IMMUTABLE = "private, max-age=31536000, immutable";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const isSupportedMime = (mime: string): mime is ImageMimeType =>
-	(SUPPORTED_MIME_TYPES as readonly string[]).includes(mime);
+const MAX_FILENAME_LENGTH = 255;
+
+/** The name without control characters, where a null byte fails the insert, cut to a length any list can show. */
+function cleanFilename(name: string) {
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point
+	const clean = name.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+	return Array.from(clean).slice(0, MAX_FILENAME_LENGTH).join("") || "receipt";
+}
 
 export type AppOptions = { webDist?: string };
 
@@ -98,6 +129,11 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	const { db, storage, extractor } = deps;
 	const app = new Hono();
 	const api = new Hono();
+
+	app.use("*", async (c, next) => {
+		await next();
+		c.res.headers.set("x-content-type-options", "nosniff");
+	});
 
 	const fail = (
 		c: Context,
@@ -202,14 +238,15 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (declared > MAX_UPLOAD_BYTES + 64 * 1024)
 			return fail(c, 413, "file too large");
 
-		const form = await c.req.parseBody();
+		const form = await c.req.parseBody().catch(() => undefined);
+		if (!form) return fail(c, 400, "malformed form body");
 		const file = form.file;
 		if (!(file instanceof File)) return fail(c, 400, 'missing "file" field');
-		if (!isSupportedMime(file.type))
-			return fail(c, 415, `unsupported type ${file.type || "unknown"}`);
 		if (file.size > MAX_UPLOAD_BYTES) return fail(c, 413, "file too large");
 
 		const bytes = new Uint8Array(await file.arrayBuffer());
+		const mimeType = await imageTypeOf(bytes);
+		if (!mimeType) return fail(c, 415, "the file is not a JPEG, PNG or WebP");
 		const sha256 = createHash("sha256").update(bytes).digest("hex");
 
 		const existing = await db
@@ -219,7 +256,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (existing[0]) return duplicate(c, existing[0]);
 
 		const storageKey = newStorageKey();
-		await storage.put(storageKey, bytes, file.type);
+		await storage.put(storageKey, bytes, mimeType);
 		const created = await db
 			.transaction(async (tx) => {
 				const [inserted] = await tx
@@ -227,8 +264,8 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 					.values({
 						sha256,
 						storageKey,
-						filename: file.name || "receipt",
-						mimeType: file.type,
+						filename: cleanFilename(file.name),
+						mimeType,
 						sizeBytes: bytes.byteLength,
 					})
 					.onConflictDoNothing({ target: documents.sha256 })
@@ -387,73 +424,101 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		return c.body(null, 204);
 	});
 
-	api.patch("/documents/:id/receipt", async (c) => {
-		const id = c.req.param("id");
-		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
-		const body = await c.req.json().catch(() => undefined);
-		const parsed = PatchSchema.safeParse(body);
-		if (!parsed.success) return fail(c, 400, z.prettifyError(parsed.error));
-		const { approve, ...fields }: ReceiptPatch = parsed.data;
+	api.patch(
+		"/documents/:id/receipt",
+		bodyLimit({
+			maxSize: MAX_JSON_BODY_BYTES,
+			onError: (c) => fail(c, 413, "request body too large"),
+		}),
+		async (c) => {
+			const id = c.req.param("id");
+			if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
+			const body = await c.req.json().catch(() => undefined);
+			const parsed = PatchSchema.safeParse(body);
+			if (!parsed.success) return fail(c, 400, z.prettifyError(parsed.error));
+			const { approve, ...fields }: ReceiptPatch = parsed.data;
 
-		const [doc] = await db.select().from(documents).where(eq(documents.id, id));
-		if (!doc) return fail(c, 404, "not found");
+			// An approved receipt has a date and a total, and a check constraint
+			// holds the table to it. The row locks make the read of the current
+			// values and the write one step, so a concurrent edit that clears
+			// either value cannot land between them.
+			return db.transaction(async (tx) => {
+				const [doc] = await tx
+					.select({ id: documents.id })
+					.from(documents)
+					.where(eq(documents.id, id))
+					.for("no key update");
+				if (!doc) return fail(c, 404, "not found");
+				const [current] = await tx
+					.select({ purchasedOn: receipts.purchasedOn, total: receipts.total })
+					.from(receipts)
+					.where(eq(receipts.documentId, id))
+					.for("update");
 
-		if (approve) {
-			const [current] = await db
-				.select({ purchasedOn: receipts.purchasedOn, total: receipts.total })
-				.from(receipts)
-				.where(eq(receipts.documentId, id));
-			const next = { purchasedOn: null, total: null, ...current, ...fields };
-			const missing = [
-				next.purchasedOn === null && "a date",
-				next.total === null && "a total",
-			].filter(Boolean);
-			if (missing.length > 0)
-				return fail(
-					c,
-					400,
-					`cannot approve a receipt without ${missing.join(" or ")}`,
-				);
-		}
+				if (approve) {
+					const next = {
+						purchasedOn: null,
+						total: null,
+						...current,
+						...fields,
+					};
+					const missing = [
+						next.purchasedOn === null && "a date",
+						next.total === null && "a total",
+					].filter(Boolean);
+					if (missing.length > 0)
+						return fail(
+							c,
+							400,
+							`cannot approve a receipt without ${missing.join(" or ")}`,
+						);
+				}
 
-		// An approved receipt has a date and a total. Clearing either one sends
-		// the receipt back to review, where the page asks for the value again.
-		const clearsRequired = fields.purchasedOn === null || fields.total === null;
-		const unapprove =
-			approve === false || (approve === undefined && clearsRequired);
-		const now = new Date();
-		const values = {
-			...fields,
-			...(Object.keys(fields).length > 0 ? { editedAt: now } : {}),
-			...(approve
-				? { reviewedAt: now }
-				: unapprove
-					? { reviewedAt: null }
-					: {}),
-		};
-		const [row] = await db
-			.insert(receipts)
-			.values({ documentId: id, ...values })
-			.onConflictDoUpdate({
-				target: receipts.documentId,
-				set: { ...values, updatedAt: now },
-			})
-			.returning();
-		return c.json(toReceiptDto(row as NonNullable<typeof row>));
-	});
+				// Clearing the date or total sends the receipt back to review,
+				// where the page asks for the value again.
+				const clearsRequired =
+					fields.purchasedOn === null || fields.total === null;
+				const unapprove =
+					approve === false || (approve === undefined && clearsRequired);
+				const now = new Date();
+				const values = {
+					...fields,
+					...(Object.keys(fields).length > 0 ? { editedAt: now } : {}),
+					...(approve
+						? { reviewedAt: now }
+						: unapprove
+							? { reviewedAt: null }
+							: {}),
+				};
+				// Postgres checks an insert's own values before it finds the
+				// conflict, so an existing receipt takes a plain update.
+				const [row] = current
+					? await tx
+							.update(receipts)
+							.set({ ...values, updatedAt: now })
+							.where(eq(receipts.documentId, id))
+							.returning()
+					: await tx
+							.insert(receipts)
+							.values({ documentId: id, ...values })
+							.onConflictDoUpdate({
+								target: receipts.documentId,
+								set: { ...values, updatedAt: now },
+							})
+							.returning();
+				return c.json(toReceiptDto(row as NonNullable<typeof row>));
+			});
+		},
+	);
 
 	api.get("/report", async (c) => {
-		const year = YearSchema.safeParse(
-			c.req.query("year") ?? new Date().getFullYear(),
-		);
+		const year = yearOf(c);
 		if (!year.success) return fail(c, 400, "invalid year");
 		return c.json(await buildReport(db, year.data));
 	});
 
 	api.get("/insights", async (c) => {
-		const year = YearSchema.safeParse(
-			c.req.query("year") ?? new Date().getFullYear(),
-		);
+		const year = yearOf(c);
 		if (!year.success) return fail(c, 400, "invalid year");
 		return c.json(await buildInsights(db, year.data));
 	});
@@ -463,18 +528,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	app.route(API_PREFIX, api);
 
 	const { webDist } = opts;
-	if (webDist && existsSync(webDist)) {
-		app.get("*", async (c) => {
-			const rel = normalize(c.req.path).replace(/^(\.\.[/\\])+/, "");
-			const candidate = join(webDist, rel);
-			const inDist = candidate.startsWith(webDist);
-			const target =
-				inDist && existsSync(candidate) && statSync(candidate).isFile()
-					? candidate
-					: join(webDist, "index.html");
-			return new Response(Bun.file(target));
-		});
-	}
+	if (webDist && existsSync(webDist)) app.get("*", webHandler(webDist));
 
 	return app;
 }

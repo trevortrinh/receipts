@@ -3,7 +3,13 @@ import type { UploadResponse } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { CLEANUP_QUEUE } from "../src/cleanup";
 import { documents, extractionRuns } from "../src/db/schema";
-import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
+import {
+	createTestHarness,
+	type Harness,
+	pngBlob,
+	pngBytes,
+	upload,
+} from "./helpers";
 
 let h: Harness;
 beforeAll(async () => {
@@ -95,6 +101,61 @@ describe("upload", () => {
 		const file = await h.app.request(`/api/documents/${document.id}/file`);
 		expect(file.status).toBe(200);
 		expect(file.headers.get("content-type")).toBe("image/png");
-		expect(await file.text()).toBe("fake-png-file");
+		expect(new Uint8Array(await file.arrayBuffer())).toEqual(pngBytes("file"));
 	});
+
+	test("stores the type the bytes hold, not the one the name claims", async () => {
+		const misnamed = new File([pngBytes("misnamed")], "photo.jpg", {
+			type: "image/jpeg",
+		});
+		const res = await upload(h, misnamed);
+		expect(res.status).toBe(201);
+		const { document } = (await res.json()) as UploadResponse;
+		const file = await h.app.request(`/api/documents/${document.id}/file`);
+		expect(file.headers.get("content-type")).toBe("image/png");
+	});
+
+	test.each([
+		["empty", new Uint8Array()],
+		["text", new TextEncoder().encode("just some text")],
+		["html", new TextEncoder().encode("<!doctype html><p>hi</p>")],
+		["pdf", new TextEncoder().encode("%PDF-1.7\n%\xe2\xe3\n1 0 obj\n")],
+		["zip", new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0])],
+		["truncated png", pngBytes("truncated").subarray(0, 60)],
+	])(
+		"answers 415 for %s bytes named .png and stores nothing",
+		async (_, bytes) => {
+			const before = h.blobs.size;
+			const res = await upload(
+				h,
+				new File([bytes], "r.png", { type: "image/png" }),
+			);
+			expect(res.status).toBe(415);
+			expect(h.blobs.size).toBe(before);
+		},
+	);
+
+	test("cleans control characters from the filename and caps its length", async () => {
+		const res = await upload(
+			h,
+			new File([pngBytes("named")], `a\u0000b\u0007c${"x".repeat(400)}.png`, {
+				type: "image/png",
+			}),
+		);
+		expect(res.status).toBe(201);
+		const { document } = (await res.json()) as UploadResponse;
+		expect(document.filename).toBe(`abc${"x".repeat(252)}`);
+	});
+
+	test.each(["multipart/form-data; boundary=zzz", "multipart/form-data"])(
+		"answers 400 for a malformed %s body",
+		async (contentType) => {
+			const res = await h.app.request("/api/documents", {
+				method: "POST",
+				headers: { "content-type": contentType },
+				body: "x",
+			});
+			expect(res.status).toBe(400);
+		},
+	);
 });
