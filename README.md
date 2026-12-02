@@ -6,6 +6,8 @@
 
 Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off.
 
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/YSiocC?referralCode=trevor)
+
 </div>
 
 OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve. The Write-offs page totals what you approved.
@@ -16,7 +18,7 @@ OCR reads each photo, Claude extracts the fields, and the review page shows wher
 
 Upload a photo, watch it get read, review it against the photo, approve it, and see it counted. Every receipt in the video is synthetic.
 
-https://github.com/user-attachments/assets/e79a6dd9-a8f8-460e-8169-5da7a0fd3087
+https://github.com/user-attachments/assets/050efa86-183c-4794-a6f9-4f4097f44a57
 
 | Receipts list with a preview              | Write-offs by category                                  |
 | ----------------------------------------- | ------------------------------------------------------- |
@@ -37,6 +39,7 @@ https://github.com/user-attachments/assets/e79a6dd9-a8f8-460e-8169-5da7a0fd3087
 
 ## Contents
 
+- [Deploy on Railway](#deploy-on-railway)
 - [Run it locally](#run-it-locally)
 - [Commands](#commands)
 - [Configuration](#configuration)
@@ -47,6 +50,37 @@ https://github.com/user-attachments/assets/e79a6dd9-a8f8-460e-8169-5da7a0fd3087
 - [Repository layout](#repository-layout)
 - [Build another extractor](#build-another-extractor)
 - [Contributing](#contributing)
+
+## Deploy on Railway
+
+[Deploy on Railway](https://railway.com/deploy/YSiocC?referralCode=trevor) creates the whole stack in one project. The only value you enter is `ANTHROPIC_API_KEY`.
+
+| Service    | What it is                                                                      |
+| ---------- | ------------------------------------------------------------------------------- |
+| `receipts` | The API, the worker, and the built web app in one container, on a public domain |
+| `ocr`      | The OCR service, on the private network only                                    |
+| `Postgres` | Receipts, runs, and the job queue                                               |
+| `photos`   | A storage bucket for the uploaded photos                                        |
+
+The first build takes a few minutes. When `receipts` shows **Online**, open its domain and drop in a receipt photo.
+
+The app has no sign-in. Anyone who has the URL can upload photos, read your receipts, and spend your API key, so keep the URL private or put the service behind your own access control.
+
+The template sets these variables for you. `receipts` builds from `apps/api/Dockerfile` at the repository root, and `ocr` builds from `apps/ocr`.
+
+| Service    | Variable                                   | Value                                            |
+| ---------- | ------------------------------------------ | ------------------------------------------------ |
+| `receipts` | `RAILWAY_DOCKERFILE_PATH`                  | `apps/api/Dockerfile`                            |
+| `receipts` | `ROLE`, `PORT`                             | `all`, `3000`                                    |
+| `receipts` | `DATABASE_URL`                             | `${{Postgres.DATABASE_URL}}`                     |
+| `receipts` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`    | `${{photos.ENDPOINT}}`, `REGION`, `BUCKET`       |
+| `receipts` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `${{photos.ACCESS_KEY_ID}}`, `SECRET_ACCESS_KEY` |
+| `receipts` | `S3_FORCE_PATH_STYLE`                      | `false`                                          |
+| `receipts` | `OCR_URL`                                  | `http://${{ocr.RAILWAY_PRIVATE_DOMAIN}}:8866`    |
+| `receipts` | `WEB_ORIGIN`                               | `https://${{RAILWAY_PUBLIC_DOMAIN}}`             |
+| `ocr`      | `PORT`                                     | `8866`                                           |
+
+The template has no Phoenix service, and the production image exports no traces by default. To keep traces, run Phoenix and set `OTEL_EXPORTER_OTLP_ENDPOINT` on `receipts`.
 
 ## Run it locally
 
@@ -117,7 +151,7 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `S3_REGION`                                | `us-east-1`                                            | Storage region                                                                  |
 | `S3_FORCE_PATH_STYLE`                      | `true`                                                 | Put the bucket in the URL path. Set `false` for stores that want it in the host |
 | `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                     |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces                                                             |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces. Empty exports none, as in the production image             |
 | `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                        |
 | `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                          |
 | `PORT`                                     | `3000`                                                 | API port                                                                        |

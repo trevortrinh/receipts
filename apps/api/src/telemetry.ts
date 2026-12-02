@@ -14,6 +14,7 @@ import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 
 export const OI_SPAN_KIND = "openinference.span.kind";
 
+/** An empty endpoint keeps trace ids on runs but exports nothing. */
 export function initTelemetry(otlpEndpoint: string) {
 	// Export failures only surface through diag; without a logger a rejected
 	// export (Phoenix answers 415 to OTLP JSON) drops every span silently.
@@ -23,13 +24,15 @@ export function initTelemetry(otlpEndpoint: string) {
 			"service.name": "receipts-api",
 			"openinference.project.name": "receipts",
 		}),
-		spanProcessors: [
-			new BatchSpanProcessor(
-				new OTLPTraceExporter({
-					url: `${otlpEndpoint.replace(/\/$/, "")}/v1/traces`,
-				}),
-			),
-		],
+		spanProcessors: otlpEndpoint
+			? [
+					new BatchSpanProcessor(
+						new OTLPTraceExporter({
+							url: `${otlpEndpoint.replace(/\/$/, "")}/v1/traces`,
+						}),
+					),
+				]
+			: [],
 	});
 	provider.register();
 	return { shutdown: () => provider.shutdown() };
