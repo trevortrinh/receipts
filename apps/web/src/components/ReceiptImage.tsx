@@ -10,6 +10,7 @@ import {
 	setItemFocus,
 	useItemFocus,
 } from "@/lib/fields";
+import { useShortcuts } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { useZoomPan } from "./useZoomPan";
 
@@ -51,6 +52,7 @@ export function ReceiptImage({
 		panToBox,
 	} = useZoomPan();
 	const focused = useItemFocus();
+	useShortcuts({ "+": zoomIn, "=": zoomIn, "-": zoomOut, "0": fit });
 
 	// Focus, unlike hover, means the user is working on that value, so bring
 	// its box into view. The latest maps are read through a ref so the
