@@ -6,7 +6,7 @@ import {
 	CLEANUP_QUEUE,
 	type CleanupJob,
 	createCleanupQueue,
-	processCleanup,
+	runCleanupJob,
 	sendCleanupJob,
 } from "../src/cleanup";
 import { loadConfig } from "../src/config";
@@ -113,7 +113,7 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 			const failures: unknown[] = [];
 			for (const job of jobs) {
 				try {
-					await processCleanup(storage, job.data);
+					await runCleanupJob(storage, job);
 					await boss.complete(CLEANUP_QUEUE, job.id);
 				} catch (err) {
 					await boss.fail(CLEANUP_QUEUE, job.id, { message: String(err) });

@@ -175,6 +175,31 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		return c.json(body, 200);
 	}
 
+	// A failed upload has already stored its photo. The key is new to that
+	// upload, so removing it is safe once no row names it. A lost connection
+	// can report a commit that succeeded as failed, so the row is checked
+	// first, and a check that fails leaves the object in place. Only that
+	// case and a crash between the put and the insert leave an object that
+	// no row names.
+	async function removeUnownedPhoto(storageKey: string) {
+		try {
+			const [owner] = await db
+				.select({ id: documents.id })
+				.from(documents)
+				.where(eq(documents.storageKey, storageKey));
+			if (owner) return;
+			await storage
+				.delete(storageKey)
+				.catch(() =>
+					db.transaction((tx) =>
+						deps.enqueueCleanup(tx, { storageKey, documentId: null }),
+					),
+				);
+		} catch (err) {
+			console.error(`upload failed and left ${storageKey} in storage:`, err);
+		}
+	}
+
 	api.post("/documents", async (c) => {
 		const declared = Number(c.req.header("content-length") ?? 0);
 		if (declared > MAX_UPLOAD_BYTES + 64 * 1024)
@@ -196,30 +221,33 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 			.where(eq(documents.sha256, sha256));
 		if (existing[0]) return duplicate(c, existing[0]);
 
-		// A crash between the put and the insert leaves one object that no row
-		// names. Nothing reads it, and nothing removes it.
 		const storageKey = newStorageKey();
 		await storage.put(storageKey, bytes, file.type);
-		const created = await db.transaction(async (tx) => {
-			const [inserted] = await tx
-				.insert(documents)
-				.values({
-					sha256,
-					storageKey,
-					filename: file.name || "receipt",
-					mimeType: file.type,
-					sizeBytes: bytes.byteLength,
-				})
-				.onConflictDoNothing({ target: documents.sha256 })
-				.returning();
-			if (!inserted) {
-				// Another upload of the same photo won, so no document owns the
-				// object this one stored.
-				await deps.enqueueCleanup(tx, { storageKey, documentId: null });
-				return undefined;
-			}
-			return { inserted, run: await queueRun(tx, deps, inserted.id) };
-		});
+		const created = await db
+			.transaction(async (tx) => {
+				const [inserted] = await tx
+					.insert(documents)
+					.values({
+						sha256,
+						storageKey,
+						filename: file.name || "receipt",
+						mimeType: file.type,
+						sizeBytes: bytes.byteLength,
+					})
+					.onConflictDoNothing({ target: documents.sha256 })
+					.returning();
+				if (!inserted) {
+					// Another upload of the same photo won, so no document owns the
+					// object this one stored.
+					await deps.enqueueCleanup(tx, { storageKey, documentId: null });
+					return undefined;
+				}
+				return { inserted, run: await queueRun(tx, deps, inserted.id) };
+			})
+			.catch(async (err) => {
+				await removeUnownedPhoto(storageKey);
+				throw err;
+			});
 
 		if (!created) {
 			const [winner] = await db
