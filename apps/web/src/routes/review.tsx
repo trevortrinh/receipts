@@ -292,6 +292,8 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 	const [justApproved, setJustApproved] = useState(false);
 	const [attempt, setAttempt] = useState(0);
 	const [deleting, setDeleting] = useState(false);
+	// The server unapproved the receipt because a save cleared its date or total.
+	const [lostApproval, setLostApproval] = useState(false);
 
 	const defaults = useRef(toFormValues(doc.receipt));
 	const form = useReviewForm(defaults);
@@ -304,8 +306,11 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 			await queryClient.cancelQueries({ queryKey: ["document", doc.id] });
 			return api.patchReceipt(doc.id, patch);
 		},
-		onSaved: (receipt, merged) => {
+		onSaved: (receipt, merged, patch) => {
 			const before = receiptTitle(doc.receipt);
+			if (patch.approve !== undefined) setLostApproval(false);
+			else if (doc.receipt?.reviewedAt != null && receipt.reviewedAt === null)
+				setLostApproval(true);
 			for (const key of merged.changed)
 				form.setFieldValue(key, merged.values[key]);
 			if (merged.changed.length > 0) setChanged(new Set(merged.changed));
@@ -597,7 +602,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 						)}
 						{!approved &&
 							!busy &&
-							(confirming ? reasons : issues).length > 0 && (
+							(lostApproval || (confirming ? reasons : issues).length > 0) && (
 								<Notice
 									key="issues"
 									id="review-issues"
@@ -630,8 +635,15 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 										)
 									}
 								>
+									{lostApproval &&
+										!confirming &&
+										"This receipt is no longer approved, so it is out of your write-offs. "}
 									{(confirming ? reasons : issues.map((i) => i.text)).join(" ")}
 									{confirming && " Approve anyway?"}
+									{lostApproval &&
+										!confirming &&
+										!blocked &&
+										" Approve it again to count it."}
 								</Notice>
 							)}
 						{showApprovedNotice && (

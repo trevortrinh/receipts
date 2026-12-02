@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { DocumentSummaryDto, UploadResponse } from "@receipts/schemas";
+import type {
+	DocumentDetailDto,
+	DocumentSummaryDto,
+	UploadResponse,
+} from "@receipts/schemas";
 import { eq } from "drizzle-orm";
 import { extractionRuns } from "../src/db/schema";
 import {
@@ -101,6 +105,35 @@ describe("approval", () => {
 		expect(fixed.status).toBe(200);
 		expect(
 			((await fixed.json()) as { reviewedAt: string | null }).reviewedAt,
+		).not.toBeNull();
+	});
+
+	test.each([[{ total: null }], [{ purchasedOn: null }]])(
+		"an approved receipt cleared with %j returns to review",
+		async (cleared) => {
+			const docId = await extractedDoc();
+			expect((await patch(docId, { approve: true })).status).toBe(200);
+
+			const res = await patch(docId, cleared);
+			expect(res.status).toBe(200);
+			expect(await res.json()).toMatchObject({ ...cleared, reviewedAt: null });
+
+			const detail = (await (
+				await h.app.request(`/api/documents/${docId}`)
+			).json()) as DocumentDetailDto;
+			expect(detail.receipt).toMatchObject({ ...cleared, reviewedAt: null });
+		},
+	);
+
+	test("an approved receipt stays approved when its date or total changes to another value", async () => {
+		const docId = await extractedDoc();
+		await patch(docId, { approve: true });
+		const res = await patch(docId, {
+			total: "12.00",
+			purchasedOn: "2026-03-15",
+		});
+		expect(
+			((await res.json()) as { reviewedAt: string | null }).reviewedAt,
 		).not.toBeNull();
 	});
 

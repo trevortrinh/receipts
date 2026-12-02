@@ -160,7 +160,7 @@ export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
  *   GET    /documents/:id/file     -> image bytes
  *   DELETE /documents/:id          -> 204, with its runs, receipt and stored image
  *   POST   /documents/:id/rerun    -> RunDto (queued)
- *   PATCH  /documents/:id/receipt  body ReceiptPatch -> ReceiptDto
+ *   PATCH  /documents/:id/receipt  body ReceiptPatch -> ReceiptDto (clearing the date or total of an approved receipt unapproves it)
  *   GET    /report?year=2026       -> ReportDto
  *   GET    /insights?year=2026     -> InsightsDto
  *   GET    /health                 -> { ok: true }

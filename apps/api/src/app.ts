@@ -328,11 +328,20 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 				);
 		}
 
+		// An approved receipt has a date and a total. Clearing either one sends
+		// the receipt back to review, where the page asks for the value again.
+		const clearsRequired = fields.purchasedOn === null || fields.total === null;
+		const unapprove =
+			approve === false || (approve === undefined && clearsRequired);
 		const now = new Date();
 		const values = {
 			...fields,
 			...(Object.keys(fields).length > 0 ? { editedAt: now } : {}),
-			...(approve === undefined ? {} : { reviewedAt: approve ? now : null }),
+			...(approve
+				? { reviewedAt: now }
+				: unapprove
+					? { reviewedAt: null }
+					: {}),
 		};
 		const [row] = await db
 			.insert(receipts)

@@ -15,8 +15,8 @@ type Options = {
 	/** The form as it stands. Read when a request goes out and again when its answer arrives. */
 	form: () => FormValues;
 	send: (patch: ReceiptPatch) => Promise<ReceiptDto>;
-	/** `merged.changed` names the fields whose form value must change to the server's. */
-	onSaved: (receipt: ReceiptDto, merged: Merged) => void;
+	/** `merged.changed` names the fields whose form value must change to the server's. `patch` is what the request carried. */
+	onSaved: (receipt: ReceiptDto, merged: Merged, patch: ReceiptPatch) => void;
 	onStatus: (status: SaveStatus) => void;
 };
 
@@ -63,7 +63,7 @@ export function createAutosave(initial: FormValues, options: () => Options) {
 				const receipt = await send(patch);
 				// Usually a no-op. If something else changed the receipt while this
 				// save was out, e.g. a read finishing, its values arrive here.
-				onSaved(receipt, adopt(receipt, told));
+				onSaved(receipt, adopt(receipt, told), patch);
 				onStatus({ kind: "saved" });
 				return true;
 			} catch (e) {
