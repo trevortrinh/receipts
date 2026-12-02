@@ -1,6 +1,52 @@
+<div align="center">
+
+<img src="apps/web/public/icon-192.png" width="72" alt="" />
+
 # receipts
 
-Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off. OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from.
+Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off.
+
+</div>
+
+OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve. The Write-offs page totals what you approved.
+
+![The review page: the receipt as a ledger beside its photo, with the total lit on both](docs/media/review.png)
+
+## Demo
+
+Upload a photo, watch it get read, review it against the photo, approve it, and see it counted. Every receipt in the video is synthetic.
+
+https://github.com/user-attachments/assets/e79a6dd9-a8f8-460e-8169-5da7a0fd3087
+
+| Receipts list with a preview              | Write-offs by category                                  |
+| ----------------------------------------- | ------------------------------------------------------- |
+| ![Receipts list](docs/media/list.png)     | ![Write-offs page](docs/media/write-offs.png)           |
+| **Insights from line items**              | **Dark mode, with four color palettes**                 |
+| ![Insights page](docs/media/insights.png) | ![Review page in dark mode](docs/media/review-dark.png) |
+
+`just demo` records the video and the screenshots again after a UI change. It starts a scratch stack with real OCR and Claude, uploads the synthetic receipts from `evals/cases/`, and drives the app with Playwright. It needs `just infra`, `ffmpeg`, and your API key, and it costs a few cents.
+
+## What it does
+
+- **Reads the photo twice.** OCR finds the text lines and their boxes. Claude reads the photo and the OCR text and returns typed fields.
+- **Shows its work.** Each value links to the line on the photo it came from. Hover a value to light its box, or click a box to edit its value.
+- **Flags what to check.** Code checks that the items add up to the subtotal and that subtotal, tax, and tip add up to the total. A receipt that fails a check waits under **Needs review**.
+- **Saves as you go.** An edit saves when you leave the field. Your edits and approvals survive every rerun.
+- **Counts only what you approved.** Write-offs and Insights sum approved receipts, per currency, and Write-offs exports a CSV.
+- **Works from the keyboard.** `j` and `k` move through the queue, `a` approves, and `?` lists every shortcut.
+
+## Contents
+
+- [Run it locally](#run-it-locally)
+- [Commands](#commands)
+- [Configuration](#configuration)
+- [Architecture](#architecture)
+- [Evals](#evals)
+- [Scaling](#scaling)
+- [Tests](#tests)
+- [Repository layout](#repository-layout)
+- [Build another extractor](#build-another-extractor)
+- [Contributing](#contributing)
 
 ## Run it locally
 
@@ -49,6 +95,7 @@ Run `just` to list every command. The common ones:
 | `just check`                    | Biome lint and format check, then typecheck every package            |
 | `just fmt`                      | Fix lint and formatting                                              |
 | `just eval`                     | Run the eval set against the models in `evals/eval.config.ts`        |
+| `just demo`                     | Record the README video and screenshots into `docs/media`            |
 | `just psql`                     | Open `psql` on the app database                                      |
 | `just db-generate`              | Generate a migration after you edit `apps/api/src/db/schema.ts`      |
 | `just build-image`              | Build the production API image, which also serves the built web app  |
@@ -257,9 +304,9 @@ Pass Playwright options through, for example `just e2e -g autosave` or `just e2e
 | `packages/schemas`   | Zod schemas and API types shared by every package                           |
 | `packages/extractor` | Claude extraction, grounding, and checks. Used by the worker and the evals. |
 | `evals`              | Eval cases and the code that runs and scores them                           |
-| `e2e`                | Playwright browser tests and the stack they start                           |
+| `e2e`                | Playwright browser tests, the stack they start, and the demo recorder       |
 | `scripts`            | Load tools for the OCR service and the whole pipeline                       |
-| `docs`               | The extraction playbook                                                     |
+| `docs`               | The extraction playbook, and the README's video and screenshots             |
 | `.github/settings`   | A record of the GitHub merge settings and the ruleset on `main`             |
 
 ## Build another extractor

@@ -44,6 +44,10 @@ test: test-db
 e2e *args:
     cd e2e && ./node_modules/.bin/playwright test "$@"
 
+# Record the README's demo video and screenshots into docs/media (needs `just infra`, ffmpeg and ANTHROPIC_API_KEY)
+demo:
+    cd e2e && bun --no-env-file demo.ts
+
 # Lint, format check and typecheck
 check:
     ./node_modules/.bin/biome check .

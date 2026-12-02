@@ -193,7 +193,11 @@ async function stop({ child }: Service) {
 	clearTimeout(timer);
 }
 
-export default async function globalSetup() {
+/**
+ * One scratch stack. `extractor` is merged over the API's settings: the suite
+ * passes the fake extractor, the demo recorder passes real OCR and Claude.
+ */
+export async function startStack(extractor: NodeJS.ProcessEnv) {
 	await dropLeftovers();
 	const database = `${PREFIX}${process.pid}_${randomBytes(3).toString("hex")}`;
 	await withAdmin((db) => db.query(`create database "${database}"`));
@@ -221,13 +225,12 @@ export default async function globalSetup() {
 				S3_BUCKET: bucketOf(database),
 				S3_ACCESS_KEY_ID: S3.accessKeyId,
 				S3_SECRET_ACCESS_KEY: S3.secretAccessKey,
-				FAKE_EXTRACTOR: "1",
-				OCR_URL: NOWHERE,
 				OTEL_EXPORTER_OTLP_ENDPOINT: NOWHERE,
 				ROLE: "all",
 				HOST: "127.0.0.1",
 				PORT: String(apiPort),
 				WEB_ORIGIN: webUrl,
+				...extractor,
 			},
 		);
 		services.push(api);
@@ -250,12 +253,17 @@ export default async function globalSetup() {
 		services.push(web);
 		await waitFor(webUrl, web, "Vite");
 
-		process.env.E2E_BASE_URL = webUrl;
-		process.env.E2E_API_URL = apiUrl;
-		process.env.E2E_DATABASE_URL = databaseURL;
+		return { webUrl, apiUrl, databaseURL, teardown };
 	} catch (err) {
 		await teardown();
 		throw err;
 	}
-	return teardown;
+}
+
+export default async function globalSetup() {
+	const stack = await startStack({ FAKE_EXTRACTOR: "1", OCR_URL: NOWHERE });
+	process.env.E2E_BASE_URL = stack.webUrl;
+	process.env.E2E_API_URL = stack.apiUrl;
+	process.env.E2E_DATABASE_URL = stack.databaseURL;
+	return stack.teardown;
 }
