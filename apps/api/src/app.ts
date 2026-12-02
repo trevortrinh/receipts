@@ -116,7 +116,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const MAX_FILENAME_LENGTH = 255;
 
-/** The name without control characters, which Postgres text cannot always hold, cut to a length any list can show. */
+/** The name without control characters, where a null byte fails the insert, cut to a length any list can show. */
 function cleanFilename(name: string) {
 	// biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point
 	const clean = name.replace(/[\u0000-\u001f\u007f]/g, "").trim();

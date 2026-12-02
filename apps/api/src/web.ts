@@ -5,7 +5,11 @@ import type { Context } from "hono";
 
 const HASHED_ASSET = "public, max-age=31536000, immutable";
 
-/** Allows the page's own files and the inline scripts it ships, and nothing else. */
+/**
+ * Allows the page's own files and the inline scripts it ships. Styles also
+ * allow inline, because Radix dialogs and motion add style elements at run
+ * time.
+ */
 function contentSecurityPolicy(html: string) {
 	const inlineScripts = [
 		...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g),
