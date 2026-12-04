@@ -115,11 +115,11 @@ Every server finding was reproduced by the lead before it was fixed. Fixes are i
 
 ### Uploads the app accepted and could not read
 
-| Found                                                                                 | Cause                                                   | Fix                                                                                       |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Photos from 7.5 MB to 15 MB, or over 8000 px on a side, always failed.                | The model API's limits are lower than the upload limit. | The worker resizes and re-encodes a photo that is over either limit before the call.      |
+| Found                                                                                 | Cause                                                   | Fix                                                                                              |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Photos from 7.5 MB to 15 MB, or over 8000 px on a side, always failed.                | The model API's limits are lower than the upload limit. | The worker resizes and re-encodes a photo that is over either limit before the call.             |
 | A text file named `photo.jpg` was accepted, stored as `image/jpeg`, and failed later. | The type came from the filename.                        | The type comes from the bytes, decoded in full. Anything but JPEG, PNG, WebP, or a PDF gets 415. |
-| A null byte in the filename, and a broken multipart body, each returned 500.          | Neither was handled.                                    | Filenames are cleaned and cut to length. A broken body gets 400.                          |
+| A null byte in the filename, and a broken multipart body, each returned 500.          | Neither was handled.                                    | Filenames are cleaned and cut to length. A broken body gets 400.                                 |
 
 ### Requests with no limit
 
