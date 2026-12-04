@@ -85,7 +85,9 @@ export function renderRequest(input: ExtractInput, promptVersion: string) {
 export async function extractReceipt(
 	input: ExtractInput,
 	config: ExtractConfig,
-	client: Anthropic = new Anthropic(),
+	// The caller's extract_receipt span is the LLM span. The SDK's own span
+	// under it would count every token and cent twice in Phoenix's totals.
+	client: Anthropic = new Anthropic({ openTelemetry: false }),
 ): Promise<ExtractResult> {
 	const prompt = getPrompt(config.promptVersion);
 
