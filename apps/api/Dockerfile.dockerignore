@@ -11,6 +11,8 @@
 .DS_Store
 apps/ocr
 samples
-evals/cases
+# The web build copies the sample receipts from the eval cases.
+evals/cases/*/*
+!evals/cases/*/image.*
 evals/results
 evals/.cache

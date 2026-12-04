@@ -47,6 +47,7 @@ import {
 	statusOf,
 	useReceiptQueue,
 } from "@/lib/queue";
+import { fetchSamples } from "@/lib/samples";
 import { useShortcuts } from "@/lib/shortcuts";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -496,6 +497,11 @@ export function DocumentsPage() {
 		},
 	});
 
+	const loadSamples = useMutation({
+		mutationFn: async () => upload.mutateAsync(await fetchSamples()),
+		onError: (e) => toast(e.message, "error"),
+	});
+
 	function accept(list: FileList | null) {
 		if (!list) return;
 		const all = [...list];
@@ -616,10 +622,21 @@ export function DocumentsPage() {
 					icon={<PrintingReceipt />}
 					title="No receipts yet"
 					action={
-						<Button onClick={() => input.current?.click()}>
-							<Upload strokeWidth={1.5} />
-							Upload receipts
-						</Button>
+						<div className="flex flex-wrap justify-center gap-2">
+							<Button onClick={() => input.current?.click()}>
+								<Upload strokeWidth={1.5} />
+								Upload receipts
+							</Button>
+							<Button
+								variant="outline"
+								onClick={() => loadSamples.mutate()}
+								disabled={upload.isPending || loadSamples.isPending}
+							>
+								{loadSamples.isPending
+									? "Loading samples..."
+									: "Load sample receipts"}
+							</Button>
+						</div>
 					}
 				>
 					Drop photos of receipts here, or snap them with your phone. Each one

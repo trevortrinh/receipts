@@ -1,3 +1,4 @@
+import { SAMPLES } from "../../apps/web/src/lib/samples";
 import { expect, photo, rowById, test, visible } from "./fixtures";
 
 test("a dropped photo becomes a row that finishes reading", async ({
@@ -63,4 +64,37 @@ test("uploading a photo twice offers the receipt already there", async ({
 	await expect(
 		page.getByRole("heading", { level: 1, name: original.title }),
 	).toBeVisible();
+});
+
+test("an empty list can load the sample receipts", async ({ page }) => {
+	// The suite's database is shared, so the first list answers as a fresh install would.
+	let uploading = false;
+	await page.route(
+		(url) => url.pathname === "/api/documents",
+		(route) => {
+			const request = route.request();
+			if (request.method() === "POST") uploading = true;
+			if (request.method() !== "GET" || uploading) return route.continue();
+			return route.fulfill({ json: [] });
+		},
+	);
+	const uploaded: string[] = [];
+	page.on("response", async (r) => {
+		if (r.request().method() === "POST" && r.url().endsWith("/api/documents"))
+			uploaded.push((await r.json()).document.id);
+	});
+
+	await page.goto("/");
+	await expect(page.getByText("No receipts yet")).toBeVisible();
+	const button = page.getByRole("button", { name: "Load sample receipts" });
+	await button.click();
+	await expect(
+		page.getByRole("button", { name: "Loading samples..." }),
+	).toBeDisabled();
+
+	await expect
+		.poll(() => uploaded.length, { timeout: 20_000 })
+		.toBe(SAMPLES.length);
+	for (const id of uploaded) await expect(rowById(page, id)).toBeVisible();
+	await expect(page.getByText("No receipts yet")).toBeHidden();
 });
