@@ -59,6 +59,7 @@ https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 | `ocr worker` | The OCR service, on the private network only                                    |
 | `Postgres`   | Receipts, runs, and the job queue                                               |
 | `photos`     | A storage bucket for the uploaded photos                                        |
+| `phoenix`    | Phoenix, for traces, on a public domain behind a sign-in                        |
 
 The first build takes a few minutes. When `web server` shows **Online**, open its domain and drop in a receipt photo.
 
@@ -75,13 +76,18 @@ The template sets these variables for you. `web server` builds from `apps/api/Do
 | `web server` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `${{photos.ACCESS_KEY_ID}}`, `SECRET_ACCESS_KEY`       |
 | `web server` | `OCR_URL`                                  | `http://${{"ocr worker".RAILWAY_PRIVATE_DOMAIN}}:8866` |
 | `web server` | `WEB_ORIGIN`                               | `https://${{RAILWAY_PUBLIC_DOMAIN}}`                   |
+| `web server` | `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://${{phoenix.RAILWAY_PRIVATE_DOMAIN}}:6006`      |
+| `web server` | `PHOENIX_API_KEY`                          | `${{phoenix.PHOENIX_ADMIN_SECRET}}`                    |
+| `web server` | `PHOENIX_URL`                              | `https://${{phoenix.RAILWAY_PUBLIC_DOMAIN}}`           |
 | `ocr worker` | `PORT`                                     | `8866`                                                 |
+| `phoenix`    | `PHOENIX_SECRET`, `PHOENIX_ADMIN_SECRET`   | 64 random hex characters each, made at deploy          |
+| `phoenix`    | `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD`   | 24 random hex characters, made at deploy               |
 
-The template has no Phoenix service, and the production image exports no traces by default. To keep traces, run Phoenix and set `OTEL_EXPORTER_OTLP_ENDPOINT` on `web server`.
+Traces hold each receipt's OCR text and the fields Claude read, so Phoenix requires a sign-in. To open it, choose **Traces** in the app's top-right menu, or open the `phoenix` domain. Sign in as `admin@localhost` with the value of `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` from the `phoenix` service's variables. Phoenix then asks you to choose a new password. `web server` sends its spans with `PHOENIX_ADMIN_SECRET` as the API key, so no key has to be made in Phoenix.
 
 ### The Railway project as code
 
-`.railway/railway.ts` describes the whole Railway project: both services, Postgres, the bucket, the public domain, and every variable. The template behind the Deploy button is a snapshot of a project built from this file and nothing else. `ANTHROPIC_API_KEY` is the one value kept out of the file. It stays on Railway.
+`.railway/railway.ts` describes the whole Railway project: the three services, Postgres, the bucket, the public domains, and every variable. The template behind the Deploy button is a snapshot of a project built from this file and nothing else. `ANTHROPIC_API_KEY` is the one value kept out of the file. It stays on Railway.
 
 Railway does not read the file when it deploys, and the Deploy button does not use it. It takes effect only when you run the Railway CLI. To build the project from nothing and make a template from it:
 
@@ -91,7 +97,7 @@ railway config apply      # create everything the file describes
 railway templates create  # snapshot the project as a template
 ```
 
-The snapshot needs one pass in Railway's template editor, because it drops the value of every variable written as plain text. Type these again: `RAILWAY_DOCKERFILE_PATH` (`apps/api/Dockerfile`) and `PORT` (`3000`) on `web server`, `PORT` (`8866`) on `ocr worker`, and on `Postgres` the values `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, copied from the project. Leave `ANTHROPIC_API_KEY` empty so that the person who deploys is asked for it.
+The snapshot needs one pass in Railway's template editor, because it drops the value of every variable written as plain text. Type these again: `RAILWAY_DOCKERFILE_PATH` (`apps/api/Dockerfile`) and `PORT` (`3000`) on `web server`, `PORT` (`8866`) on `ocr worker`, and on `Postgres` the values `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, copied from the project. Leave `ANTHROPIC_API_KEY` empty so that the person who deploys is asked for it. The three `phoenix` variables are generated, not plain text. Each should show a `${{ secret(...) }}` function in the editor. If one is empty, type `${{ secret(64, "abcdef0123456789") }}` for the two secrets and `${{ secret(24, "abcdef0123456789") }}` for the password.
 
 On a project that already exists, `railway config plan` shows how the file differs from it, and `railway config apply` pushes the difference.
 
@@ -166,6 +172,8 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `S3_FORCE_PATH_STYLE`                      | `true`                                                 | Put the bucket in the URL path. The production image defaults to `false`    |
 | `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces. Empty exports none, as in the production image         |
+| `PHOENIX_API_KEY`                          | empty                                                  | Bearer token for span exports, for a Phoenix with auth on                   |
+| `PHOENIX_URL`                              | `http://localhost:6006`                                | Phoenix's UI, linked as Traces in the app. Empty hides the link             |
 | `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
 | `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                      |
 | `PORT`                                     | `3000`                                                 | API port                                                                    |
