@@ -4,7 +4,7 @@
 
 # receipts
 
-Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off.
+Upload receipt photos or PDFs and get back reviewed, categorized expenses with the amount you can write off.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/ICkfkr?referralCode=trevor)
 
@@ -122,7 +122,7 @@ You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbSta
    just dev
    ```
 
-4. Open <http://localhost:5173> and drop in a receipt photo. In a few seconds its status changes from **Processing** to **Ready** or **Needs review**.
+4. Open <http://localhost:5173> and drop in a receipt photo or PDF. In a few seconds its status changes from **Processing** to **Ready** or **Needs review**.
 
 To fill the app with sample data, run `just upload-samples`. It uploads the 12 openly licensed receipt photos committed under `evals/cases/`. To upload your own photos, keep them in `samples/receipts/` and run `just upload-samples samples/receipts`. Git ignores `samples/`, so private photos stay out of the repository.
 
@@ -249,7 +249,8 @@ sequenceDiagram
 
 Details that the diagram leaves out:
 
-- **Duplicates.** A photo whose hash is already stored returns the existing document with a 200, and nothing is queued.
+- **Duplicates.** A file whose hash is already stored returns the existing document with a 200, and nothing is queued.
+- **PDFs.** The upload route accepts JPEG, PNG, WebP, and PDF. It renders a PDF of up to 3 pages to one JPEG, each page 2000 px on its long edge and stacked top to bottom, and stores that image, so OCR and extraction treat it like a photo. The hash is of the PDF you uploaded. An encrypted, corrupt, or longer PDF gets a 422.
 - **Deletes.** Deleting a receipt removes its rows and queues a cleanup job in one transaction, and the worker removes the photo and its thumbnails. If storage is down the delete still succeeds, and the job retries until storage answers.
 - **OCR is saved and optional.** A rerun reuses the OCR result saved on the document. If the OCR service fails, the worker continues without OCR, and the run ends as `needs_review` because no value can be matched to a line.
 - **Grounding and checks are plain code.** `packages/extractor` matches each value to the OCR line it came from, then runs the checks: a total and a date are present, the line items add up to the subtotal, the subtotal, tax, and tip add up to the total, and a slip that shows tip amounts has a tip.
