@@ -26,12 +26,12 @@ import {
 } from "./db/schema";
 import type { Deps } from "./deps";
 import { toReceiptDto, toRunDto, toSummaryDto } from "./dto";
-import { imageTypeOf } from "./image-type";
 import { buildInsights } from "./insights";
 import { buildReport } from "./report";
 import { queueRun } from "./runs";
 import { OI_SPAN_KIND, withSpan } from "./telemetry";
 import { loadThumb, parseThumbWidth } from "./thumbs";
+import { readUpload } from "./upload-file";
 import { webHandler } from "./web";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -245,8 +245,11 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (file.size > MAX_UPLOAD_BYTES) return fail(c, 413, "file too large");
 
 		const bytes = new Uint8Array(await file.arrayBuffer());
-		const mimeType = await imageTypeOf(bytes);
-		if (!mimeType) return fail(c, 415, "the file is not a JPEG, PNG or WebP");
+		const stored = await readUpload(bytes);
+		if (stored.kind === "rejected")
+			return fail(c, stored.status, stored.message);
+		const { mimeType } = stored;
+		// Of the bytes the user sent, so the same PDF is a duplicate.
 		const sha256 = createHash("sha256").update(bytes).digest("hex");
 
 		const existing = await db
@@ -256,7 +259,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (existing[0]) return duplicate(c, existing[0]);
 
 		const storageKey = newStorageKey();
-		await storage.put(storageKey, bytes, mimeType);
+		await storage.put(storageKey, stored.bytes, mimeType);
 		const created = await db
 			.transaction(async (tx) => {
 				const [inserted] = await tx
@@ -266,7 +269,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 						storageKey,
 						filename: cleanFilename(file.name),
 						mimeType,
-						sizeBytes: bytes.byteLength,
+						sizeBytes: stored.bytes.byteLength,
 					})
 					.onConflictDoNothing({ target: documents.sha256 })
 					.returning();
