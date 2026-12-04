@@ -6,6 +6,7 @@ import {
 	type DocumentDetailDto,
 	LineItem,
 	MAX_RECEIPT_YEAR,
+	type MetaDto,
 	MIN_RECEIPT_YEAR,
 	type ReceiptPatch,
 	StoredAmount,
@@ -176,6 +177,9 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	});
 
 	api.get("/health", (c) => c.json({ ok: true }));
+	api.get("/meta", (c) =>
+		c.json<MetaDto>({ tracesUrl: deps.config.PHOENIX_URL || null }),
+	);
 
 	async function loadSummaries(docs: SummaryDocument[]) {
 		if (docs.length === 0) return [];

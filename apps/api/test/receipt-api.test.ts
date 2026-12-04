@@ -2,9 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type {
 	DocumentDetailDto,
 	DocumentSummaryDto,
+	MetaDto,
 	UploadResponse,
 } from "@receipts/schemas";
 import { eq } from "drizzle-orm";
+import { createApp } from "../src/app";
 import { extractionRuns, receipts } from "../src/db/schema";
 import {
 	createTestHarness,
@@ -273,4 +275,18 @@ test("the document list carries summary fields only, with the currency", async (
 			reviewedAt: null,
 		},
 	});
+});
+
+test("meta names Phoenix's UI, and null when PHOENIX_URL is empty", async () => {
+	const meta = async (PHOENIX_URL: string) => {
+		const app = createApp({
+			...h.deps,
+			config: { ...h.deps.config, PHOENIX_URL },
+		});
+		return (await (await app.request("/api/meta")).json()) as MetaDto;
+	};
+	expect(await meta("https://phoenix.example")).toEqual({
+		tracesUrl: "https://phoenix.example",
+	});
+	expect(await meta("")).toEqual({ tracesUrl: null });
 });

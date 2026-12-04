@@ -1,14 +1,17 @@
-import { Moon, Sun } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Activity, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuItem,
 	DropdownMenuLabel,
 	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { api } from "@/lib/api";
 import { type Mode, PALETTES, type Palette, useTheme } from "@/lib/theme";
 
 const MODE_ITEMS: { mode: Mode; label: string; Icon: typeof Sun }[] = [
@@ -16,9 +19,14 @@ const MODE_ITEMS: { mode: Mode; label: string; Icon: typeof Sun }[] = [
 	{ mode: "dark", label: "Dark", Icon: Moon },
 ];
 
-/** Light or dark, and the accent palette. Top right of the header. */
+/** Light or dark, the accent palette, and Phoenix's traces when the API names them. Top right of the header. */
 export function ThemeMenu() {
 	const [theme, setTheme] = useTheme();
+	const tracesUrl = useQuery({
+		queryKey: ["meta"],
+		queryFn: api.meta,
+		staleTime: Number.POSITIVE_INFINITY,
+	}).data?.tracesUrl;
 	const Current = theme.mode === "dark" ? Moon : Sun;
 	return (
 		<DropdownMenu>
@@ -26,7 +34,7 @@ export function ThemeMenu() {
 				<Button
 					variant="ghost"
 					size="icon"
-					aria-label="Theme"
+					aria-label="Settings"
 					className="text-muted-foreground hover:text-foreground"
 				>
 					<Current strokeWidth={1.75} />
@@ -66,6 +74,17 @@ export function ThemeMenu() {
 						</DropdownMenuRadioItem>
 					))}
 				</DropdownMenuRadioGroup>
+				{tracesUrl && (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem asChild>
+							<a href={tracesUrl} target="_blank" rel="noreferrer">
+								<Activity strokeWidth={1.75} />
+								Traces
+							</a>
+						</DropdownMenuItem>
+					</>
+				)}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

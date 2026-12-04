@@ -152,6 +152,9 @@ export type InsightsDto = {
 
 export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
 
+/** Read once by the web app. tracesUrl is Phoenix's UI, or null when the API names none. */
+export type MetaDto = { tracesUrl: string | null };
+
 /**
  * Routes, all under /api:
  *   POST   /documents              multipart field "file"  -> UploadResponse (201 new, 200 duplicate)
@@ -164,6 +167,7 @@ export type UploadResponse = { document: DocumentSummaryDto; created: boolean };
  *   PATCH  /documents/:id/receipt  body ReceiptPatch -> ReceiptDto (clearing the date or total of an approved receipt unapproves it)
  *   GET    /report?year=2026       -> ReportDto
  *   GET    /insights?year=2026     -> InsightsDto
+ *   GET    /meta                   -> MetaDto
  *   GET    /health                 -> { ok: true }
  */
 export const API_PREFIX = "/api";
