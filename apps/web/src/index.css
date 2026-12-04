@@ -37,6 +37,8 @@
 	--radius: 8px;
 	/* The sticky app header, hairline included. Bars that stick below it start here. */
 	--header-height: 57px;
+	/* Space between the header and the page. Sticky bars below the header start here too. */
+	--page-top: 2.25rem;
 	/* Header, page and footer share one column. */
 	--page-width: 1200px;
 	--page-gutter: clamp(16px, 4vw, 40px);

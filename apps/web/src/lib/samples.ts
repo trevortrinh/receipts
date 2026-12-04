@@ -1,14 +1,15 @@
 /**
  * Receipts the empty list can load. Each file is served from /samples/ and
  * comes from evals/cases/<name>/image.<ext>, where <name> is the file's name
- * without its extension. Every case here is synthetic, so none needs credit.
+ * without its extension. Each case is synthetic or a public domain photo, so
+ * none needs credit.
  */
 export const SAMPLES = [
 	{ file: "cloudbase_hosting.png", label: "Software subscription" },
 	{ file: "hartley_hardware.png", label: "Hardware" },
 	{ file: "pacific_fuel_stop.png", label: "Fuel" },
 	{ file: "harbor_inn.png", label: "Lodging" },
-	{ file: "green_valley_market.png", label: "Groceries" },
+	{ file: "omni_superstore.jpg", label: "Supplies" },
 	{ file: "blue_door_cafe.png", label: "Cafe" },
 	{ file: "lantern_noodle_house.png", label: "Restaurant" },
 	{ file: "saltgrass_grill.png", label: "Restaurant" },

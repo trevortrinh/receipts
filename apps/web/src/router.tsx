@@ -136,7 +136,7 @@ function Shell() {
 		<div className="flex min-h-svh flex-col">
 			<HeadContent />
 			<Header />
-			<main className="w-full flex-1 px-(--page-gutter) pt-6 pb-14">
+			<main className="w-full flex-1 px-(--page-gutter) pt-(--page-top) pb-14">
 				<div className="mx-auto max-w-(--page-width)">
 					<Outlet />
 				</div>

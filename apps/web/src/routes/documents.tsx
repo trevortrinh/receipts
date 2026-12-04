@@ -680,7 +680,7 @@ export function DocumentsPage() {
 							key={selected.id}
 							initial={{ opacity: 0, y: 6 }}
 							animate={{ opacity: 1, y: 0 }}
-							className="max-lg:hidden lg:sticky lg:top-[calc(var(--header-height)+1.5rem)]"
+							className="max-lg:hidden lg:sticky lg:top-[calc(var(--header-height)+var(--page-top))]"
 						>
 							<ReceiptPreview
 								doc={selected}
