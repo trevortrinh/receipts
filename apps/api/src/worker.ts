@@ -1,4 +1,4 @@
-import { cardLast4, ExtractionError } from "@receipts/extractor";
+import { cardLast4, ExtractionError, renderRequest } from "@receipts/extractor";
 import {
 	type CheckName,
 	GROUNDED_FIELDS,
@@ -17,7 +17,13 @@ import { CLEANUP_QUEUE, type CleanupJob, runCleanupJob } from "./cleanup";
 import type { Tx } from "./db/client";
 import { documents, extractionRuns, receipts } from "./db/schema";
 import type { Deps } from "./deps";
-import { currentTraceId, OI_SPAN_KIND, withSpan } from "./telemetry";
+import {
+	currentTraceId,
+	llmInput,
+	llmOutput,
+	OI_SPAN_KIND,
+	withSpan,
+} from "./telemetry";
 
 // The first queue, "extract", has the standard policy, and pg-boss cannot
 // change a queue's policy after creation. Runs left queued on it are picked up
@@ -260,27 +266,29 @@ export async function processExtract(
 			}
 		}
 
-		const photo = await claudeImage(image, mimeType);
+		const input = { ...(await claudeImage(image, mimeType)), ocr };
 		const result = await withSpan(
 			"extract_receipt",
 			{
 				[OI_SPAN_KIND]: "LLM",
 				"llm.model_name": run.model,
 				"llm.provider": "anthropic",
+				"llm.system": "anthropic",
+				...llmInput(renderRequest(input, run.promptVersion)),
 			},
 			async (span) => {
-				const r = await extractor.extract(
-					{ ...photo, ocr },
-					{
-						model: run.model,
-						effort: run.effort,
-						promptVersion: run.promptVersion,
-					},
-				);
+				const r = await extractor.extract(input, {
+					model: run.model,
+					effort: run.effort,
+					promptVersion: run.promptVersion,
+				});
+				const costUsd = extractor.estimateCostUsd(run.model, r.usage);
 				span.setAttributes({
+					...llmOutput(r.output),
 					"llm.token_count.prompt": r.usage.inputTokens,
 					"llm.token_count.completion": r.usage.outputTokens,
 					"llm.token_count.total": r.usage.inputTokens + r.usage.outputTokens,
+					...(costUsd !== null && { "llm.cost.total": costUsd }),
 				});
 				return r;
 			},
