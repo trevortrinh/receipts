@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Locator, type Page } from "@playwright/test";
 import { startStack } from "./stack";
@@ -9,13 +9,16 @@ import { startStack } from "./stack";
  *
  * It starts a scratch stack with the real OCR service and Claude, seeds it
  * with the synthetic receipts from `evals/cases`, then drives the app the way
- * a person would. Only synthetic receipts appear, never a real photo.
+ * a person would, then shows the traces those receipts left in Phoenix. Only
+ * synthetic receipts appear, never a real photo.
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CASES = path.join(ROOT, "evals/cases");
 const OUT = path.join(ROOT, "docs/media");
 const VIEWPORT = { width: 1280, height: 800 };
+/** A clip recorded elsewhere, such as the Railway deploy. When it exists, the video ends with it. */
+const APPENDED = path.join(OUT, "railway-deploy.mp4");
 
 /** Receipts already in the list when the video starts. `pct` approves the receipt at that share. */
 const SEEDED: { name: string; pct?: number }[] = [
@@ -153,14 +156,57 @@ async function walkthrough(page: Page) {
 	await page.getByRole("heading", { level: 1, name: STAR.title }).waitFor();
 	await look(page, field("Total"), 1500);
 	await shot(page, "review-dark");
+
+	await traces(page);
+}
+
+/**
+ * Follows the Settings menu's Traces link into Phoenix and opens the model call
+ * that read the newest receipt. The local Phoenix runs with auth off, so there
+ * is no login to handle. The link opens a tab, so the recording drops its
+ * target to stay on one page.
+ */
+async function traces(page: Page) {
+	await page.getByRole("button", { name: "Settings" }).click();
+	const link = page.getByRole("menuitem", { name: "Traces" });
+	await link.evaluate((a) => a.removeAttribute("target"));
+	await pause(page, 900);
+	await link.click();
+	await page.getByRole("link", { name: /^receipts/ }).click();
+	await pause(page, 1800);
+
+	const filter = page.locator(".cm-content").first();
+	await filter.click();
+	await page.keyboard.press("ControlOrMeta+a");
+	await page.keyboard.type("name == 'extract_receipt'", { delay: 60 });
+	await page.keyboard.press("Enter");
+	await page.getByRole("row").nth(1).getByRole("link").waitFor();
+	await pause(page, 2200);
+
+	await page.getByRole("row").nth(1).getByRole("link").click();
+	await page.getByText("Total Cost").first().waitFor();
+	await pause(page, 2500);
+	await shot(page, "traces");
+
+	// Scroll from the input down to the extracted fields it returned.
+	await page.mouse.move(900, 500);
+	for (let i = 0; i < 8; i++) {
+		await page.mouse.wheel(0, 120);
+		await pause(page, 120);
+	}
+	await pause(page, 3500);
 }
 
 if (!process.env.ANTHROPIC_API_KEY)
 	throw new Error("ANTHROPIC_API_KEY is not set. Run this with `just demo`.");
 
+const phoenix =
+	process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? "http://localhost:6006";
 const stack = await startStack({
 	ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
 	OCR_URL: process.env.OCR_URL ?? "http://localhost:8866",
+	OTEL_EXPORTER_OTLP_ENDPOINT: phoenix,
+	PHOENIX_URL: process.env.PHOENIX_URL ?? phoenix,
 });
 const browser = await chromium.launch();
 try {
@@ -188,14 +234,20 @@ try {
 	await walkthrough(page);
 	await page.screencast.stop();
 	await context.close();
+	const clips = [webm, ...(existsSync(APPENDED) ? [APPENDED] : [])];
+	const fit = `fps=30,scale=${VIEWPORT.width}:${VIEWPORT.height}:force_original_aspect_ratio=decrease,pad=${VIEWPORT.width}:${VIEWPORT.height}:(ow-iw)/2:(oh-ih)/2,setsar=1`;
+	const filter = `${clips.map((_, i) => `[${i}:v]${fit}[v${i}];`).join("")}${clips.map((_, i) => `[v${i}]`).join("")}concat=n=${clips.length}:v=1:a=0[out]`;
 	execFileSync(
 		"ffmpeg",
 		[
 			"-y",
 			"-loglevel",
 			"error",
-			"-i",
-			webm,
+			...clips.flatMap((clip) => ["-i", clip]),
+			"-filter_complex",
+			filter,
+			"-map",
+			"[out]",
 			"-c:v",
 			"libx264",
 			"-crf",
