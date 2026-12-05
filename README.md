@@ -8,7 +8,7 @@ Upload receipt photos or PDFs and get back reviewed, categorized expenses with t
 
 A practice project in agentic engineering. Coding agents built it end to end, working inside a harness of evals, traces, and browser tests that checks what they ship.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/ICkfkr?referralCode=trevor)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/PZqu6b?referralCode=trevor)
 
 </div>
 
@@ -52,9 +52,9 @@ https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 
 ## Deploy on Railway
 
-[Deploy on Railway](https://railway.com/deploy/ICkfkr?referralCode=trevor) creates the whole stack in one project. The only value you enter is `ANTHROPIC_API_KEY`.
+[Deploy on Railway](https://railway.com/deploy/PZqu6b?referralCode=trevor) creates the whole stack in one project. The only value you enter is `ANTHROPIC_API_KEY`.
 
-![The Railway project: web server linked to ocr worker, Postgres, and the photos bucket](docs/media/railway.png)
+![The Railway project: web server linked to ocr worker, Postgres, phoenix, and the photos bucket](docs/media/railway.png)
 
 | Service      | What it is                                                                      |
 | ------------ | ------------------------------------------------------------------------------- |
