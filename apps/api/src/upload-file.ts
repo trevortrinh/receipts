@@ -1,10 +1,10 @@
 import type { ImageMimeType } from "@receipts/schemas";
 import { imageTypeOf } from "./image-type";
-import { pdfToImage } from "./pdf-image";
+import type { PdfRenderer } from "./pdf-image";
 
 export type UploadedImage =
 	| { kind: "image"; bytes: Uint8Array; mimeType: ImageMimeType }
-	| { kind: "rejected"; status: 415 | 422; message: string };
+	| { kind: "rejected"; status: 415 | 422 | 503; message: string };
 
 const PDF_MAGIC = Buffer.from("%PDF-");
 
@@ -16,7 +16,10 @@ const isPdf = (bytes: Uint8Array) =>
  * What an upload is stored as. A photo is stored as it came. A PDF becomes
  * one image of its pages, so nothing past the upload route sees a PDF.
  */
-export async function readUpload(bytes: Uint8Array): Promise<UploadedImage> {
+export async function readUpload(
+	bytes: Uint8Array,
+	pdfToImage: PdfRenderer,
+): Promise<UploadedImage> {
 	const mimeType = await imageTypeOf(bytes);
 	if (mimeType) return { kind: "image", bytes, mimeType };
 	if (!isPdf(bytes))
@@ -28,5 +31,5 @@ export async function readUpload(bytes: Uint8Array): Promise<UploadedImage> {
 	const pdf = await pdfToImage(bytes);
 	return pdf.ok
 		? { kind: "image", bytes: pdf.jpeg, mimeType: "image/jpeg" }
-		: { kind: "rejected", status: 422, message: pdf.message };
+		: { kind: "rejected", status: pdf.status, message: pdf.message };
 }

@@ -1,3 +1,5 @@
+import { deflateSync } from "node:zlib";
+
 const esc = (text: string) => text.replace(/[\\()]/g, (c) => `\\${c}`);
 
 /**
@@ -48,3 +50,47 @@ export function pdfBytes(
 
 export const pdfFile = (bytes: Uint8Array, name = "invoice.pdf") =>
 	new File([bytes], name, { type: "application/pdf" });
+
+/**
+ * A one-page PDF that is slow to render: a blank `side` by `side` image,
+ * drawn `draws` times, which the reader decodes again on each draw. `tag`
+ * makes the bytes, and so the upload, distinct.
+ */
+export function slowPdf({ side = 6000, draws = 20, tag = "" } = {}) {
+	const image = deflateSync(Buffer.alloc(side * side * 3));
+	const content = Array(draws)
+		.fill("q 612 0 0 792 0 0 cm /Im0 Do Q")
+		.join("\n");
+	const objects: Buffer[] = [
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
+		`<< /Type /XObject /Subtype /Image /Width ${side} /Height ${side} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${image.length} >>\nstream\n`,
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /XObject << /Im0 3 0 R >> >> >>",
+		`<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+	].map((body, i) =>
+		Buffer.concat(
+			i === 2
+				? [Buffer.from(body), image, Buffer.from("\nendstream")]
+				: [Buffer.from(body)],
+		),
+	);
+	const parts = [Buffer.from(`%PDF-1.4\n%${tag}\n`)];
+	let length = parts[0]?.length ?? 0;
+	const offsets = objects.map((body, i) => {
+		const at = length;
+		const object = Buffer.concat([
+			Buffer.from(`${i + 1} 0 obj\n`),
+			body,
+			Buffer.from("\nendobj\n"),
+		]);
+		parts.push(object);
+		length += object.length;
+		return at;
+	});
+	let tail = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+	for (const at of offsets)
+		tail += `${String(at).padStart(10, "0")} 00000 n \n`;
+	tail += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`;
+	parts.push(Buffer.from(tail));
+	return new Uint8Array(Buffer.concat(parts));
+}

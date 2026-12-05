@@ -1,117 +1,80 @@
-import { PDFiumLibrary } from "@hyzyla/pdfium";
-import sharp from "sharp";
-
-export const MAX_PDF_PAGES = 3;
-// The eval photos use the same long edge.
-const PAGE_LONG_EDGE = 2000;
-const PAGE_GAP = 24;
-// PDF page boxes top out at 14400 points a side. A box beyond that is
-// malformed or hostile, and the render scale would round it down to nothing.
-const MAX_PAGE_POINTS = 14_400;
+import { fileURLToPath } from "node:url";
 
 export type PdfImage =
 	| { ok: true; jpeg: Uint8Array }
-	| { ok: false; message: string };
+	| { ok: false; status: 422 | 503; message: string };
 
-const unreadable = (message: string): PdfImage => ({ ok: false, message });
+export const unreadable = (message: string): PdfImage => ({
+	ok: false,
+	status: 422,
+	message,
+});
 
-let library: Promise<PDFiumLibrary> | undefined;
-const pdfium = () => {
-	library ??= PDFiumLibrary.init();
-	return library;
+const TOO_SLOW = unreadable("the PDF took too long to render");
+const BUSY: PdfImage = {
+	ok: false,
+	status: 503,
+	message: "too many PDFs are being read, try again in a moment",
 };
 
-type Page = ReturnType<
-	Awaited<ReturnType<PDFiumLibrary["loadDocument"]>>["getPage"]
->;
+export type PdfLimits = {
+	/** How long one PDF may render before its renderer is killed. */
+	renderMs: number;
+	/** How many PDFs may wait behind the one rendering before more are refused. */
+	waiting: number;
+};
+
+// A one-page invoice renders in about 70 ms and a three-page 300 dpi scan in
+// about 0.8 s, so 5 s leaves room for a slower server CPU. The web app uploads
+// one file at a time, so two waiting covers a few tabs, and the last in line
+// waits at most 15 s.
+export const PDF_LIMITS: PdfLimits = { renderMs: 5000, waiting: 2 };
+
+const RENDERER = fileURLToPath(new URL("./pdf-render.ts", import.meta.url));
 
 /**
- * The scale that renders the page to a long edge of PAGE_LONG_EDGE, or
- * undefined when the page would render to less than one pixel a side. The
- * library floors the point size and then the scaled size, so this does too.
+ * Renders in a child process because a PDF can hold one synchronous WASM call
+ * that runs for minutes. A Bun Worker cannot be stopped inside that call.
  */
-function pageScale(size: { originalWidth: number; originalHeight: number }) {
-	const width = Math.floor(size.originalWidth);
-	const height = Math.floor(size.originalHeight);
-	if (!(width > 0 && height > 0) || Math.max(width, height) > MAX_PAGE_POINTS)
-		return undefined;
-	const scale = PAGE_LONG_EDGE / Math.max(width, height);
-	const usable =
-		Math.floor(width * scale) >= 1 && Math.floor(height * scale) >= 1;
-	return usable ? scale : undefined;
-}
-
-async function stack(pages: { page: Page; scale: number }[]) {
-	const rendered = [];
-	for (const { page, scale } of pages) {
-		const { data, width, height } = await page.render({
-			scale,
-			colorSpace: "RGBA",
-			render: "bitmap",
-		});
-		const input = await sharp(data, { raw: { width, height, channels: 4 } })
-			.removeAlpha()
-			.png()
-			.toBuffer();
-		rendered.push({ input, width, height });
-	}
-	const width = Math.max(...rendered.map((p) => p.width));
-	let top = 0;
-	const overlays = rendered.map((p) => {
-		const placed = { input: p.input, left: 0, top };
-		top += p.height + PAGE_GAP;
-		return placed;
-	});
-	const jpeg = await sharp({
-		create: {
-			width,
-			height: top - PAGE_GAP,
-			channels: 3,
-			background: "#ffffff",
+async function renderInChild(
+	bytes: Uint8Array,
+	renderMs: number,
+): Promise<PdfImage> {
+	let result: PdfImage | undefined;
+	const child = Bun.spawn([process.execPath, RENDERER], {
+		serialization: "advanced",
+		stdio: ["ignore", "inherit", "inherit"],
+		ipc: (message: PdfImage) => {
+			result = message;
 		},
-	})
-		.composite(overlays)
-		.jpeg({ quality: 92 })
-		.toBuffer();
-	return new Uint8Array(jpeg);
+	});
+	const timer = setTimeout(() => {
+		result ??= TOO_SLOW;
+		child.kill("SIGKILL");
+	}, renderMs);
+	child.send(bytes);
+	await child.exited;
+	clearTimeout(timer);
+	return result ?? unreadable("the PDF could not be read");
 }
 
 /**
- * One JPEG with the pages of the PDF stacked top to bottom, each rendered to a
- * long edge of 2000 px. The page count is checked before any page renders, so
- * the pixel count stays under MAX_PDF_PAGES * 2000 * 2000.
+ * Turns a PDF into one JPEG of its pages, one PDF at a time. A PDF that
+ * renders past `renderMs` is refused, and so is one that finds `waiting` PDFs
+ * already queued.
  */
-export async function pdfToImage(bytes: Uint8Array): Promise<PdfImage> {
-	const lib = await pdfium();
-	let doc: Awaited<ReturnType<PDFiumLibrary["loadDocument"]>>;
-	try {
-		doc = await lib.loadDocument(bytes);
-	} catch (err) {
-		const encrypted = /password/i.test(String(err));
-		return unreadable(
-			encrypted ? "the PDF is password protected" : "the PDF could not be read",
-		);
-	}
-	try {
-		const count = doc.getPageCount();
-		if (count < 1) return unreadable("the PDF has no pages");
-		if (count > MAX_PDF_PAGES)
-			return unreadable(
-				`the PDF has ${count} pages and at most ${MAX_PDF_PAGES} are accepted`,
-			);
-		const pages = [];
-		for (let i = 0; i < count; i++) {
-			const page = doc.getPage(i);
-			const scale = pageScale(page.getOriginalSize());
-			if (!scale) return unreadable("the PDF has a page of an unusable size");
-			pages.push({ page, scale });
-		}
-		try {
-			return { ok: true, jpeg: await stack(pages) };
-		} catch {
-			return unreadable("the PDF could not be read");
-		}
-	} finally {
-		doc.destroy();
-	}
+export function createPdfRenderer({ renderMs, waiting }: PdfLimits) {
+	let queued = 0;
+	let last: Promise<unknown> = Promise.resolve();
+	return (bytes: Uint8Array): Promise<PdfImage> => {
+		if (queued > waiting) return Promise.resolve(BUSY);
+		queued++;
+		const turn = last.then(() => renderInChild(bytes, renderMs));
+		last = turn.catch(() => {});
+		return turn.finally(() => {
+			queued--;
+		});
+	};
 }
+
+export type PdfRenderer = ReturnType<typeof createPdfRenderer>;

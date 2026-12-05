@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { UploadResponse } from "@receipts/schemas";
 import sharp from "sharp";
-import { createTestHarness, type Harness, upload } from "./helpers";
-import { pdfBytes, pdfFile } from "./pdf";
+import { createTestHarness, type Harness, pngBlob, upload } from "./helpers";
+import { pdfBytes, pdfFile, slowPdf } from "./pdf";
 
 let h: Harness;
 beforeAll(async () => {
-	h = await createTestHarness();
+	h = await createTestHarness(undefined, {
+		pdfLimits: { renderMs: 1500, waiting: 1 },
+	});
 });
 afterAll(() => h.close());
 
@@ -91,6 +93,46 @@ describe("PDF upload", () => {
 		);
 		expect(status).toBe(422);
 		expect(body.error).toBe("the PDF has a page of an unusable size");
+	});
+
+	test("a PDF that renders too long is refused without holding up other uploads", async () => {
+		const file = pdfFile(slowPdf({ tag: "alone" }));
+		const sentAt = performance.now();
+		const slow = rejection(file);
+		await Bun.sleep(300);
+		const photo = await upload(h, pngBlob("sent during a slow PDF"));
+		expect(photo.status).toBe(201);
+		expect(performance.now() - sentAt).toBeLessThan(1000);
+
+		const { status, body } = await slow;
+		expect(status).toBe(422);
+		expect(body.error).toBe("the PDF took too long to render");
+
+		const after = await upload(
+			h,
+			pdfFile(pdfBytes([["Rendered after a slow PDF", "Total: $3.00"]])),
+		);
+		expect(after.status).toBe(201);
+		const { document } = (await after.json()) as UploadResponse;
+		const image = await h.app.request(`/api/documents/${document.id}/file`);
+		const meta = await sharp(
+			new Uint8Array(await image.arrayBuffer()),
+		).metadata();
+		expect(meta.height).toBeGreaterThanOrEqual(1999);
+	});
+
+	test("a PDF that finds the renderer and its queue full is refused as busy", async () => {
+		const sent = ["one", "two", "three"].map((tag) =>
+			rejection(pdfFile(slowPdf({ tag }))),
+		);
+		const outcomes = (await Promise.all(sent)).map(
+			({ status, body }) => `${status} ${body.error}`,
+		);
+		expect(outcomes.sort()).toEqual([
+			"422 the PDF took too long to render",
+			"422 the PDF took too long to render",
+			"503 too many PDFs are being read, try again in a moment",
+		]);
 	});
 
 	test("a corrupt PDF is rejected and stores nothing", async () => {
