@@ -6,6 +6,7 @@ import {
 	type DocumentDetailDto,
 	LineItem,
 	MAX_RECEIPT_YEAR,
+	type MetaDto,
 	MIN_RECEIPT_YEAR,
 	type ReceiptPatch,
 	StoredAmount,
@@ -176,6 +177,14 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	});
 
 	api.get("/health", (c) => c.json({ ok: true }));
+	api.get("/meta", (c) =>
+		// On Railway the value is "https://" when phoenix has no public domain.
+		c.json<MetaDto>({
+			tracesUrl: URL.canParse(deps.config.PHOENIX_URL)
+				? deps.config.PHOENIX_URL
+				: null,
+		}),
+	);
 
 	async function loadSummaries(docs: SummaryDocument[]) {
 		if (docs.length === 0) return [];

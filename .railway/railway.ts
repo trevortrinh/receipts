@@ -2,6 +2,7 @@ import {
 	bucket,
 	defineRailway,
 	github,
+	image,
 	postgres,
 	preserve,
 	project,
@@ -22,10 +23,20 @@ import {
  * That snapshot drops the value of every variable written as plain text, and
  * each one has to be typed again in Railway's template editor. So the file
  * keeps only three: the two ports and the path of the API's Dockerfile.
- * Everything else is a reference or a default in the image.
+ * Everything else is a reference, a generated secret, or a default in the
+ * image.
  */
 /** Railway's reference syntax, for a value that embeds a reference in a longer string. */
 const railwayVar = (name: string) => `\${{${name}}}`;
+
+/**
+ * A random value Railway makes once, when it creates the variable, and a
+ * template makes again for each project deployed from it. Hex always holds the
+ * digit and the lowercase letter Phoenix requires of its secrets.
+ */
+const generatedSecret = (length: number) => ({
+	generator: railwayVar(`secret(${length}, "abcdef0123456789")`),
+});
 
 export default defineRailway(() => {
 	const REGION = "us-west2";
@@ -60,6 +71,30 @@ export default defineRailway(() => {
 		env: { PORT: "8866" },
 	});
 
+	// Traces of every request, job, and Claude call (apps/api/src/telemetry.ts).
+	// They hold each receipt's OCR text and extracted fields on a public domain,
+	// so auth stays on: the image listens on `::`, and Phoenix turns auth on for
+	// any address that is not loopback. The generated admin password keeps the
+	// first visitor from signing in as admin/admin and claiming the account.
+	// `web server` exports with PHOENIX_ADMIN_SECRET as its bearer token, so
+	// nobody has to make an API key in Phoenix's UI.
+	const phoenixVolume = volume("phoenix-volume", {
+		allowOnlineResize: true,
+		region: REGION,
+		sizeMB: 5000,
+	});
+	const phoenix = service("phoenix", {
+		source: image("arizephoenix/phoenix:version-22.1.0"),
+		networking: { serviceDomains: { "<hasDomain>": { port: 6006 } } },
+		replicas: { [REGION]: 1 },
+		volumeMounts: { "/root/.phoenix": phoenixVolume },
+		env: {
+			PHOENIX_SECRET: generatedSecret(64),
+			PHOENIX_ADMIN_SECRET: generatedSecret(64),
+			PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: generatedSecret(24),
+		},
+	});
+
 	// The API, the worker, and the built web app in one container. Both roles
 	// run migrations on startup, so one process avoids a race between two.
 	const web = service("web server", {
@@ -89,11 +124,14 @@ export default defineRailway(() => {
 			// Railway quotes a service name that has a space in it.
 			OCR_URL: `http://${railwayVar('"ocr worker".RAILWAY_PRIVATE_DOMAIN')}:8866`,
 			WEB_ORIGIN: `https://${railwayVar("RAILWAY_PUBLIC_DOMAIN")}`,
+			OTEL_EXPORTER_OTLP_ENDPOINT: `http://${railwayVar("phoenix.RAILWAY_PRIVATE_DOMAIN")}:6006`,
+			PHOENIX_API_KEY: phoenix.env.PHOENIX_ADMIN_SECRET,
+			PHOENIX_URL: `https://${railwayVar("phoenix.RAILWAY_PUBLIC_DOMAIN")}`,
 		},
 	});
 
 	return project("receipts", {
 		variables: { managed: true },
-		resources: [ocr, web, db, dbVolume, photos],
+		resources: [ocr, web, db, dbVolume, photos, phoenix, phoenixVolume],
 	});
 });

@@ -6,7 +6,7 @@ https://github.com/trevortrinh/receipts
 
 ## About Hosting receipts
 
-The template creates the whole stack in one project. `web server` runs the API, the job worker, and the web app in one container on a public domain. `ocr worker` runs the OCR service on the private network. Postgres holds the receipts and the job queue, and the `photos` bucket holds the uploaded photos. The template sets every variable except `ANTHROPIC_API_KEY`, which you enter. The first build takes a few minutes. When `web server` is online, open its domain and drop in a receipt photo. The app has no sign-in. Anyone who has the URL can read your receipts and spend your API key, so keep the URL private or put the service behind your own access control.
+The template creates the whole stack in one project. `web server` runs the API, the job worker, and the web app in one container on a public domain. `ocr worker` runs the OCR service on the private network. Postgres holds the receipts and the job queue, and the `photos` bucket holds the uploaded photos. `phoenix` keeps a trace of every request, job, and Claude call. The template sets every variable except `ANTHROPIC_API_KEY`, which you enter, and generates Phoenix's secrets and admin password. The first build takes a few minutes. When `web server` is online, open its domain and drop in a receipt photo. To read the traces, choose **Traces** in the app's top-right menu and sign in as `admin@localhost` with `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` from the `phoenix` service's variables. Phoenix then asks for a new password. The app itself has no sign-in. Anyone who has the URL can read your receipts and spend your API key, so keep the URL private or put the service behind your own access control.
 
 ## Common Use Cases
 
@@ -18,6 +18,7 @@ The template creates the whole stack in one project. `web server` runs the API, 
 
 - PostgreSQL, for the receipts and the job queue
 - A Railway storage bucket, for the uploaded photos
+- [Phoenix](https://github.com/Arize-ai/phoenix), for traces
 - An Anthropic API key
 
 ### Deployment Dependencies
