@@ -1,7 +1,3 @@
-
-
-https://github.com/user-attachments/assets/d7b2c89c-532a-4066-9c5d-ad6aeee515ef
-
 <div align="center">
 
 <img src="apps/web/public/icon-192.png" width="72" alt="" />
@@ -18,7 +14,7 @@ Upload receipt photos or PDFs and get back reviewed, categorized expenses with t
 
 OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve. The Write-offs page totals what you approved. The video ends in Phoenix, where each receipt left a [trace](docs/media/traces.png) with the model's input, output, and cost.
 
-https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
+https://github.com/user-attachments/assets/d7b2c89c-532a-4066-9c5d-ad6aeee515ef
 
 | Receipts list with a preview              | Write-offs by category                                  |
 | ----------------------------------------- | ------------------------------------------------------- |
