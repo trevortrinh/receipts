@@ -33,10 +33,17 @@ const railwayVar = (name: string) => `\${{${name}}}`;
  * A random value Railway makes once, when it creates the variable, and a
  * template makes again for each project deployed from it. Hex always holds the
  * digit and the lowercase letter Phoenix requires of its secrets.
+ *
+ * `type: "literal"` keeps `generator` at the top level of the value, where
+ * `railway config plan` looks for it to see that the variable already holds a
+ * value from the same generator. Without it the plan wraps the object, misses
+ * the generator, and plans a set that would make a new value on every apply.
  */
-const generatedSecret = (length: number) => ({
-	generator: railwayVar(`secret(${length}, "abcdef0123456789")`),
-});
+const generatedSecret = (length: number) =>
+	({
+		type: "literal",
+		generator: railwayVar(`secret(${length}, "abcdef0123456789")`),
+	}) as const;
 
 export default defineRailway(() => {
 	const REGION = "us-west2";
