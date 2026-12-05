@@ -1,5 +1,4 @@
 import type { DocumentSummaryDto } from "@receipts/schemas";
-import { SUPPORTED_MIME_TYPES } from "@receipts/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import {
@@ -49,6 +48,7 @@ import {
 } from "@/lib/queue";
 import { useShortcuts } from "@/lib/shortcuts";
 import { toast } from "@/lib/toast";
+import { isUploadable, UPLOAD_ACCEPT } from "@/lib/upload-files";
 import { cn } from "@/lib/utils";
 
 const route = getRouteApi("/");
@@ -490,7 +490,7 @@ export function DocumentsPage() {
 					action: { label: "Open", onClick: () => openReview(repeat.id) },
 				});
 			else if (repeats.length > 1)
-				toast(`${repeats.length} of these photos were already uploaded.`);
+				toast(`${repeats.length} of these files were already uploaded.`);
 			if (failed.length > 0)
 				toast(`Could not upload ${failed.join(", ")}`, "error");
 		},
@@ -499,13 +499,11 @@ export function DocumentsPage() {
 	function accept(list: FileList | null) {
 		if (!list) return;
 		const all = [...list];
-		const ok = all.filter((f) =>
-			(SUPPORTED_MIME_TYPES as readonly string[]).includes(f.type),
-		);
+		const ok = all.filter(isUploadable);
 		const rejected = all.filter((f) => !ok.includes(f)).map((f) => f.name);
 		if (rejected.length > 0)
 			toast(
-				`Only JPEG, PNG and WebP photos can be added. Skipped ${rejected.join(", ")}.`,
+				`Only JPEG, PNG, WebP and PDF files can be added. Skipped ${rejected.join(", ")}.`,
 				"error",
 			);
 		if (ok.length) upload.mutate(ok);
@@ -552,7 +550,7 @@ export function DocumentsPage() {
 						<Viewfinder />
 						<p className="mt-2 font-semibold">Drop to add receipts</p>
 						<p className="text-[14px] text-muted-foreground">
-							A photo you already added is not added twice.
+							A file you already added is not added twice.
 						</p>
 					</div>
 				</div>
@@ -561,7 +559,7 @@ export function DocumentsPage() {
 				<div className="flex flex-col gap-1">
 					<h1 className="type-page-title">Receipts</h1>
 					<p className="text-muted-foreground">
-						Drop photos anywhere on this page to add them.
+						Drop photos or PDFs anywhere on this page to add them.
 					</p>
 				</div>
 				<Button
@@ -577,7 +575,7 @@ export function DocumentsPage() {
 					type="file"
 					multiple
 					hidden
-					accept={SUPPORTED_MIME_TYPES.join(",")}
+					accept={UPLOAD_ACCEPT}
 					onChange={(e) => {
 						accept(e.target.files);
 						e.target.value = "";
@@ -622,8 +620,8 @@ export function DocumentsPage() {
 						</Button>
 					}
 				>
-					Drop photos of receipts here, or snap them with your phone. Each one
-					is read in a few seconds.
+					Drop receipt photos or PDFs here, or snap them with your phone. Each
+					one is read in a few seconds.
 				</EmptyState>
 			)}
 			{all.length > 0 && (
