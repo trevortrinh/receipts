@@ -12,7 +12,7 @@ Upload receipt photos or PDFs and get back reviewed, categorized expenses with t
 
 ## Demo
 
-OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve. The Write-offs page totals what you approved.
+OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve. The Write-offs page totals what you approved. The video ends in Phoenix, where each receipt left a [trace](docs/media/traces.png) with the model's input, output, and cost.
 
 https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 
@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 | **Insights from line items**              | **Dark mode, with four color palettes**                 |
 | ![Insights page](docs/media/insights.png) | ![Review page in dark mode](docs/media/review-dark.png) |
 
-`just demo` records the video and the screenshots again after a UI change. It starts a scratch stack with real OCR and Claude, uploads the synthetic receipts from `evals/cases/`, and drives the app with Playwright. It needs `just infra`, `ffmpeg`, and your API key, and it costs a few cents.
+`just demo` records the video and the screenshots again after a UI change. It starts a scratch stack with real OCR and Claude, uploads the synthetic receipts from `evals/cases/`, and drives the app with Playwright. It sends traces to the local Phoenix from `just infra` and ends there, so it needs `just infra`, `ffmpeg`, and your API key, and it costs a few cents. To end the video with another clip, such as a Railway deploy, save it as `docs/media/railway-deploy.mp4` before you run `just demo`. The recorder scales it to fit and appends it.
 
 ## What it does
 
