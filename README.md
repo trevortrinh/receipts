@@ -6,6 +6,8 @@
 
 Upload receipt photos or PDFs and get back reviewed, categorized expenses with the amount you can write off.
 
+A practice project in agentic engineering. Coding agents built it end to end, working inside a harness of evals, traces, and browser tests that checks what they ship.
+
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/ICkfkr?referralCode=trevor)
 
 </div>
@@ -45,6 +47,7 @@ https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
 - [Build another extractor](#build-another-extractor)
+- [What's next](#whats-next)
 - [Contributing](#contributing)
 
 ## Deploy on Railway
@@ -374,6 +377,12 @@ Pass Playwright options through, for example `just e2e -g autosave` or `just e2e
 [docs/extraction-playbook.md](docs/extraction-playbook.md) records the stack, the build order, and every pitfall hit while building this repo. Use it to build the same pipeline for another document type, and add to it when a fix teaches something new.
 
 [docs/fuzzing-playbook.md](docs/fuzzing-playbook.md) records how parallel agents attacked the live deploy, what they found, and what to probe in the next product.
+
+## What's next
+
+- **An agent harness.** Extraction is one Claude call per receipt. A harness such as [Deep Agents](https://github.com/langchain-ai/deepagents) would add planning, tools, and subagents for work that needs several steps: reviewing a batch of flagged receipts and proposing a category and deductible share for each, or answering questions about a year of spending.
+- **Prompt caching.** Every receipt sends the same system prompt and output schema. Measure whether caching that prefix cuts cost and latency at this prompt size, and restructure the request if it does.
+- **Agent traces and evals.** Phoenix records one model call per receipt today. An agent run has many steps, so its traces and its eval cases need to score the whole run, not one call.
 
 ## Contributing
 
