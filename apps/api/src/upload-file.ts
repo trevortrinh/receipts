@@ -17,18 +17,16 @@ const isPdf = (bytes: Uint8Array) =>
  * one image of its pages, so nothing past the upload route sees a PDF.
  */
 export async function readUpload(bytes: Uint8Array): Promise<UploadedImage> {
-	if (isPdf(bytes)) {
-		const pdf = await pdfToImage(bytes);
-		return pdf.ok
-			? { kind: "image", bytes: pdf.jpeg, mimeType: "image/jpeg" }
-			: { kind: "rejected", status: 422, message: pdf.message };
-	}
 	const mimeType = await imageTypeOf(bytes);
-	return mimeType
-		? { kind: "image", bytes, mimeType }
-		: {
-				kind: "rejected",
-				status: 415,
-				message: "the file is not a JPEG, PNG, WebP or PDF",
-			};
+	if (mimeType) return { kind: "image", bytes, mimeType };
+	if (!isPdf(bytes))
+		return {
+			kind: "rejected",
+			status: 415,
+			message: "the file is not a JPEG, PNG, WebP or PDF",
+		};
+	const pdf = await pdfToImage(bytes);
+	return pdf.ok
+		? { kind: "image", bytes: pdf.jpeg, mimeType: "image/jpeg" }
+		: { kind: "rejected", status: 422, message: pdf.message };
 }

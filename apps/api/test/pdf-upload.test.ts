@@ -91,6 +91,33 @@ describe("PDF upload", () => {
 		expect(h.blobs.size).toBe(before);
 	});
 
+	test("a photo whose metadata mentions %PDF- is stored as the photo", async () => {
+		const photo = await sharp({
+			create: { width: 64, height: 64, channels: 3, background: "#fff" },
+		})
+			.jpeg()
+			.toBuffer();
+		const comment = Buffer.concat([
+			Buffer.from([0xff, 0xfe, 0x00, 0x0a]),
+			Buffer.from("x %PDF-1"),
+		]);
+		const bytes = Buffer.concat([
+			photo.subarray(0, 2),
+			comment,
+			photo.subarray(2),
+		]);
+		const res = await upload(
+			h,
+			new File([bytes], "scan.jpg", { type: "image/jpeg" }),
+		);
+		expect(res.status).toBe(201);
+		const { document } = (await res.json()) as UploadResponse;
+		const file = await h.app.request(`/api/documents/${document.id}/file`);
+		expect(new Uint8Array(await file.arrayBuffer())).toEqual(
+			new Uint8Array(bytes),
+		);
+	});
+
 	test("other files are still rejected as an unsupported type", async () => {
 		const { status, body } = await rejection(
 			new File(["hello"], "a.txt", { type: "text/plain" }),
