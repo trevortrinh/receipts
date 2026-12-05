@@ -121,10 +121,27 @@ describe("PDF upload", () => {
 		expect(meta.height).toBeGreaterThanOrEqual(1999);
 	});
 
-	test("a PDF that finds the renderer and its queue full is refused as busy", async () => {
+	test("a PDF that finds the renderer and its queue full is refused as busy, unless it is a duplicate", async () => {
+		const stored = pdfFile(
+			pdfBytes([["Stored before the rush", "Total: $9.00"]]),
+		);
+		const first = (await (await upload(h, stored)).json()) as UploadResponse;
+
 		const sent = ["one", "two", "three"].map((tag) =>
 			rejection(pdfFile(slowPdf({ tag }))),
 		);
+		const turnedAway = await Promise.race(sent);
+		expect(turnedAway).toEqual({
+			status: 503,
+			body: { error: "too many PDFs are being read, try again in a moment" },
+		});
+
+		const again = await upload(h, stored);
+		expect(again.status).toBe(200);
+		expect(((await again.json()) as UploadResponse).document.id).toBe(
+			first.document.id,
+		);
+
 		const outcomes = (await Promise.all(sent)).map(
 			({ status, body }) => `${status} ${body.error}`,
 		);

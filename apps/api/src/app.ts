@@ -247,18 +247,19 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (file.size > MAX_UPLOAD_BYTES) return fail(c, 413, "file too large");
 
 		const bytes = new Uint8Array(await file.arrayBuffer());
-		const stored = await readUpload(bytes, pdfToImage);
-		if (stored.kind === "rejected")
-			return fail(c, stored.status, stored.message);
-		const { mimeType } = stored;
-		// Of the bytes the user sent, so the same PDF is a duplicate.
+		// Of the bytes the user sent, so the same PDF is a duplicate and is
+		// found before it is rendered again.
 		const sha256 = createHash("sha256").update(bytes).digest("hex");
-
 		const existing = await db
 			.select(summaryDocumentColumns)
 			.from(documents)
 			.where(eq(documents.sha256, sha256));
 		if (existing[0]) return duplicate(c, existing[0]);
+
+		const stored = await readUpload(bytes, pdfToImage);
+		if (stored.kind === "rejected")
+			return fail(c, stored.status, stored.message);
+		const { mimeType } = stored;
 
 		const storageKey = newStorageKey();
 		await storage.put(storageKey, stored.bytes, mimeType);
