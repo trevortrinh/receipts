@@ -727,7 +727,7 @@ function Review({ doc, nav }: { doc: DocumentDetailDto; nav: QueueNav }) {
 				</div>
 
 				<div className="grid items-start gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,300px)] md:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-10">
-					<div className="md:sticky md:top-[calc(var(--header-height)+1.5rem)] md:order-2">
+					<div className="md:sticky md:top-[calc(var(--header-height)+var(--page-top))] md:order-2">
 						<ReceiptImage
 							src={doc.fileUrl}
 							alt={`Photo of ${title}`}

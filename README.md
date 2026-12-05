@@ -130,6 +130,8 @@ You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbSta
 
 4. Open <http://localhost:5173> and drop in a receipt photo or PDF. In a few seconds its status changes from **Processing** to **Ready** or **Needs review**.
 
+On a fresh install, the empty receipts list has a **Load sample receipts** button. It adds eight sample receipts, including a software subscription, hardware, fuel and lodging, so you can see how non-food purchases are read and categorized.
+
 To fill the app with sample data, run `just upload-samples`. It uploads the 12 openly licensed receipt photos committed under `evals/cases/`. To upload your own photos, keep them in `samples/receipts/` and run `just upload-samples samples/receipts`. Git ignores `samples/`, so private photos stay out of the repository.
 
 ## Commands
