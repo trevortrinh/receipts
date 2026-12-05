@@ -178,7 +178,12 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 
 	api.get("/health", (c) => c.json({ ok: true }));
 	api.get("/meta", (c) =>
-		c.json<MetaDto>({ tracesUrl: deps.config.PHOENIX_URL || null }),
+		// On Railway the value is "https://" when phoenix has no public domain.
+		c.json<MetaDto>({
+			tracesUrl: URL.canParse(deps.config.PHOENIX_URL)
+				? deps.config.PHOENIX_URL
+				: null,
+		}),
 	);
 
 	async function loadSummaries(docs: SummaryDocument[]) {

@@ -289,4 +289,5 @@ test("meta names Phoenix's UI, and null when PHOENIX_URL is empty", async () => 
 		tracesUrl: "https://phoenix.example",
 	});
 	expect(await meta("")).toEqual({ tracesUrl: null });
+	expect(await meta("https://")).toEqual({ tracesUrl: null });
 });

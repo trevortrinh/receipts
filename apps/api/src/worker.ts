@@ -284,7 +284,14 @@ export async function processExtract(
 				});
 				const costUsd = extractor.estimateCostUsd(run.model, r.usage);
 				span.setAttributes({
-					...llmOutput(r.output),
+					// The model may copy a whole card number. The receipt keeps four digits, and so does the trace.
+					...llmOutput({
+						...r.output,
+						payment_last4:
+							r.output.payment_last4 === null
+								? null
+								: cardLast4(r.output.payment_last4),
+					}),
 					"llm.token_count.prompt": r.usage.inputTokens,
 					"llm.token_count.completion": r.usage.outputTokens,
 					"llm.token_count.total": r.usage.inputTokens + r.usage.outputTokens,
