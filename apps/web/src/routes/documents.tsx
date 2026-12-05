@@ -1,5 +1,4 @@
 import type { DocumentSummaryDto } from "@receipts/schemas";
-import { SUPPORTED_MIME_TYPES } from "@receipts/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import {
@@ -49,6 +48,7 @@ import {
 } from "@/lib/queue";
 import { useShortcuts } from "@/lib/shortcuts";
 import { toast } from "@/lib/toast";
+import { isUploadable, UPLOAD_ACCEPT } from "@/lib/upload-files";
 import { cn } from "@/lib/utils";
 
 const route = getRouteApi("/");
@@ -202,11 +202,6 @@ const subscribeWide = (cb: () => void) => {
 /** The preview sits beside the list only when both fit (Tailwind's lg). */
 const useWide = () =>
 	useSyncExternalStore(subscribeWide, () => matchMedia(WIDE_QUERY).matches);
-
-const UPLOAD_MIME_TYPES: readonly string[] = [
-	...SUPPORTED_MIME_TYPES,
-	"application/pdf",
-];
 
 /** Rows whose photo was just read, so each can flash once as it settles. */
 function useJustRead(all: DocumentSummaryDto[]) {
@@ -504,7 +499,7 @@ export function DocumentsPage() {
 	function accept(list: FileList | null) {
 		if (!list) return;
 		const all = [...list];
-		const ok = all.filter((f) => UPLOAD_MIME_TYPES.includes(f.type));
+		const ok = all.filter(isUploadable);
 		const rejected = all.filter((f) => !ok.includes(f)).map((f) => f.name);
 		if (rejected.length > 0)
 			toast(
@@ -580,7 +575,7 @@ export function DocumentsPage() {
 					type="file"
 					multiple
 					hidden
-					accept={UPLOAD_MIME_TYPES.join(",")}
+					accept={UPLOAD_ACCEPT}
 					onChange={(e) => {
 						accept(e.target.files);
 						e.target.value = "";
