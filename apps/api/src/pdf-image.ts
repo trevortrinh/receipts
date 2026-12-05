@@ -21,6 +21,61 @@ const pdfium = () => {
 	return library;
 };
 
+type Page = ReturnType<
+	Awaited<ReturnType<PDFiumLibrary["loadDocument"]>>["getPage"]
+>;
+
+/**
+ * The scale that renders the page to a long edge of PAGE_LONG_EDGE, or
+ * undefined when the page would render to less than one pixel a side. The
+ * library floors the point size and then the scaled size, so this does too.
+ */
+function pageScale(size: { originalWidth: number; originalHeight: number }) {
+	const width = Math.floor(size.originalWidth);
+	const height = Math.floor(size.originalHeight);
+	if (!(width > 0 && height > 0) || Math.max(width, height) > MAX_PAGE_POINTS)
+		return undefined;
+	const scale = PAGE_LONG_EDGE / Math.max(width, height);
+	const usable =
+		Math.floor(width * scale) >= 1 && Math.floor(height * scale) >= 1;
+	return usable ? scale : undefined;
+}
+
+async function stack(pages: { page: Page; scale: number }[]) {
+	const rendered = [];
+	for (const { page, scale } of pages) {
+		const { data, width, height } = await page.render({
+			scale,
+			colorSpace: "RGBA",
+			render: "bitmap",
+		});
+		const input = await sharp(data, { raw: { width, height, channels: 4 } })
+			.removeAlpha()
+			.png()
+			.toBuffer();
+		rendered.push({ input, width, height });
+	}
+	const width = Math.max(...rendered.map((p) => p.width));
+	let top = 0;
+	const overlays = rendered.map((p) => {
+		const placed = { input: p.input, left: 0, top };
+		top += p.height + PAGE_GAP;
+		return placed;
+	});
+	const jpeg = await sharp({
+		create: {
+			width,
+			height: top - PAGE_GAP,
+			channels: 3,
+			background: "#ffffff",
+		},
+	})
+		.composite(overlays)
+		.jpeg({ quality: 92 })
+		.toBuffer();
+	return new Uint8Array(jpeg);
+}
+
 /**
  * One JPEG with the pages of the PDF stacked top to bottom, each rendered to a
  * long edge of 2000 px. The page count is checked before any page renders, so
@@ -44,48 +99,18 @@ export async function pdfToImage(bytes: Uint8Array): Promise<PdfImage> {
 			return unreadable(
 				`the PDF has ${count} pages and at most ${MAX_PDF_PAGES} are accepted`,
 			);
-		const pages: { input: Buffer; width: number; height: number }[] = [];
+		const pages = [];
 		for (let i = 0; i < count; i++) {
 			const page = doc.getPage(i);
-			const { originalWidth, originalHeight } = page.getOriginalSize();
-			if (
-				!(originalWidth > 0 && originalHeight > 0) ||
-				Math.max(originalWidth, originalHeight) > MAX_PAGE_POINTS
-			)
-				return unreadable("the PDF has a page of an unusable size");
-			const scale = PAGE_LONG_EDGE / Math.max(originalWidth, originalHeight);
-			const { data, width, height } = await page.render({
-				scale,
-				colorSpace: "RGBA",
-				render: "bitmap",
-			});
-			const input = await sharp(data, {
-				raw: { width, height, channels: 4 },
-			})
-				.removeAlpha()
-				.png()
-				.toBuffer();
-			pages.push({ input, width, height });
+			const scale = pageScale(page.getOriginalSize());
+			if (!scale) return unreadable("the PDF has a page of an unusable size");
+			pages.push({ page, scale });
 		}
-		const width = Math.max(...pages.map((p) => p.width));
-		let top = 0;
-		const overlays = pages.map((p) => {
-			const placed = { input: p.input, left: 0, top };
-			top += p.height + PAGE_GAP;
-			return placed;
-		});
-		const jpeg = await sharp({
-			create: {
-				width,
-				height: top - PAGE_GAP,
-				channels: 3,
-				background: "#ffffff",
-			},
-		})
-			.composite(overlays)
-			.jpeg({ quality: 92 })
-			.toBuffer();
-		return { ok: true, jpeg: new Uint8Array(jpeg) };
+		try {
+			return { ok: true, jpeg: await stack(pages) };
+		} catch {
+			return unreadable("the PDF could not be read");
+		}
 	} finally {
 		doc.destroy();
 	}

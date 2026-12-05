@@ -81,6 +81,18 @@ describe("PDF upload", () => {
 		expect(body.error).toBe("the PDF is password protected");
 	});
 
+	test.each([
+		[14_400, 1],
+		[14_400, 7],
+		[0.5, 0.5],
+	])("a %p by %p point page is rejected", async (width, height) => {
+		const { status, body } = await rejection(
+			pdfFile(pdfBytes([["Total: $1.00"]], { size: [width, height] })),
+		);
+		expect(status).toBe(422);
+		expect(body.error).toBe("the PDF has a page of an unusable size");
+	});
+
 	test("a corrupt PDF is rejected and stores nothing", async () => {
 		const before = h.blobs.size;
 		const { status, body } = await rejection(
