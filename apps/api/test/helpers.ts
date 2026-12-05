@@ -35,7 +35,10 @@ export const TEST_DATABASE_URL =
 const suiteLock = new SQL(TEST_DATABASE_URL, { max: 1, idleTimeout: 0 });
 await takeSuiteLock(suiteLock);
 
-export async function createTestHarness(extractor?: Partial<Extractor>) {
+export async function createTestHarness(
+	extractor?: Partial<Extractor>,
+	appOptions: AppOptions = {},
+) {
 	const { db, close } = createDb(TEST_DATABASE_URL);
 	await runMigrations(db);
 	await db.execute(sql`truncate documents cascade`);
@@ -83,7 +86,7 @@ export async function createTestHarness(extractor?: Partial<Extractor>) {
 		enqueueCleanup: (tx, job, startAfterSeconds) =>
 			sendCleanupJob(boss, tx, job, startAfterSeconds),
 	};
-	const app = createApp(deps, {} satisfies AppOptions);
+	const app = createApp(deps, appOptions);
 
 	async function queuedRunIds() {
 		const jobs = await boss.findJobs<{ runId: string }>(EXTRACT_QUEUE, {

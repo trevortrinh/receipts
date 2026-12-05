@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import Anthropic from "@anthropic-ai/sdk";
 import { OcrResult, type Receipt } from "@receipts/schemas";
-import { ExtractionError, extractReceipt } from "../src";
+import { ExtractionError, extractReceipt, renderRequest } from "../src";
 import fixture from "./fixtures/cafe.ocr.json";
 
 const receipt: Receipt = {
@@ -183,4 +183,18 @@ describe("extractReceipt", () => {
 		).rejects.toThrow("Unknown prompt version");
 		expect(calls).toHaveLength(0);
 	});
+});
+
+test("renderRequest shows the prompt and OCR text, and the photo only by type and size", () => {
+	const { system, user } = renderRequest(
+		{ ...input, image: new Uint8Array(2048).fill(7) },
+		"v1",
+	);
+	expect(system).toContain("receipt");
+	expect(user).toStartWith("[image/png, 2048 bytes]");
+	expect(user).toContain(`[p1] ${input.ocr.pages[0]?.lines[0]?.text}`);
+	expect(user).toEndWith("Extract the receipt.");
+	expect(user).not.toContain(
+		Buffer.from(new Uint8Array(2048).fill(7)).toString("base64").slice(0, 40),
+	);
 });

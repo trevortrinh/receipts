@@ -11,7 +11,10 @@ import { initTelemetry } from "./telemetry";
 import { createExtractQueue, sendExtractJob, startWorker } from "./worker";
 
 const config = loadConfig();
-const telemetry = initTelemetry(config.OTEL_EXPORTER_OTLP_ENDPOINT);
+const telemetry = initTelemetry(
+	config.OTEL_EXPORTER_OTLP_ENDPOINT,
+	config.PHOENIX_API_KEY,
+);
 
 const { db, close: closeDb } = createDb(config.DATABASE_URL);
 await runMigrations(db);

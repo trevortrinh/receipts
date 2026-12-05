@@ -2,6 +2,7 @@ import type {
 	DocumentDetailDto,
 	DocumentSummaryDto,
 	InsightsDto,
+	MetaDto,
 	ReceiptDto,
 	ReceiptPatch,
 	ReportDto,
@@ -88,4 +89,5 @@ export const api = {
 		),
 	report: (year: number) => request<ReportDto>(`/report?year=${year}`),
 	insights: (year: number) => request<InsightsDto>(`/insights?year=${year}`),
+	meta: () => request<MetaDto>("/meta"),
 };

@@ -119,7 +119,6 @@ describe("upload", () => {
 		["empty", new Uint8Array()],
 		["text", new TextEncoder().encode("just some text")],
 		["html", new TextEncoder().encode("<!doctype html><p>hi</p>")],
-		["pdf", new TextEncoder().encode("%PDF-1.7\n%\xe2\xe3\n1 0 obj\n")],
 		["zip", new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0])],
 		["truncated png", pngBytes("truncated").subarray(0, 60)],
 	])(

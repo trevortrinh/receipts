@@ -4,7 +4,7 @@
 
 # receipts
 
-Upload receipt photos and get back reviewed, categorized expenses with the amount you can write off.
+Upload receipt photos or PDFs and get back reviewed, categorized expenses with the amount you can write off.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/ICkfkr?referralCode=trevor)
 
@@ -59,6 +59,7 @@ https://github.com/user-attachments/assets/29f19e10-3b57-4c03-9fd2-00916cb156c8
 | `ocr worker` | The OCR service, on the private network only                                    |
 | `Postgres`   | Receipts, runs, and the job queue                                               |
 | `photos`     | A storage bucket for the uploaded photos                                        |
+| `phoenix`    | Phoenix, for traces, on a public domain behind a sign-in                        |
 
 The first build takes a few minutes. When `web server` shows **Online**, open its domain and drop in a receipt photo.
 
@@ -75,13 +76,18 @@ The template sets these variables for you. `web server` builds from `apps/api/Do
 | `web server` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `${{photos.ACCESS_KEY_ID}}`, `SECRET_ACCESS_KEY`       |
 | `web server` | `OCR_URL`                                  | `http://${{"ocr worker".RAILWAY_PRIVATE_DOMAIN}}:8866` |
 | `web server` | `WEB_ORIGIN`                               | `https://${{RAILWAY_PUBLIC_DOMAIN}}`                   |
+| `web server` | `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://${{phoenix.RAILWAY_PRIVATE_DOMAIN}}:6006`      |
+| `web server` | `PHOENIX_API_KEY`                          | `${{phoenix.PHOENIX_ADMIN_SECRET}}`                    |
+| `web server` | `PHOENIX_URL`                              | `https://${{phoenix.RAILWAY_PUBLIC_DOMAIN}}`           |
 | `ocr worker` | `PORT`                                     | `8866`                                                 |
+| `phoenix`    | `PHOENIX_SECRET`, `PHOENIX_ADMIN_SECRET`   | 64 random hex characters each, made at deploy          |
+| `phoenix`    | `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD`   | 24 random hex characters, made at deploy               |
 
-The template has no Phoenix service, and the production image exports no traces by default. To keep traces, run Phoenix and set `OTEL_EXPORTER_OTLP_ENDPOINT` on `web server`.
+Traces hold each receipt's OCR text and the fields Claude read, so Phoenix requires a sign-in. To open it, choose **Traces** in the app's top-right menu, or open the `phoenix` domain. Sign in as `admin@localhost` with the value of `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` from the `phoenix` service's variables. Phoenix then asks you to choose a new password. `web server` sends its spans with `PHOENIX_ADMIN_SECRET` as the API key, so no key has to be made in Phoenix.
 
 ### The Railway project as code
 
-`.railway/railway.ts` describes the whole Railway project: both services, Postgres, the bucket, the public domain, and every variable. The template behind the Deploy button is a snapshot of a project built from this file and nothing else. `ANTHROPIC_API_KEY` is the one value kept out of the file. It stays on Railway.
+`.railway/railway.ts` describes the whole Railway project: the three services, Postgres, the bucket, the public domains, and every variable. The template behind the Deploy button is a snapshot of a project built from this file and nothing else. `ANTHROPIC_API_KEY` is the one value kept out of the file. It stays on Railway.
 
 Railway does not read the file when it deploys, and the Deploy button does not use it. It takes effect only when you run the Railway CLI. To build the project from nothing and make a template from it:
 
@@ -91,7 +97,7 @@ railway config apply      # create everything the file describes
 railway templates create  # snapshot the project as a template
 ```
 
-The snapshot needs one pass in Railway's template editor, because it drops the value of every variable written as plain text. Type these again: `RAILWAY_DOCKERFILE_PATH` (`apps/api/Dockerfile`) and `PORT` (`3000`) on `web server`, `PORT` (`8866`) on `ocr worker`, and on `Postgres` the values `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, copied from the project. Leave `ANTHROPIC_API_KEY` empty so that the person who deploys is asked for it.
+The snapshot needs one pass in Railway's template editor, because it drops the value of every variable written as plain text. Type these again: `RAILWAY_DOCKERFILE_PATH` (`apps/api/Dockerfile`) and `PORT` (`3000`) on `web server`, `PORT` (`8866`) on `ocr worker`, and on `Postgres` the values `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`, copied from the project. Leave `ANTHROPIC_API_KEY` empty so that the person who deploys is asked for it. The three `phoenix` variables are generated, not plain text. Each should show a `${{ secret(...) }}` function in the editor. If one is empty, type `${{ secret(64, "abcdef0123456789") }}` for the two secrets and `${{ secret(24, "abcdef0123456789") }}` for the password.
 
 On a project that already exists, `railway config plan` shows how the file differs from it, and `railway config apply` pushes the difference.
 
@@ -122,7 +128,7 @@ You need [Bun](https://bun.sh), [just](https://just.systems), and Docker (OrbSta
    just dev
    ```
 
-4. Open <http://localhost:5173> and drop in a receipt photo. In a few seconds its status changes from **Processing** to **Ready** or **Needs review**.
+4. Open <http://localhost:5173> and drop in a receipt photo or PDF. In a few seconds its status changes from **Processing** to **Ready** or **Needs review**.
 
 On a fresh install, the empty receipts list has a **Load sample receipts** button. It adds eight sample receipts, including a software subscription, hardware, fuel and lodging, so you can see how non-food purchases are read and categorized.
 
@@ -168,6 +174,8 @@ Every setting except the API key has a default that matches `docker-compose.yml`
 | `S3_FORCE_PATH_STYLE`                      | `true`                                                 | Put the bucket in the URL path. The production image defaults to `false`    |
 | `OCR_URL`                                  | `http://localhost:8866`                                | OCR service                                                                 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`              | `http://localhost:6006`                                | Phoenix, for traces. Empty exports none, as in the production image         |
+| `PHOENIX_API_KEY`                          | empty                                                  | Bearer token for span exports, for a Phoenix with auth on                   |
+| `PHOENIX_URL`                              | `http://localhost:6006`                                | Phoenix's UI, linked as Traces in the app. Empty hides the link             |
 | `ROLE`                                     | `all`                                                  | `api`, `worker`, or `all` in one process                                    |
 | `HOST`                                     | `127.0.0.1`                                            | API bind address. The production image sets `0.0.0.0`.                      |
 | `PORT`                                     | `3000`                                                 | API port                                                                    |
@@ -251,7 +259,8 @@ sequenceDiagram
 
 Details that the diagram leaves out:
 
-- **Duplicates.** A photo whose hash is already stored returns the existing document with a 200, and nothing is queued.
+- **Duplicates.** A file whose hash is already stored returns the existing document with a 200, and nothing is queued.
+- **PDFs.** The upload route accepts JPEG, PNG, WebP, and PDF. It renders a PDF of up to 3 pages to one JPEG, each page 2000 px on its long edge and stacked top to bottom, and stores that image, so OCR and extraction treat it like a photo. The hash is of the PDF you uploaded, so a PDF sent again is found as a duplicate before it renders. Each PDF renders in its own child process, one at a time, and the process is killed after 5 s. An encrypted, corrupt, or longer PDF, or one that takes too long to render, gets a 422. A PDF that arrives while one renders and two more wait gets a 503.
 - **Deletes.** Deleting a receipt removes its rows and queues a cleanup job in one transaction, and the worker removes the photo and its thumbnails. If storage is down the delete still succeeds, and the job retries until storage answers.
 - **OCR is saved and optional.** A rerun reuses the OCR result saved on the document. If the OCR service fails, the worker continues without OCR, and the run ends as `needs_review` because no value can be matched to a line.
 - **Grounding and checks are plain code.** `packages/extractor` matches each value to the OCR line it came from, then runs the checks: a total and a date are present, the line items add up to the subtotal, the subtotal, tax, and tip add up to the total, and a slip that shows tip amounts has a tip.

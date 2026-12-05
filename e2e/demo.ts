@@ -140,7 +140,7 @@ async function walkthrough(page: Page) {
 	await shot(page, "insights");
 
 	// End on the review page in dark mode.
-	await page.getByRole("button", { name: "Theme" }).click();
+	await page.getByRole("button", { name: "Settings" }).click();
 	await page.getByRole("menuitemradio", { name: "Dark" }).click();
 	await page.keyboard.press("Escape");
 	await pause(page, 1200);

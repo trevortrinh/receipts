@@ -18,7 +18,7 @@ flowchart LR
 	check -->|"a check failed, or a value has no line"| review["needs_review<br/>a person checks it"]
 ```
 
-1. **Upload.** Hash the file with SHA-256, store it in S3 under a new key, and record both. The same file uploaded twice is one document.
+1. **Upload.** Hash the file with SHA-256, store it in S3 under a new key, and record both. The same file uploaded twice is one document. Render a PDF to an image here, before storing it, so every later stage handles only images. Cap its pages, its render size, and its render time.
 2. **OCR.** A small Python service returns text lines, each with a box and a confidence. Store the result on the document, so a rerun skips this stage.
 3. **Extract.** Send the image and the OCR text to Claude with a JSON schema for the document type. Use structured outputs, so the response is schema-valid JSON.
 4. **Ground.** Match each extracted value to the OCR line it came from. This stage is code, with no model call.

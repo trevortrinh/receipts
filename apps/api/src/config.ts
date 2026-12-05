@@ -13,6 +13,8 @@ const ConfigSchema = z.object({
 	S3_FORCE_PATH_STYLE: z.stringbool().default(true),
 	OCR_URL: z.string().default("http://localhost:8866"),
 	OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default("http://localhost:6006"),
+	PHOENIX_API_KEY: z.string().default(""),
+	PHOENIX_URL: z.string().default("http://localhost:6006"),
 	EXTRACT_MODEL: z.string().default("claude-haiku-5-5"),
 	EXTRACT_EFFORT: Effort.default("low"),
 	ROLE: z.enum(["all", "api", "worker"]).default("all"),
