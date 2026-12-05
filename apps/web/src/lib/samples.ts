@@ -11,8 +11,8 @@ export const SAMPLES = [
 	{ file: "harbor_inn.png", label: "Lodging" },
 	{ file: "omni_superstore.jpg", label: "Supplies" },
 	{ file: "blue_door_cafe.png", label: "Cafe" },
-	{ file: "lantern_noodle_house.png", label: "Restaurant" },
-	{ file: "saltgrass_grill.png", label: "Restaurant" },
+	{ file: "lantern_noodle_house.png", label: "Noodle house" },
+	{ file: "saltgrass_grill.png", label: "Grill" },
 ] as const satisfies readonly { file: string; label: string }[];
 
 export const SAMPLES_PATH = "/samples/";

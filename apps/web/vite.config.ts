@@ -41,7 +41,7 @@ export default defineConfig({
 	plugins: [react(), tailwindcss(), samples()],
 	resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
 	server: {
-		port: Number(process.env.WEB_PORT ?? 5173),
-		proxy: { "/api": process.env.API_URL ?? "http://localhost:3000" },
+		port: Number(process.env.WEB_PORT || 5173),
+		proxy: { "/api": process.env.API_URL || "http://localhost:3000" },
 	},
 });
