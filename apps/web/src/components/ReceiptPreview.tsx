@@ -15,16 +15,15 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
-import { reviewIssues, toFormValues } from "@/lib/fields";
+import { reviewIssues, toFormValues, usualDeductiblePct } from "@/lib/fields";
 import {
 	categoryLabel,
 	centsToString,
 	formatAmount,
 	formatDate,
-	formatMoney,
-	isActive,
 	writeOffCents,
 } from "@/lib/format";
+import { documentQuery } from "@/lib/query";
 import { type QueueSearch, statusOf } from "@/lib/queue";
 import { toast } from "@/lib/toast";
 
@@ -49,14 +48,20 @@ export function ReceiptPreview({
 	const [deleting, setDeleting] = useState(false);
 	const [approvedHere, setApprovedHere] = useState<string | null>(null);
 	const status = statusOf(doc);
-	const detail = useQuery({
-		queryKey: ["document", doc.id],
-		queryFn: () => api.getDocument(doc.id),
-		refetchInterval: (q) =>
-			isActive(q.state.data?.latestRun?.status) ? 1500 : false,
-	});
+	const detail = useQuery(documentQuery(doc.id));
+	const receipt = detail.data?.receipt;
+	const category = doc.receipt?.category ?? null;
+	const pct = receipt?.deductiblePct ?? null;
+	const canApprove = Boolean(doc.receipt?.purchasedOn && doc.receipt?.total);
+	const suggested = category ? usualDeductiblePct(category) : null;
 	const approve = useMutation({
-		mutationFn: () => api.patchReceipt(doc.id, { approve: true }),
+		mutationFn: () =>
+			api.patchReceipt(doc.id, {
+				approve: true,
+				...(pct === null && suggested !== null
+					? { deductiblePct: suggested }
+					: {}),
+			}),
 		onSuccess: () => {
 			setApprovedHere(doc.id);
 			queryClient.invalidateQueries({ queryKey: ["documents"] });
@@ -67,11 +72,8 @@ export function ReceiptPreview({
 		onError: (e) => toast(`Could not approve: ${e.message}`, "error"),
 	});
 
-	const receipt = detail.data?.receipt;
-	const category = doc.receipt?.category ?? null;
-	const pct = receipt?.deductiblePct ?? null;
 	const writeOff = writeOffCents(doc.receipt?.total ?? null, pct);
-	const currency = doc.receipt?.currency ?? "USD";
+	const currency = doc.receipt?.currency ?? null;
 	// Checked against the values as they stand, as the review page does, so a fix clears its check.
 	const issues = detail.data
 		? reviewIssues(toFormValues(receipt ?? null), detail.data.latestRun)
@@ -209,7 +211,7 @@ export function ReceiptPreview({
 						) : writeOff === null ? (
 							<span className="font-normal text-faint">Not counted yet</span>
 						) : (
-							formatMoney(centsToString(writeOff), currency)
+							formatAmount(centsToString(writeOff), currency)
 						)}
 					</dd>
 				</dl>
@@ -231,11 +233,11 @@ export function ReceiptPreview({
 					<Link {...reviewLink}>Review receipt</Link>
 				</Button>
 			)}
-			{status === "ready" && (
+			{status === "ready" && canApprove && (
 				<div className="flex flex-col gap-2.5">
 					<Button
 						className="h-10 w-full text-[15px]"
-						disabled={approve.isPending}
+						disabled={approve.isPending || detail.isPending}
 						onClick={() => approve.mutate()}
 					>
 						{approve.isPending ? "Approving..." : "Approve"}
@@ -244,6 +246,11 @@ export function ReceiptPreview({
 						Open full review
 					</Link>
 				</div>
+			)}
+			{status === "ready" && !canApprove && (
+				<Button asChild className="h-10 w-full text-[15px]">
+					<Link {...reviewLink}>Review receipt</Link>
+				</Button>
 			)}
 			{status === "approved" && (
 				<div className="flex flex-wrap items-center justify-between gap-3 text-[14px] text-muted-foreground">

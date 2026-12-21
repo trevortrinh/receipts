@@ -1,6 +1,6 @@
 # Deploy and Host receipts on Railway
 
-receipts turns photos of receipts into reviewed, categorized expenses with the amount you can write off. OCR reads each photo, Claude extracts the fields, and the review page shows where on the photo each value came from. You check the read against the photo, set the deductible share, and approve.
+receipts turns photos or PDFs of receipts into reviewed, categorized expenses with the amount you can write off. OCR reads each image, Claude extracts the fields, and the review page shows where on the image each value came from. You check the read against the image, set the deductible share, and approve.
 
 https://github.com/trevortrinh/receipts
 

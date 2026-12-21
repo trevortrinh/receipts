@@ -42,7 +42,7 @@ const focusRow = (rowId: string | undefined) =>
 	});
 
 export function LineItems() {
-	const { form, commit } = useReview();
+	const { form, commit, currency } = useReview();
 	const { fast, base } = useMotionTokens();
 	const [open, setOpen] = useState(
 		() => form.state.values.lineItems.length <= OPEN_UP_TO,
@@ -60,7 +60,6 @@ export function LineItems() {
 					(acc, r) => acc + (toCents(tidy.amount(r.amount)) ?? 0),
 					0,
 				);
-				const currency = form.state.values.currency || "USD";
 				return (
 					<Section
 						title="Items"

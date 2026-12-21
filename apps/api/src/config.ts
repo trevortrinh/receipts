@@ -32,3 +32,10 @@ export function loadConfig(
 ): Config {
 	return ConfigSchema.parse(env);
 }
+
+export function isHttpUrl(value: string): boolean {
+	const url = URL.parse(value);
+	return (
+		url !== null && (url.protocol === "http:" || url.protocol === "https:")
+	);
+}

@@ -17,4 +17,4 @@ assert len(list(p.glob('*.onnx'))) >= 3, list(p.iterdir())"
 
 USER ocr
 EXPOSE 8866
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8866"]
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port \"${PORT:-8866}\""]

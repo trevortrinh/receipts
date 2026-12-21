@@ -19,6 +19,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { UNSURE_COMMIT_DELAY_SECONDS } from "./cleanup";
+import { isHttpUrl } from "./config";
 import {
 	documents,
 	extractionRuns,
@@ -171,8 +172,16 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		if (
 			SAFE_METHODS.has(c.req.method) ||
 			origin === undefined ||
-			origin === deps.config.WEB_ORIGIN ||
-			URL.parse(origin)?.host === c.req.header("host")
+			origin === deps.config.WEB_ORIGIN
+		)
+			return next();
+		const parsed = URL.parse(origin);
+		const host = c.req.header("host");
+		if (
+			parsed !== null &&
+			(parsed.protocol === "http:" || parsed.protocol === "https:") &&
+			host &&
+			parsed.host === host
 		)
 			return next();
 		return fail(c, 403, "cross-origin request refused");
@@ -182,7 +191,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	api.get("/meta", (c) =>
 		// On Railway the value is "https://" when phoenix has no public domain.
 		c.json<MetaDto>({
-			tracesUrl: URL.canParse(deps.config.PHOENIX_URL)
+			tracesUrl: isHttpUrl(deps.config.PHOENIX_URL)
 				? deps.config.PHOENIX_URL
 				: null,
 		}),
@@ -244,74 +253,81 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 		}
 	}
 
-	api.post("/documents", async (c) => {
-		const declared = Number(c.req.header("content-length") ?? 0);
-		if (declared > MAX_UPLOAD_BYTES + 64 * 1024)
-			return fail(c, 413, "file too large");
+	api.post(
+		"/documents",
+		bodyLimit({
+			maxSize: MAX_UPLOAD_BYTES + 64 * 1024,
+			onError: (c) => fail(c, 413, "file too large"),
+		}),
+		async (c) => {
+			const declared = Number(c.req.header("content-length") ?? 0);
+			if (declared > MAX_UPLOAD_BYTES + 64 * 1024)
+				return fail(c, 413, "file too large");
 
-		const form = await c.req.parseBody().catch(() => undefined);
-		if (!form) return fail(c, 400, "malformed form body");
-		const file = form.file;
-		if (!(file instanceof File)) return fail(c, 400, 'missing "file" field');
-		if (file.size > MAX_UPLOAD_BYTES) return fail(c, 413, "file too large");
+			const form = await c.req.parseBody().catch(() => undefined);
+			if (!form) return fail(c, 400, "malformed form body");
+			const file = form.file;
+			if (!(file instanceof File)) return fail(c, 400, 'missing "file" field');
+			if (file.size > MAX_UPLOAD_BYTES) return fail(c, 413, "file too large");
 
-		const bytes = new Uint8Array(await file.arrayBuffer());
-		// Of the bytes the user sent, so the same PDF is a duplicate and is
-		// found before it is rendered again.
-		const sha256 = createHash("sha256").update(bytes).digest("hex");
-		const existing = await db
-			.select(summaryDocumentColumns)
-			.from(documents)
-			.where(eq(documents.sha256, sha256));
-		if (existing[0]) return duplicate(c, existing[0]);
-
-		const stored = await readUpload(bytes, pdfToImage);
-		if (stored.kind === "rejected")
-			return fail(c, stored.status, stored.message);
-		const { mimeType } = stored;
-
-		const storageKey = newStorageKey();
-		await storage.put(storageKey, stored.bytes, mimeType);
-		const created = await db
-			.transaction(async (tx) => {
-				const [inserted] = await tx
-					.insert(documents)
-					.values({
-						sha256,
-						storageKey,
-						filename: cleanFilename(file.name),
-						mimeType,
-						sizeBytes: stored.bytes.byteLength,
-					})
-					.onConflictDoNothing({ target: documents.sha256 })
-					.returning();
-				if (!inserted) {
-					// Another upload of the same photo won, so no document owns the
-					// object this one stored.
-					await deps.enqueueCleanup(tx, { storageKey, documentId: null });
-					return undefined;
-				}
-				return { inserted, run: await queueRun(tx, deps, inserted.id) };
-			})
-			.catch(async (err) => {
-				await sendUnsureCleanup(storageKey);
-				throw err;
-			});
-
-		if (!created) {
-			const [winner] = await db
+			const bytes = new Uint8Array(await file.arrayBuffer());
+			// Of the bytes the user sent, so the same PDF is a duplicate and is
+			// found before it is rendered again.
+			const sha256 = createHash("sha256").update(bytes).digest("hex");
+			const existing = await db
 				.select(summaryDocumentColumns)
 				.from(documents)
 				.where(eq(documents.sha256, sha256));
-			return duplicate(c, winner as NonNullable<typeof winner>);
-		}
+			if (existing[0]) return duplicate(c, existing[0]);
 
-		const body: UploadResponse = {
-			document: toSummaryDto(created.inserted, created.run.status, undefined),
-			created: true,
-		};
-		return c.json(body, 201);
-	});
+			const stored = await readUpload(bytes, pdfToImage);
+			if (stored.kind === "rejected")
+				return fail(c, stored.status, stored.message);
+			const { mimeType } = stored;
+
+			const storageKey = newStorageKey();
+			await storage.put(storageKey, stored.bytes, mimeType);
+			const created = await db
+				.transaction(async (tx) => {
+					const [inserted] = await tx
+						.insert(documents)
+						.values({
+							sha256,
+							storageKey,
+							filename: cleanFilename(file.name),
+							mimeType,
+							sizeBytes: stored.bytes.byteLength,
+						})
+						.onConflictDoNothing({ target: documents.sha256 })
+						.returning();
+					if (!inserted) {
+						// Another upload of the same photo won, so no document owns the
+						// object this one stored.
+						await deps.enqueueCleanup(tx, { storageKey, documentId: null });
+						return undefined;
+					}
+					return { inserted, run: await queueRun(tx, deps, inserted.id) };
+				})
+				.catch(async (err) => {
+					await sendUnsureCleanup(storageKey);
+					throw err;
+				});
+
+			if (!created) {
+				const [winner] = await db
+					.select(summaryDocumentColumns)
+					.from(documents)
+					.where(eq(documents.sha256, sha256));
+				return duplicate(c, winner as NonNullable<typeof winner>);
+			}
+
+			const body: UploadResponse = {
+				document: toSummaryDto(created.inserted, created.run.status, undefined),
+				created: true,
+			};
+			return c.json(body, 201);
+		},
+	);
 
 	api.get("/documents", async (c) => {
 		const docs = await db
@@ -351,7 +367,13 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	api.get("/documents/:id/file", async (c) => {
 		const id = c.req.param("id");
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
-		const [doc] = await db.select().from(documents).where(eq(documents.id, id));
+		const [doc] = await db
+			.select({
+				storageKey: documents.storageKey,
+				mimeType: documents.mimeType,
+			})
+			.from(documents)
+			.where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
 		const bytes = await storage.get(doc.storageKey);
 		return new Response(bytes, {
@@ -401,7 +423,10 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 	api.post("/documents/:id/rerun", async (c) => {
 		const id = c.req.param("id");
 		if (!z.uuid().safeParse(id).success) return fail(c, 404, "not found");
-		const [doc] = await db.select().from(documents).where(eq(documents.id, id));
+		const [doc] = await db
+			.select({ id: documents.id })
+			.from(documents)
+			.where(eq(documents.id, id));
 		if (!doc) return fail(c, 404, "not found");
 		const run = await db.transaction(async (tx) => {
 			// Rerunning one document asks for a fresh read, so unapproved edits

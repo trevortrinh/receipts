@@ -107,7 +107,7 @@ export const receipts = pgTable(
 		category: category(),
 		lineItems: jsonb().$type<LineItem[]>().notNull().default(sql`'[]'::jsonb`),
 		deductiblePct: integer(),
-		/** Set when a person saves a change; extraction never overwrites the row after that. */
+		/** Set when a person saves a change. Extraction fills only empty fields after that, except on an explicit rerun before approval. */
 		editedAt: timestamp({ withTimezone: true }),
 		reviewedAt: timestamp({ withTimezone: true }),
 		updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

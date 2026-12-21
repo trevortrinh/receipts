@@ -69,6 +69,7 @@ export function AnimatedNumber({
 	const { number, ease } = useMotionTokens();
 	const el = useRef<HTMLSpanElement>(null);
 	const shown = useRef(value);
+	const animating = useRef(false);
 	const fmt = useRef(format);
 	fmt.current = format;
 	const [initial] = useState(() => format(value));
@@ -78,6 +79,7 @@ export function AnimatedNumber({
 		if (!node) return;
 		const from = shown.current;
 		if (number === 0 || from === value) {
+			animating.current = false;
 			shown.current = value;
 			node.textContent = fmt.current(value);
 			return;
@@ -85,14 +87,27 @@ export function AnimatedNumber({
 		const curve = cubicBezier(...ease);
 		const start = performance.now();
 		let frame = 0;
+		animating.current = true;
 		const tick = (now: number) => {
 			const t = Math.min((now - start) / (number * 1000), 1);
 			shown.current = from + (value - from) * curve(t);
 			node.textContent = fmt.current(shown.current);
-			if (t < 1) frame = requestAnimationFrame(tick);
+			if (t < 1) {
+				frame = requestAnimationFrame(tick);
+			} else {
+				animating.current = false;
+			}
 		};
 		frame = requestAnimationFrame(tick);
-		return () => cancelAnimationFrame(frame);
+		return () => {
+			animating.current = false;
+			cancelAnimationFrame(frame);
+		};
 	}, [value, number, ease]);
+	// Keep the displayed text in step when only format (e.g. currency) changes.
+	useEffect(() => {
+		const node = el.current;
+		if (node && !animating.current) node.textContent = format(shown.current);
+	}, [format]);
 	return <span ref={el}>{initial}</span>;
 }

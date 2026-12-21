@@ -43,7 +43,7 @@ export const SHORTCUT_GROUPS = [
 		title: "Receipts",
 		items: [
 			{ keys: ["j", "k"], label: "Next or previous receipt" },
-			{ keys: ["Enter"], label: "Open the receipt for review" },
+			{ keys: ["Enter", "o"], label: "Open the receipt for review" },
 			{ keys: ["u"], label: "Upload receipts" },
 			{ keys: ["Esc"], label: "Close the preview" },
 		],

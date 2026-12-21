@@ -27,7 +27,7 @@ flowchart LR
 
 Claude reads the image directly, so extraction does not need OCR. OCR exists for the boxes. Claude's API returns no bounding boxes, and its citations feature cannot be combined with structured outputs.
 
-The [README](../README.md#architecture) has the system diagram, the upload sequence, the run status state machine, and the review flow for this repo.
+The [README](../README.md#architecture) has the system diagram, and [architecture.md](architecture.md) has the upload sequence, the run status state machine, and the review flow for this repo.
 
 ## Stack
 
@@ -69,11 +69,11 @@ Run status is a state machine: `queued`, `running`, then `succeeded`, `needs_rev
    - the web app, against a small mock API until the real one exists.
 4. **Merge and integrate.** Regenerate `bun.lock` once after all merges, since workers must not commit it. Then run the whole stack on real documents. Synthetic test images pass long after real photos fail.
 5. **Fix what real documents expose,** each with a regression test written to fail first.
-6. **Add CI and protect `main`** before opening the first pull request. This repo merges by squash only, and a ruleset on `main` requires a pull request. CI runs a frozen install, Biome, typecheck, tests against a Postgres service container, and the web build, and does not block merging. Evals stay out of CI because they cost money. [`.github/settings`](../.github/settings/README.md) records the settings.
+6. **Add CI and protect `main`** before opening the first pull request. This repo merges by squash only, and a ruleset on `main` requires a pull request. CI runs `verify` (frozen install, Biome, typecheck, tests against a Postgres service container, and the web build) and `e2e` (Playwright against Postgres and RustFS), and does not block merging. Evals stay out of CI because they cost money. [`.github/settings`](../.github/settings/README.md) records the settings.
 
 ## Model and cost
 
-Build and test on the cheapest model, then compare stronger ones on the eval set. Measured on nine real 12 MP iPhone receipt photos with `claude-haiku-5-5` at effort `low`:
+Build and test on the cheapest model, then compare stronger ones on the eval set. Measured earlier on a local set of nine 12 MP iPhone receipt photos with `claude-haiku-5-5` at effort `low`:
 
 - About $0.001 per receipt.
 - About 6,300 input tokens per photo. The API scales large images down, so the input cost stays flat as photo resolution grows.
@@ -145,7 +145,7 @@ Each entry is something that broke during this build, with its cause and fix.
 
 - **The agent cannot write `.env`.** A Claude Code deny rule on `.env*` blocks it. Put a default for every non-secret setting in code, matching Docker Compose, so only the API key goes in `.env`. Document the variables in the README.
 - **Published ports and `Bun.serve` listen on every interface by default.** Postgres, the object store, and the API were reachable from the local network. Bind Compose ports as `127.0.0.1:host:container` and default the API `HOST` to `127.0.0.1`. Set `HOST=0.0.0.0` only in the deploy image.
-- **`COPY . .` in the API Dockerfile copied private photos into the image.** The ignore file lacked `samples`, which holds receipt photos with GPS data, and `evals/cases`. List every local-only folder in `apps/api/Dockerfile.dockerignore`, and check with `docker run --rm <image> ls /app`.
+- **`COPY . .` in the API Dockerfile copied private photos into the image.** The ignore file lacked `samples`, which holds receipt photos with GPS data, and `evals/cases`. List every local-only folder in `apps/api/Dockerfile.dockerignore` (re-including only `!evals/cases/*/image.*` for the bundled sample receipts), and check with `docker run --rm <image> ls /app`.
 - **MinIO publishes no free images since late 2025.** Use RustFS (`rustfs/rustfs`) for local S3.
 - **Phoenix rejects trace exports with 401.** Recent Phoenix images turn auth on, and the exporter fails silently. Set `PHOENIX_ENABLE_AUTH: "false"` for local development.
 - **Phoenix rejects OTLP JSON with 415.** `@opentelemetry/exporter-trace-otlp-http` sends JSON, and Phoenix accepts only protobuf, so every span was dropped for a day with nothing in the logs. Use `@opentelemetry/exporter-trace-otlp-proto`, set a `diag` logger at WARN so export errors print, and run `just trace-check` after any tracing change.
@@ -194,7 +194,7 @@ OCR text:
 - **OCR reads the O in "Oct" as a zero.** Map `0` to `o` inside month words.
 - **A middle dot used as the decimal point,** as in `$30·68`. Accept it in amount patterns.
 - **OCR drops spaces between words,** as in `BLUE DOORCAFE`. Let a word of four or more letters match inside the line with spaces removed.
-- **Accents break word matching.** Strip them with Unicode NFD normalization, so Café compares as cafe.
+- **Accents break word matching.** Strip them with Unicode NFKD normalization, so Café compares as cafe.
 
 Line items:
 

@@ -31,6 +31,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { THIS_YEAR } from "@/components/YearReport";
 import { api } from "@/lib/api";
 import {
 	categoryLabel,
@@ -61,8 +62,6 @@ const dash = <span className="text-faint">–</span>;
 const titleOf = (d: DocumentSummaryDto) =>
 	receiptTitle(d.receipt) ??
 	(isHashLike(d.filename) ? "New receipt" : d.filename);
-
-const THIS_YEAR = new Date().getFullYear();
 
 /** "Nov 28" this year, "Nov 28, 2025" otherwise. */
 function shortDate(iso: string | null) {

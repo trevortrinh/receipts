@@ -1,17 +1,16 @@
-import type {
-	DocumentDetailDto,
-	DocumentSummaryDto,
-	InsightsDto,
-	MetaDto,
-	ReceiptDto,
-	ReceiptPatch,
-	ReportDto,
-	RunDto,
-	ThumbWidth,
-	UploadResponse,
+import {
+	API_PREFIX,
+	type DocumentDetailDto,
+	type DocumentSummaryDto,
+	type InsightsDto,
+	type MetaDto,
+	type ReceiptDto,
+	type ReceiptPatch,
+	type ReportDto,
+	type RunDto,
+	type ThumbWidth,
+	type UploadResponse,
 } from "@receipts/schemas";
-
-const PREFIX = "/api";
 
 /** The status of an ApiError for a request that never got an answer. */
 export const OFFLINE = 0;
@@ -42,7 +41,7 @@ function readableError(status: number, body: string): string {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-	const res = await fetch(PREFIX + path, init).catch(() => {
+	const res = await fetch(API_PREFIX + path, init).catch(() => {
 		throw new ApiError(OFFLINE, "The server could not be reached.");
 	});
 	if (!res.ok) {
@@ -75,7 +74,7 @@ export const api = {
 		});
 	},
 	thumbUrl: (id: string, width: ThumbWidth) =>
-		`${PREFIX}/documents/${encodeURIComponent(id)}/thumb?w=${width}`,
+		`${API_PREFIX}/documents/${encodeURIComponent(id)}/thumb?w=${width}`,
 	deleteDocument: (id: string) =>
 		request<void>(`/documents/${encodeURIComponent(id)}`, { method: "DELETE" }),
 	rerun: (id: string) =>
