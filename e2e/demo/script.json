@@ -1,0 +1,86 @@
+[
+	{
+		"id": "00_open",
+		"segment": "00_open",
+		"speak": "Receipts turns receipt photos and P D Fs into reviewed, categorized write-offs — read twice by O C R and Claude.",
+		"display": "Receipts turns receipt photos and PDFs into reviewed, categorized write-offs — read twice by OCR and Claude."
+	},
+	{
+		"id": "01a_upload",
+		"segment": "01_upload",
+		"speak": "Drop in a new receipt photo. Rapid O C R finds every text line and bounding box, while Claude extracts typed fields.",
+		"display": "Drop in a new receipt photo. RapidOCR finds every text line and bounding box, while Claude extracts typed fields."
+	},
+	{
+		"id": "01b_preview",
+		"segment": "01_upload",
+		"speak": "Click a row to preview the photo and total right beside the list.",
+		"display": "Click a row to preview the photo and total right beside the list."
+	},
+	{
+		"id": "02a_review",
+		"segment": "02_review",
+		"speak": "Open the review page to inspect every extracted field, with arithmetic checks verified in code.",
+		"display": "Open the review page to inspect every extracted field, with arithmetic checks verified in code."
+	},
+	{
+		"id": "02b_hover",
+		"segment": "02_review",
+		"speak": "Hover any value — merchant, line item, tax, or total — to highlight its exact box on the photo.",
+		"display": "Hover any value — merchant, line item, tax, or total — to highlight its exact box on the photo."
+	},
+	{
+		"id": "03_approve",
+		"segment": "03_approve",
+		"speak": "Pick the deductible share, then press A to approve. Only approved receipts count toward your totals.",
+		"display": "Pick the deductible share, then press A to approve. Only approved receipts count toward your totals."
+	},
+	{
+		"id": "04_writeoffs",
+		"segment": "04_writeoffs",
+		"speak": "Write-offs totals approved receipts by category and currency, ready to export as a C S V.",
+		"display": "Write-offs totals approved receipts by category and currency, ready to export as a CSV."
+	},
+	{
+		"id": "05_insights",
+		"segment": "05_insights",
+		"speak": "Insights breaks down spending across every line item so you can see where your money goes.",
+		"display": "Insights breaks down spending across every line item so you can see where your money goes."
+	},
+	{
+		"id": "06a_theme",
+		"segment": "06_theme",
+		"speak": "Switch between light and dark mode, with four accent palettes — violet, teal, rose, and graphite.",
+		"display": "Switch between light and dark mode, with four accent palettes — violet, teal, rose, and graphite."
+	},
+	{
+		"id": "06b_dark_review",
+		"segment": "06_theme",
+		"speak": "Every view and bounding box stays crisp in dark mode, too.",
+		"display": "Every view and bounding box stays crisp in dark mode, too."
+	},
+	{
+		"id": "07a_traces",
+		"segment": "07_traces",
+		"speak": "Open Traces from Settings to inspect the full extraction run inside Phoenix.",
+		"display": "Open Traces from Settings to inspect the full extraction run inside Phoenix."
+	},
+	{
+		"id": "07b_trace_detail",
+		"segment": "07_traces",
+		"speak": "Every model call logs the image, O C R text, latency, token cost, and extracted J S O N.",
+		"display": "Every model call logs the image, OCR text, latency, token cost, and extracted JSON."
+	},
+	{
+		"id": "08_railway",
+		"segment": "08_railway",
+		"speak": "Deploy the full stack in one click on Railway — web server, O C R worker, Postgres, object storage, and Phoenix — all online in minutes.",
+		"display": "Deploy the full stack in one click on Railway — web server, OCR worker, Postgres, object storage, and Phoenix — all online in minutes."
+	},
+	{
+		"id": "09_outro",
+		"segment": "09_outro",
+		"speak": "Open source, keyboard friendly, and easy to adapt to any document. Clone the repo or deploy on Railway to try it out.",
+		"display": "Open source, keyboard friendly, and easy to adapt to any document. Clone the repo or deploy on Railway to try it out."
+	}
+]

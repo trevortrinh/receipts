@@ -197,7 +197,10 @@ async function stop({ child }: Service) {
  * One scratch stack. `extractor` is merged over the API's settings: the suite
  * passes the fake extractor, the demo recorder passes real OCR and Claude.
  */
-export async function startStack(extractor: NodeJS.ProcessEnv) {
+export async function startStack(
+	extractor: NodeJS.ProcessEnv,
+	options?: { skipWeb?: boolean },
+) {
 	await dropLeftovers();
 	const database = `${PREFIX}${process.pid}_${randomBytes(3).toString("hex")}`;
 	await withAdmin((db) => db.query(`create database "${database}"`));
@@ -236,24 +239,26 @@ export async function startStack(extractor: NodeJS.ProcessEnv) {
 		services.push(api);
 		await waitFor(`${apiUrl}/api/health`, api, "API");
 
-		const web = start(
-			path.join(ROOT, "apps/web/node_modules/.bin/vite"),
-			[
-				"--config",
-				path.join(ROOT, "e2e/vite.config.ts"),
-				"--host",
-				"127.0.0.1",
-				"--port",
-				String(webPort),
-				"--strictPort",
-			],
-			path.join(ROOT, "apps/web"),
-			{ E2E_API_URL: apiUrl },
-		);
-		services.push(web);
-		await waitFor(webUrl, web, "Vite");
+		if (!options?.skipWeb) {
+			const web = start(
+				path.join(ROOT, "apps/web/node_modules/.bin/vite"),
+				[
+					"--config",
+					path.join(ROOT, "e2e/vite.config.ts"),
+					"--host",
+					"127.0.0.1",
+					"--port",
+					String(webPort),
+					"--strictPort",
+				],
+				path.join(ROOT, "apps/web"),
+				{ E2E_API_URL: apiUrl },
+			);
+			services.push(web);
+			await waitFor(webUrl, web, "Vite");
+		}
 
-		return { webUrl, apiUrl, databaseURL, teardown };
+		return { webUrl, webPort, apiUrl, databaseURL, teardown };
 	} catch (err) {
 		await teardown();
 		throw err;

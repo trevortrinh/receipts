@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/d7b2c89c-532a-4066-9c5d-ad6aeee515ef
 | **Insights from line items**              | **Dark mode, with four color palettes**                 |
 | ![Insights page](docs/media/insights.png) | ![Review page in dark mode](docs/media/review-dark.png) |
 
-Run `just demo` to re-record the video and screenshots (needs `just infra`, `ffmpeg`, and `ANTHROPIC_API_KEY`; uses `docs/media/railway-deploy.mp4` as the closing clip).
+Run `just demo` to re-record the narrated video, captions (`docs/media/demo.srt`), and screenshots (needs `just infra`, `ffmpeg`, `uv`, local Kokoro weights, and `ANTHROPIC_API_KEY`; uses `docs/media/railway-deploy.mp4` as the closing clip and writes CRF 14 soft-sub and burned-in masters to `e2e/demo-out/`).
 
 ## What it does
 

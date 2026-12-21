@@ -1,0 +1,106 @@
+1
+00:00:00,302 --> 00:00:04,424
+Receipts turns receipt photos
+and PDFs into reviewed,
+
+2
+00:00:04,454 --> 00:00:08,685
+categorized write-offs —
+read twice by OCR and Claude.
+
+3
+00:00:09,144 --> 00:00:12,858
+Drop in a new receipt photo.
+RapidOCR finds every text
+
+4
+00:00:12,888 --> 00:00:16,909
+line and bounding box, while
+Claude extracts typed fields.
+
+5
+00:00:17,311 --> 00:00:20,980
+Click a row to preview the photo
+and total right beside the list.
+
+6
+00:00:21,405 --> 00:00:24,760
+Open the review page to
+inspect every extracted field,
+
+7
+00:00:24,790 --> 00:00:27,297
+with arithmetic checks verified in code.
+
+8
+00:00:27,680 --> 00:00:30,507
+Hover any value — merchant, line item, tax,
+
+9
+00:00:30,537 --> 00:00:33,925
+or total — to highlight
+its exact box on the photo.
+
+10
+00:00:34,349 --> 00:00:37,297
+Pick the deductible share,
+then press A to approve.
+
+11
+00:00:37,327 --> 00:00:40,130
+Only approved receipts
+count toward your totals.
+
+12
+00:00:40,615 --> 00:00:46,512
+Write-offs totals approved receipts by category
+and currency, ready to export as a CSV.
+
+13
+00:00:47,018 --> 00:00:51,989
+Insights breaks down spending across every line
+item so you can see where your money goes.
+
+14
+00:00:52,495 --> 00:00:54,588
+Switch between light and dark mode,
+
+15
+00:00:54,618 --> 00:00:58,318
+with four accent palettes —
+violet, teal, rose, and graphite.
+
+16
+00:00:58,669 --> 00:01:01,942
+Every view and bounding box
+stays crisp in dark mode, too.
+
+17
+00:01:02,558 --> 00:01:07,273
+Open Traces from Settings to inspect
+the full extraction run inside Phoenix.
+
+18
+00:01:08,142 --> 00:01:15,166
+Every model call logs the image, OCR text,
+latency, token cost, and extracted JSON.
+
+19
+00:01:16,493 --> 00:01:21,228
+Deploy the full stack in one click
+on Railway — web server, OCR worker,
+
+20
+00:01:21,258 --> 00:01:25,419
+Postgres, object storage, and
+Phoenix — all online in minutes.
+
+21
+00:01:29,026 --> 00:01:33,424
+Open source, keyboard friendly,
+and easy to adapt to any document.
+
+22
+00:01:33,454 --> 00:01:36,808
+Clone the repo or deploy
+on Railway to try it out.
