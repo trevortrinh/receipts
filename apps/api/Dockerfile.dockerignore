@@ -8,7 +8,7 @@
 .venv
 **/__pycache__
 **/*.log
-.DS_Store
+**/.DS_Store
 apps/ocr
 samples
 # The web build copies the sample receipts from the eval cases.

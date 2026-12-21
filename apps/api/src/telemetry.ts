@@ -11,6 +11,7 @@ import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
+import { isHttpUrl } from "./config";
 
 export const OI_SPAN_KIND = "openinference.span.kind";
 
@@ -22,16 +23,22 @@ export function initTelemetry(otlpEndpoint: string, apiKey = "") {
 	// Export failures only surface through diag; without a logger a rejected
 	// export (Phoenix answers 415 to OTLP JSON) drops every span silently.
 	diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.WARN);
+	const endpoint = isHttpUrl(otlpEndpoint) ? otlpEndpoint : "";
+	if (otlpEndpoint && !endpoint) {
+		console.warn(
+			`ignoring invalid OTEL_EXPORTER_OTLP_ENDPOINT: ${otlpEndpoint}`,
+		);
+	}
 	const provider = new NodeTracerProvider({
 		resource: resourceFromAttributes({
 			"service.name": "receipts-api",
 			"openinference.project.name": "receipts",
 		}),
-		spanProcessors: otlpEndpoint
+		spanProcessors: endpoint
 			? [
 					new BatchSpanProcessor(
 						new OTLPTraceExporter({
-							url: `${otlpEndpoint.replace(/\/$/, "")}/v1/traces`,
+							url: `${endpoint.replace(/\/$/, "")}/v1/traces`,
 							headers: apiKey ? { authorization: `Bearer ${apiKey}` } : {},
 						}),
 					),

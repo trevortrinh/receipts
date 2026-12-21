@@ -116,7 +116,7 @@ def run_ocr(img: Image.Image) -> list[dict]:
 
 
 @app.get("/health")
-def health():
+async def health():
     return {"ok": True}
 
 

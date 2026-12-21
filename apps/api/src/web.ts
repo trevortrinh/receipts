@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, resolve, sep } from "node:path";
 import type { Context } from "hono";
 
 const HASHED_ASSET = "public, max-age=31536000, immutable";
@@ -38,7 +38,9 @@ function contentSecurityPolicy(html: string) {
  * meaning any path under /assets/ or with an extension, gets 404.
  */
 export function webHandler(webDist: string) {
-	const indexHtml = join(webDist, "index.html");
+	const root = resolve(webDist);
+	const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`;
+	const indexHtml = join(root, "index.html");
 	const pageHeaders = {
 		"content-type": "text/html; charset=utf-8",
 		"cache-control": "no-cache",
@@ -53,9 +55,9 @@ export function webHandler(webDist: string) {
 
 	return (c: Context) => {
 		const rel = normalize(c.req.path).replace(/^(\.\.[/\\])+/, "");
-		const candidate = join(webDist, rel);
+		const candidate = join(root, rel);
 		if (
-			candidate.startsWith(webDist) &&
+			(candidate === root || candidate.startsWith(rootPrefix)) &&
 			existsSync(candidate) &&
 			statSync(candidate).isFile()
 		) {

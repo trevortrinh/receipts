@@ -6,6 +6,8 @@ const EXTENSIONS: Record<ImageMimeType, string> = {
 	"image/webp": "webp",
 };
 
+const OCR_TIMEOUT_MS = 120_000;
+
 export async function runOcr(
 	image: Uint8Array,
 	mimeType: ImageMimeType,
@@ -20,6 +22,7 @@ export async function runOcr(
 	const res = await fetch(`${ocrUrl.replace(/\/$/, "")}/ocr`, {
 		method: "POST",
 		body: form,
+		signal: AbortSignal.timeout(OCR_TIMEOUT_MS),
 	});
 	if (!res.ok) {
 		throw new Error(`OCR service returned ${res.status}: ${await res.text()}`);
