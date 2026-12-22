@@ -36,7 +36,7 @@ railway templates create
 
 On an existing project, run `railway config plan` to see differences before running `railway config apply`.
 
-Railway matches services by name. To rename a service, rename it in the dashboard first and then update `.railway/railway.ts`. Renaming only in the file deletes the service and creates a new one. Service icons live in the dashboard and persist in snapshots.
+Railway matches services by name. To rename a service, rename it in the dashboard first and then update `.railway/railway.ts`. Renaming only in the file deletes the service and creates a new one. Service icons are not in the file. They persist in snapshots.
 
 ## Required template editor fixes
 
@@ -47,3 +47,9 @@ Railway matches services by name. To rename a service, rename it in the dashboar
 - On `Postgres`, copy `PGDATA`, `PGPORT`, `POSTGRES_DB`, `POSTGRES_USER`, `SSL_CERT_DAYS`, and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` from the project.
 - Leave `ANTHROPIC_API_KEY` empty so each deployer is prompted for it.
 - Verify that the three `phoenix` variables keep their `${{ secret(...) }}` generators. If any field is empty, set `${{ secret(64, "abcdef0123456789") }}` for `PHOENIX_SECRET` and `PHOENIX_ADMIN_SECRET`, and `${{ secret(24, "abcdef0123456789") }}` for `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD`.
+
+Check that every service has an icon. `phoenix` runs from a plain Docker image, so Railway gives it a generic cube until you set this URL, the Arize Phoenix logo:
+
+```text
+https://raw.githubusercontent.com/Arize-ai/phoenix/bfa02b4645f3f157c5968e7b44dab11426732e4c/docs/favicon.png
+```
