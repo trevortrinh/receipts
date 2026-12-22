@@ -22,7 +22,7 @@ import {
  *
  * That snapshot drops the value of every variable written as plain text, and
  * each one has to be typed again in Railway's template editor. So the file
- * keeps only three: the two ports and the path of the API's Dockerfile.
+ * keeps only four: the three ports and the path of the API's Dockerfile.
  * Everything else is a reference, a generated secret, or a default in the
  * image.
  */
@@ -92,10 +92,13 @@ export default defineRailway(() => {
 	});
 	const phoenix = service("phoenix", {
 		source: image("arizephoenix/phoenix:version-22.1.0"),
+		healthcheck: "/healthz",
 		networking: { serviceDomains: { "<hasDomain>": { port: 6006 } } },
 		replicas: { [REGION]: 1 },
 		volumeMounts: { "/root/.phoenix": phoenixVolume },
 		env: {
+			// Railway health-checks the port named here.
+			PORT: "6006",
 			PHOENIX_SECRET: generatedSecret(64),
 			PHOENIX_ADMIN_SECRET: generatedSecret(64),
 			PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: generatedSecret(24),
