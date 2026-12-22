@@ -1,7 +1,3 @@
-
-
-https://github.com/user-attachments/assets/da56299e-e3a1-41f3-b867-0f931e618923
-
 <div align="center">
 
 <img src="apps/web/public/icon-192.png" width="72" alt="" />
@@ -18,7 +14,7 @@ Upload receipt photos or PDFs and get back reviewed, categorized expenses with t
 
 OCR finds text lines and boxes, Claude extracts typed fields, and the review page links every value back to its box on the photo. Approved receipts total by category on **Write-offs** and leave a [trace](docs/media/traces.png) in Phoenix.
 
-https://github.com/user-attachments/assets/d7b2c89c-532a-4066-9c5d-ad6aeee515ef
+https://github.com/user-attachments/assets/da56299e-e3a1-41f3-b867-0f931e618923
 
 | Receipts list with a preview              | Write-offs by category                                  |
 | ----------------------------------------- | ------------------------------------------------------- |
