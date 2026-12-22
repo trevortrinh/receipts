@@ -6,7 +6,7 @@
 
 Upload receipt photos or PDFs and get back reviewed, categorized expenses with the amount you can write off.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/PZqu6b?referralCode=trevor)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/receipts?referralCode=trevor)
 
 </div>
 
@@ -35,7 +35,7 @@ Run `just demo` to re-record the narrated video, captions (`docs/media/demo.srt`
 
 ## Deploy on Railway
 
-[Deploy on Railway](https://railway.com/deploy/PZqu6b?referralCode=trevor) creates the stack in one project. Enter `ANTHROPIC_API_KEY` when prompted.
+[Deploy on Railway](https://railway.com/deploy/receipts?referralCode=trevor) creates the stack in one project. Enter `ANTHROPIC_API_KEY` when prompted.
 
 ![The Railway project: web server linked to ocr worker, Postgres, phoenix, and the photos bucket](docs/media/railway.png)
 
